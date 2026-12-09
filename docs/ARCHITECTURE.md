@@ -1,0 +1,5 @@
+# Checkpoint A architecture draft
+
+The unchanged browser storefront loads its synthetic catalog locally. A separate FastAPI server serves explicitly allowed storefront files and exposes health and chat endpoints on the same origin. The chat endpoint sends one bounded message to the OpenAI Responses API using a server environment variable. It is not connected to the storefront preview, catalog or cart. In-memory sessions track request counts and actual reported token usage; they disappear on restart and do not work across server processes.
+
+This draft is for local development only. Cookie-based session limits are not an authentication or abuse-prevention boundary: clients can start fresh sessions, and there is no durable global spending cap. Input reservation is an estimate, not a guaranteed hard token ceiling. A failed or timed-out request may still incur usage that the server cannot observe. Before any shared hosting, add authentication, HTTPS and secure cookies, durable isolated session storage, shared rate and spend enforcement, CSRF protection, monitoring and an approved deployment design. No payments or tools are implemented.

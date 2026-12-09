@@ -1,0 +1,11 @@
+# Backend walkthrough
+
+An API is a set of interfaces for software to exchange information; an endpoint is one address in that interface. JSON is a text format for structured data. A session is a way to associate related requests with one browser; an environment variable is a value supplied to a running process outside its source code.
+
+`backend/config.py` reads server environment variables. `bounded_integer` rejects values outside a safe range and `settings` returns the key, model, timeout and session limits to the API. It never prints the key. It belongs in the backend because the browser must not receive credentials.
+
+`backend/main.py` defines the application and its routes. `health` reports that the process is running; it does not test OpenAI. `chat` validates a short message, creates a random session cookie, counts requests, sends the message through the OpenAI SDK and returns the response plus actual reported usage. `async` lets the server wait for network operations without blocking other requests. The lock prevents overlapping requests from bypassing a session's counters. `index` serves `frontend/index.html`; `frontend_file` accepts a folder and filename and serves only the four listed CSS and JavaScript files; `catalog` serves the catalog JSON. This allowlist prevents arbitrary file access through that route. The chat is stateless between messages and is not connected to the preview UI. Read the architecture limitations before using it.
+
+`frontend/index.html` links to the styles in `frontend/css/` and scripts in `frontend/js/`. `frontend/js/app.js` requests the synthetic catalog from `/data/Accenove_products_v3.json`, shared by both server options. The storefront is still a local preview and browser data is not trusted for payment. Check the scripts with `node --check frontend/js/app.js` and `node --check frontend/js/workspace.js`; test the page in a browser after starting a server from the project root.
+
+`tests/test_api.py` replaces the OpenAI client with a fake, so the test exercises routing, accounting and separate browser sessions without spending API credits. Run `python -m pytest` after installing the pinned dependencies. The draft has not yet been executed on this machine.

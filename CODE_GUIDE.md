@@ -30,4 +30,4 @@ The HTML starts both budget controls at ₹10,000 with a ₹1 minimum and ₹25,
 
 ## Editing and testing
 
-Run the local server as described in `README.md`. After changing JavaScript, run `node --check app.js` and `node --check workspace.js` if Node.js is installed. Then use a browser to verify both themes, catalog filters, bag synchronization, the coupon and budget boundaries. Keep `PROGRESS.md` honest about tests actually run and remaining limitations.
+Run the local server as described in `README.md`. The page is `frontend/index.html`, styles are in `frontend/css/`, and scripts are in `frontend/js/`. After changing JavaScript, run `node --check frontend/js/app.js` and `node --check frontend/js/workspace.js` if Node.js is installed. Then use a browser to verify both themes, catalog filters, bag synchronization, the coupon and budget boundaries. Keep `PROGRESS.md` honest about tests actually run and remaining limitations.

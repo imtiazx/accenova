@@ -1,5 +1,28 @@
 # Progress
 
+## Frontend structure checkpoint
+
+- Moved the storefront entry page, styles and scripts into `frontend/`, `frontend/css/` and `frontend/js/`; updated their URLs and the backend's explicit static-file allowlist. The synthetic catalog remains in `data/`.
+- Added empty planned backend feature folders and `frontend/assets/`, retained with `.gitkeep` files. They do not implement those features.
+- Both relocated JavaScript files passed `node --check`. A Node file check found all four linked CSS/JavaScript files and verified the catalog contains 250 products across 10 categories. `git diff --check` passed with line-ending warnings.
+- Browser interaction and backend tests remain outstanding; Python is unavailable on PATH. Next: review the structure, test the interface in a browser, and review changes before any separately approved commit.
+
+## Repository orientation checkpoint
+
+- Mapped the current files in README and added a beginner-friendly local Git workflow. Working storefront paths and existing uncommitted changes were preserved.
+- Read the organizer's guidelines: synthetic data, explicit approval, and application-enforced checkout safeguards remain required for the eventual submission.
+- `node --check app.js` and `node --check workspace.js` passed. Python was unavailable on PATH, so backend tests were not run. Browser interaction testing remains outstanding.
+- Next: review this checkpoint together, then agree on a small code readability or structure change and verify it before proceeding. Review and approve any commit separately.
+
+## Checkpoint A preparation
+
+- Initialized a local Git repository and committed the existing storefront baseline after approval. The ignore rules exclude local secrets, generated data and reference documents.
+- Read the organizer guidelines and the requested checkpoint. The current storefront remains an offline preview; no live API call or deployment has been performed.
+- Python was not found on PATH during inspection. The user approved installation, but the official Python installer download failed because the host aborted the connection; Python and dependencies were not installed.
+- `node --check app.js` and `node --check workspace.js` passed after these documentation changes. `git diff --check` passed for the unstaged documentation edits. The previously existing blank line at the end of workspace.js was present in the baseline.
+- Next: implement and test the minimal backend and document its setup; obtain separate approval before any paid connectivity test or checkpoint commit.
+- Added an untested FastAPI backend draft, pinned dependency list, two mocked tests and architecture/code walkthrough. The existing workspace still uses preview responses. Backend tests and live connectivity have not run; Checkpoint A is incomplete. Request timeout and failure tests, browser testing, robust deployment safeguards and a separately approved live smoke test remain outstanding.
+
 ## Milestone 02A work
 
 - Documented the storefront, workspace, styles and markup with code-block comments and added `CODE_GUIDE.md` to explain data flow and integration boundaries.
