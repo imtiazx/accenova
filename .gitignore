@@ -1,0 +1,29 @@
+# Credentials and private configuration
+.env
+.env.*
+*.env
+!.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+privatekey*
+# Environments, generated files, and local data
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+node_modules/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+# Local or potentially sensitive reference material
+reference/
+docs/*.docx
+docs/*.pptx
+data/*.xlsx

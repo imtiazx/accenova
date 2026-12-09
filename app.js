@@ -1,0 +1,67 @@
+'use strict';
+// DOM and formatting helpers: look up elements, format INR and escape catalog text before inserting HTML.
+const $ = id => document.getElementById(id);
+const money = n => new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR',minimumFractionDigits:n % 1 === 0 ? 0 : 2,maximumFractionDigits:2}).format(n);
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Category icons provide local placeholders when catalog images are unavailable.
+const icons = {'Smartphones & accessories':'📱','Audio & wearables':'🎧','Computers & gaming':'⌨️','Home & kitchen':'🏠','Home appliances':'☕','Fashion & footwear':'👜','Beauty & personal care':'✦','Sports & fitness':'⚽','Toys & entertainment':'🧸','Christmas & gifting':'🎁'};
+// In-memory catalog and the single shared cart. Refreshing the page resets this state.
+let products = [], categories = [], cart = new Map(), featuredOffset = 0;
+// Workspace preferences and preview data share a state object with workspace.js.
+const workspaceState = {mode:'expanded', budget:10000, preference:'Best value', recommendations:[], events:[]};
+// Synthetic coupon: 10% of the sale subtotal, rounded to paise and capped at ₹1,000.
+const couponDiscount = subtotal => Math.min(1000, Math.round(subtotal * 10) / 100);
+// Resolve an ID against the loaded catalog; prices and stock always come from that record.
+const byId = id => products.find(p => p.product_id === id);
+// Build a product image or category placeholder, including a fallback if an image fails to load.
+function visual(p){const icon=icons[p.category] || '✦'; const image=p.image_available && p.image_path ? `<img src="${escapeHTML(p.image_path)}" alt="${escapeHTML(p.title)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="placeholder" hidden>${icon}</span>` : `<span class="placeholder">${icon}</span>`; return `<div class="product-visual">${image}<span class="visual-label">${escapeHTML(p.category)}</span>${p.discount_pct > 0 ? `<span class="discount">${escapeHTML(p.discount_pct)}% OFF</span>` : ''}</div>`;}
+// Build a storefront card with catalog details and stock-aware actions.
+function card(p){return `<article class="product-card">${visual(p).replace('</div>',`<div class="hover-details"><strong>${escapeHTML(p.title)}</strong><span>${escapeHTML(p.description)}</span><b>${money(p.sale_price_inr)}</b><button data-detail="${escapeHTML(p.product_id)}">View full details ↗</button></div></div>`)}<div class="product-info"><div class="brand">${escapeHTML(p.brand)}</div><h3>${escapeHTML(p.title)}</h3><div class="rating"><b>★ ${escapeHTML(p.rating)}</b> (${Number(p.verified_rating_count).toLocaleString('en-IN')} reviews)</div><div class="price">${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del></div><div class="stock ${p.stock_quantity > 0 ? '' : 'out'}">${p.stock_quantity > 0 ? 'In stock' : 'Out of stock'}</div><div class="product-actions"><button data-detail="${escapeHTML(p.product_id)}">Details</button><button class="add" data-add="${escapeHTML(p.product_id)}" ${p.stock_quantity <= 0 ? 'disabled' : ''}>Add to bag</button></div></div></article>`;}
+// Populate category navigation, product filters and the assistant preference choices.
+function renderCategories(){ $('category-list').innerHTML=categories.map(c=>`<button class="category-tile" data-category="${escapeHTML(c)}"><span class="category-icon">${icons[c] || '✦'}</span><span>${escapeHTML(c)}</span></button>`).join(''); $('category-filter').innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join(''); $('agent-categories').innerHTML=categories.map(c=>`<label class="check"><input type="checkbox" value="${escapeHTML(c)}" disabled> ${escapeHTML(c)}</label>`).join('');}
+// Filter catalog records by text, category and numeric sale-price bounds.
+function renderProducts(){const q=$('search').value.trim().toLowerCase(), category=$('category-filter').value, min=$('min-price').value, max=$('max-price').value; const list=products.filter(p=>(!q || [p.title,p.brand,p.category,p.search_text,p.product_id].some(v=>String(v || '').toLowerCase().includes(q))) && (!category || p.category===category) && (min==='' || p.sale_price_inr>=Number(min)) && (max==='' || p.sale_price_inr<=Number(max))); $('product-list').innerHTML=list.map(card).join(''); $('result-count').textContent=`${list.length} of ${products.length} products`; $('empty').hidden=list.length>0;}
+// Show a rotating selection of in-stock gifting products without changing the catalog.
+function renderFeatured(){if(!products.length)return; const choices=products.filter(p=>p.category==='Christmas & gifting' && p.stock_quantity>0); const pool=choices.length?choices:products; $('featured-list').innerHTML=Array.from({length:Math.min(4,pool.length)},(_,i)=>card(pool[(featuredOffset+i)%pool.length])).join('');}
+// Recalculate every bag view from the same cart, including coupon, savings and floating summary.
+function renderCart(){let count=0,subtotal=0,mrp=0; const rows=[]; for(const [id,qty] of cart){const p=byId(id);if(!p)continue;count+=qty;subtotal+=p.sale_price_inr*qty;mrp+=p.mrp_inr*qty;rows.push(`<div class="cart-item"><div><strong>${escapeHTML(p.title)}</strong><span>Sale ${money(p.sale_price_inr)} each · MRP ${money(p.mrp_inr)} each</span><div class="product-actions"><button data-minus="${escapeHTML(id)}" aria-label="Decrease ${escapeHTML(p.title)} quantity">−</button><span>${qty}</span><button data-plus="${escapeHTML(id)}" aria-label="Increase ${escapeHTML(p.title)} quantity" ${qty>=p.stock_quantity?'disabled':''}>+</button><button class="remove" data-remove="${escapeHTML(id)}">Remove</button></div></div><strong>${money(p.sale_price_inr*qty)}</strong></div>`);} const coupon=couponDiscount(subtotal), total=Math.max(0,Math.round((subtotal-coupon)*100)/100); $('cart-count').textContent=count; $('bag-total').textContent=money(total); $('floating-bag-count').textContent=count; $('floating-bag-total').textContent=money(total); $('floating-bag').setAttribute('aria-label','Open shopping bag, '+count+' items, final price '+money(total)); $('cart-open').setAttribute('aria-label',`Open shopping bag, ${count} items, estimated total ${money(total)}`); $('cart-mrp').textContent=money(mrp); $('cart-subtotal').textContent=money(subtotal); $('cart-product-savings').textContent=money(mrp-subtotal); $('cart-coupon').textContent=money(coupon); $('cart-total').textContent=money(total); $('cart-savings').textContent=money(mrp-total); $('cart-items').innerHTML=rows.join('') || '<p class="muted">Your bag is empty. Find something wonderful to add.</p>';if(typeof renderWorkspace==='function')renderWorkspace();}
+// Apply a quantity change only within the product’s available synthetic stock.
+function changeCart(id,delta){const p=byId(id);if(!p || p.stock_quantity<=0)return false;const previous=cart.get(id)||0;const qty=Math.min(p.stock_quantity,Math.max(0,previous+delta));if(qty)cart.set(id,qty);else cart.delete(id);renderCart();return qty!==previous;}
+// Open a product detail dialog using the matching catalog record.
+function details(id){const p=byId(id);if(!p)return; $('product-detail').innerHTML=`<div class="detail-layout">${visual(p)}<div><span class="eyebrow">${escapeHTML(p.brand)}</span><h2>${escapeHTML(p.title)}</h2><p>${escapeHTML(p.description)}</p><p>${escapeHTML(p.features)}</p><p>★ ${escapeHTML(p.rating)} (${Number(p.verified_rating_count).toLocaleString('en-IN')} reviews)</p><div class="price">${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del> · ${escapeHTML(p.discount_pct)}% off</div><p class="stock ${p.stock_quantity>0?'':'out'}">${p.stock_quantity>0?'In stock':'Out of stock'}</p><button class="button primary" data-add="${escapeHTML(id)}" ${p.stock_quantity<=0?'disabled':''}>Add to bag</button></div></div>`; $('product-dialog').showModal();}
+// Keep both budget controls within the demo limit and update their visual scale.
+// This is a local shopping preference, not a payment authorization or security control.
+function budget(value){
+  const maximum=25000;
+  let amount=Math.round(Number(value));
+  if(!Number.isFinite(amount)) amount=1;
+  amount=Math.min(maximum,Math.max(1,amount));
+  const percent=amount/maximum*100;
+  const high=percent>80;
+  $('budget-number').value=amount;
+  $('budget-range').value=amount;
+  $('budget-range').classList.toggle('high-budget',high);
+  $('budget-range').style.background=`linear-gradient(90deg, ${high?'#c90032':'#7500c8'} ${percent}%, var(--line) ${percent}%)`;
+  $('budget-message').textContent=high?`Warning: ${Number(percent.toFixed(2))}% of the ₹25,000 maximum budget. This preference does not authorize payment.`:'This preference does not authorize payment.';
+}
+// Delegate product and cart button actions so newly rendered cards also respond.
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return; if(t.dataset.close)$(t.dataset.close).close(); if(t.dataset.category){$('category-filter').value=t.dataset.category;renderProducts();$('shop').scrollIntoView();} if(t.dataset.detail)details(t.dataset.detail);if(t.dataset.add){const added=changeCart(t.dataset.add,1);t.textContent=added?'✓ Added to bag':'Stock limit reached';t.classList.toggle('added',added);clearTimeout(t.feedbackTimer);t.feedbackTimer=setTimeout(()=>{t.textContent='Add to bag';t.classList.remove('added');},2000);}if(t.dataset.minus)changeCart(t.dataset.minus,-1);if(t.dataset.plus)changeCart(t.dataset.plus,1);if(t.dataset.remove){cart.delete(t.dataset.remove);renderCart();}if(t.classList.contains('agent-open'))$('agent-dialog').showModal();});
+// Storefront controls: switch theme, open the bag and focus search.
+$('theme').addEventListener('click',()=>{const dark=document.body.classList.toggle('dark');$('theme').textContent=dark?'☀':'☾';$('theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');});
+$('cart-open').addEventListener('click',()=>$('cart-dialog').showModal());
+$('floating-bag').addEventListener('click',()=>$('cart-dialog').showModal());
+$('header-search').addEventListener('click',()=>{$('shop').scrollIntoView({behavior:'smooth'});$('search').focus({preventScroll:true});});
+// Re-render the product list whenever search or price filters change.
+['search','category-filter','min-price','max-price'].forEach(id=>$(id).addEventListener('input',renderProducts));
+$('clear-filters').addEventListener('click',()=>{['search','category-filter','min-price','max-price'].forEach(id=>$(id).value='');renderProducts();});
+// Featured products rotate manually and automatically, respecting reduced-motion settings.
+$('feature-prev').addEventListener('click',()=>{featuredOffset=(featuredOffset-1+25)%25;renderFeatured();});$('feature-next').addEventListener('click',()=>{featuredOffset++;renderFeatured();});
+const featured=$('featured-list');const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');setInterval(()=>{if(!reducedMotion.matches && !featured.matches(':hover') && !featured.contains(document.activeElement) && !document.hidden){featuredOffset++;renderFeatured();}},5000);
+// Preference controls coordinate category selection, budget input and the selected ranking preference.
+$('all-categories').addEventListener('change',e=>{document.querySelectorAll('#agent-categories input').forEach(input=>{input.disabled=e.target.checked;if(e.target.checked)input.checked=false;});});
+$('budget-range').addEventListener('input',e=>budget(e.target.value));$('budget-number').addEventListener('input',e=>{if(e.target.value!=='')budget(e.target.value);});$('budget-number').addEventListener('change',e=>budget(e.target.value));
+$('preferences').addEventListener('click',e=>{const button=e.target.closest('button');if(!button)return;document.querySelectorAll('#preferences button').forEach(b=>{b.classList.toggle('selected',b===button);b.setAttribute('aria-pressed',String(b===button));});});
+// Reject an empty category selection; saving preferences does not alter the cart.
+$('save-agent').addEventListener('click',()=>{budget($('budget-number').value);if(!$('all-categories').checked && !document.querySelector('#agent-categories input:checked')){alert('Choose at least one category or select all categories.');return;}$('agent-dialog').close();});
+// Load the supplied catalog from the local server and surface a helpful error if it cannot load.
+fetch('data/Accenove_products_v3.json').then(response=>{if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json();}).then(data=>{if(!Array.isArray(data.products))throw new Error('Invalid catalog format');products=data.products;categories=[...new Set(products.map(p=>p.category))];renderCategories();renderProducts();renderFeatured();renderCart();budget(10000);}).catch(error=>{console.error('Catalog failed to load:',error);$('result-count').textContent='Catalog could not load. Start the local server as described in the README.';});
