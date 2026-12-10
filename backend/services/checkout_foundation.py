@@ -1,0 +1,142 @@
+"""Local simulated wallet and catalog-priced cart; no payment operations."""
+import hashlib
+import json
+import secrets
+import sqlite3
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from backend.catalog.repository import CATALOG_PATH
+
+INITIAL_BALANCE = 50_000_000  # 500,000 INR, in paise
+MAX_BUDGET = 2_500_000
+
+
+class CartError(ValueError):
+    """A cart or budget did not satisfy the foundation's validation rules."""
+
+
+def connect(path):
+    db = sqlite3.connect(str(path), timeout=10)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS customers (
+            id TEXT PRIMARY KEY, session_digest TEXT UNIQUE NOT NULL,
+            balance_paise INTEGER NOT NULL CHECK(balance_paise >= 0),
+            budget_paise INTEGER NOT NULL CHECK(budget_paise > 0),
+            spent_paise INTEGER NOT NULL DEFAULT 0 CHECK(spent_paise >= 0),
+            cart_version INTEGER NOT NULL DEFAULT 0,
+            cart_json TEXT NOT NULL DEFAULT '[]'
+        );
+    """)
+    return db
+
+
+def session_digest(token):
+    return hashlib.sha256(token.encode('utf-8')).hexdigest()
+
+
+def create_customer(db):
+    token = secrets.token_urlsafe(32)
+    customer_id = secrets.token_urlsafe(24)
+    with db:
+        db.execute('INSERT INTO customers (id, session_digest, balance_paise, budget_paise) VALUES (?, ?, ?, ?)',
+                   (customer_id, session_digest(token), INITIAL_BALANCE, 1_000_000))
+    return token
+
+
+def customer(db, token):
+    if not token or len(token) > 128:
+        return None
+    return db.execute('SELECT * FROM customers WHERE session_digest = ?', (session_digest(token),)).fetchone()
+
+
+def paise(value):
+    try:
+        amount = Decimal(str(value)) * 100
+        if not amount.is_finite() or amount < 0 or amount != amount.to_integral_value():
+            raise ValueError
+        return int(amount)
+    except (InvalidOperation, ValueError, TypeError):
+        raise CartError('Invalid catalog price') from None
+
+
+def validate_cart(lines, budget_paise, spent_paise, catalog_path=CATALOG_PATH):
+    """Resolve ID/quantity proposals using catalog prices and check final budget."""
+    with Path(catalog_path).open(encoding='utf-8') as source:
+        data = json.load(source, parse_float=Decimal)
+    products = data.get('products') if isinstance(data, dict) else None
+    if data.get('currency') != 'INR' or not isinstance(products, list):
+        raise CartError('Invalid catalog')
+    lookup = {}
+    for item in products:
+        product_id = item.get('product_id') if isinstance(item, dict) else None
+        if not isinstance(product_id, str) or not product_id or product_id in lookup:
+            raise CartError('Invalid catalog IDs')
+        lookup[product_id] = item
+    if not isinstance(lines, list) or len(lines) > 100:
+        raise CartError('Invalid cart')
+    subtotal = 0
+    result = []
+    seen = set()
+    for line in lines:
+        if not isinstance(line, dict) or set(line) != {'product_id', 'quantity'}:
+            raise CartError('Only product IDs and quantities are accepted')
+        product_id, quantity = line['product_id'], line['quantity']
+        if not isinstance(product_id, str) or product_id in seen or product_id not in lookup:
+            raise CartError('Invalid or duplicate product')
+        if type(quantity) is not int or not 1 <= quantity <= 10000:
+            raise CartError('Invalid quantity')
+        item = lookup[product_id]
+        stock = item.get('stock_quantity')
+        if type(stock) is not int or stock < quantity:
+            raise CartError('Insufficient stock')
+        unit = paise(item.get('sale_price_inr'))
+        subtotal += unit * quantity
+        result.append({'product_id': product_id, 'quantity': quantity, 'unit_paise': unit, 'line_paise': unit * quantity})
+        seen.add(product_id)
+    # Existing coupon: 10% of subtotal, rounded to the nearest paise, capped at INR 1,000.
+    discount = min(100_000, (subtotal + 5) // 10)
+    total = subtotal - discount  # This demo currently has no tax or shipping charge.
+    if spent_paise + total > budget_paise:
+        raise CartError('EXCEEDS_BUDGET')
+    return {'items': result, 'subtotal_paise': subtotal, 'discount_paise': discount,
+            'tax_paise': 0, 'shipping_paise': 0, 'total_paise': total, 'currency': 'INR'}
+
+
+def replace_cart(db, token, lines, expected_version, catalog_path=CATALOG_PATH):
+    """Serialize cart edits and reject stale versions before saving validated lines."""
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        row = customer(db, token)
+        if row is None:
+            raise CartError('Unknown session')
+        if row['cart_version'] != expected_version:
+            raise CartError('STALE_CART')
+        result = validate_cart(lines, row['budget_paise'], row['spent_paise'], catalog_path)
+        db.execute('UPDATE customers SET cart_json = ?, cart_version = cart_version + 1 WHERE id = ?',
+                   (json.dumps(lines, separators=(',', ':')), row['id']))
+        db.commit()
+        return {**result, 'version': expected_version + 1}
+    except Exception:
+        db.rollback()
+        raise
+
+
+def set_budget(db, token, budget_paise):
+    """Customer confirmation changes the limit; spent funds are never reset."""
+    if type(budget_paise) is not int or not 100 <= budget_paise <= MAX_BUDGET:
+        raise CartError('Invalid budget')
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        row = customer(db, token)
+        if row is None:
+            raise CartError('Unknown session')
+        validate_cart(json.loads(row['cart_json']), budget_paise, row['spent_paise'])
+        db.execute('UPDATE customers SET budget_paise = ?, cart_version = cart_version + 1 WHERE id = ?',
+                   (budget_paise, row['id']))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
