@@ -1,5 +1,27 @@
 # GHI Retail and Accenove workspace
 
+Checkpoint 2 update: the local demo reuses one persistent customer when a browser cookie is cleared, and the shared shopping cart and confirmed budget are synchronized to the server. The browser uses optimistic updates and reloads the saved cart when the server rejects a change. Restored cart source labels default to manual. This is a single local customer shared by local users, not a multi-user login. Payment and settlement are still unavailable; cumulative spending cannot yet be tested through a payment.
+
+The local wallet foundation stores simulated data in `accenove-demo.sqlite3` (ignored by Git). Start the server on `127.0.0.1` as described below; the header displays the server balance when available. Cart and budget controls do not authorize payments. The local demo cookie is not customer authentication; do not expose the server to a network. No payment or wallet debit is implemented. Run offline tests with `.\.venv\Scripts\python.exe -m pytest -q`; tests use temporary databases.
+
+Repository architecture and a file map are in `docs/ARCHITECTURE.md`. Smoke browser profiles and output are local generated artifacts ignored by Git; the mock server in `tests/browser_smoke_server.js` is a test fixture and should be retained. Payment and wallet displays remain simulations, not a secure checkout.
+
+## Current agent integration checkpoint
+
+Voice uses OpenAI Realtime transcription (`gpt-live-transcribe`). Click the microphone and allow access; a tone signals that listening has started. Speech appears in the editable message box and, after ten seconds without speech or editing, is sent for shopping search. Click the microphone again to stop; a different tone signals that listening has stopped. Voice requires a supported browser, localhost or HTTPS, an OpenAI account with model access and credit, and an internet connection; audio goes to OpenAI and can incur charges. If transcription fails, review and send the existing text manually.
+
+For this local test, the application does not impose request, token, or voice session caps. OpenAI account limits and charges still apply. Do not expose this unauthenticated demo to a network; use project-level spending controls. The workspace cart shows the selected address and the simulated amount approval inline; changing the cart or selected address clears the preview approval.
+
+Agent preferences default to adding successful recommendations to the shared cart automatically; turn off the checkbox to select and confirm them first. Approved selections remain as read-only conversation summaries until refresh. Delivery preferences include the supplied demonstration address and allow another address to be added and selected for the current page session. Review cart to see the selected address and acknowledge the displayed amount; this is only a browser preview, with no payment or secure authorization. Cart and preferences reset on refresh.
+
+Example prompts in the introduction fill the message box without sending. Press Enter or Send to submit; Shift+Enter adds a line. Each reviewed or cancelled recommendation leaves a read-only summary in the conversation until the page is refreshed. If nothing fits the requested amount, an explicitly labeled alternative may be offered; any configured-budget increase must be saved first.
+
+Run the backend on `127.0.0.1:8001` with your existing PowerShell key and model settings, then open **http://127.0.0.1:8001/**. The backend serves both the storefront and API from the same address; the older separate static server on port 8000 cannot access this agent integration. Restart the backend after code changes. The agent sends your request to OpenAI; catalog lookup, inventory, prices and the synthetic coupon are calculated locally by the backend. Recommendations are added automatically by default; disable the preference to review and confirm them first. If a request exceeds the configured budget but is within ₹25,000, open the highlighted settings button and save a higher budget; the app repeats the AI request, which can incur another charge, and presents the results for review.
+
+Cart icons show manual and agent-added quantities. For a mixed cart above the configured budget, the workspace asks for an acknowledgement when the agent portion is within budget. Cart state and that acknowledgement exist only in the browser and are not a payment authorization or a security control. Checkout and payment remain unavailable. The recommendation service tries ranked combinations within the request's budget, stopping after a bounded number of attempts and asking for a narrower request if necessary. Search can miss synonyms. Browser interaction and live end-to-end testing remain necessary.
+
+The local backend appends a limited set of event codes, actor labels and timestamps to `activity.log` in the project folder. It does not save request text or product details. Activity shown in the workspace is held in memory. The log can be edited or lost, does not capture every interaction, and is not proof or an audit trail. It is ignored by Git; delete it manually when no longer needed.
+
 ## Where things are
 
 The storefront lives in `frontend/`, while the catalog, backend, tests and documentation each have their own folders.
@@ -28,7 +50,35 @@ This project uses local Git. `git status` shows changes, `git add <file>` prepar
 
 The planned backend must read an OpenAI API key from a server-side environment variable, never from chat or frontend code. For local Windows use, set it privately in the same PowerShell window with `$env:OPENAI_API_KEY = '<your-key>'`; do not paste a key into chat or commit it. Reviewers use their own key; an approved hosted demonstration can use a centrally configured server-side key. Use an empty placeholder in `.env.example`, never a real key. Per-session limits, bounded requests, actual usage accounting and graceful credential and credit errors are required before the API is used.
 
-### Checkpoint A backend draft (not yet tested)
+### Checkpoint 1: local backend health check
+
+The existing backend skeleton has a health endpoint; the shopping agent is not connected. The health check needs no API key and does not contact OpenAI. The separate draft `/api/chat` endpoint is not the shopping agent and should not be used for this checkpoint.
+
+Checkpoint 2 adds offline catalog loading, search and ranking modules; they are not yet connected to an endpoint or the storefront. Search requires all meaningful query words to match, so synonyms and inflections can be missed. Ranking is a heuristic, not a quality guarantee.
+
+### Checkpoint 3: live intent extraction
+
+The server endpoint `/api/agent/intent` extracts structured shopping intent using OpenAI. It does not search the catalog, build a cart, control the storefront, or handle voice. Model output is validated as untrusted data. No live test has been performed yet. Use a single optional live test only after configuring an approved API project with credit.
+
+In the backend PowerShell window, stop the server with Ctrl+C. Run `$env:OPENAI_API_KEY = Read-Host 'Paste API key (input is visible)'` and paste the key at the prompt **without quotes**. This keeps it out of command history, but the pasted key is visible on screen. Do not paste it into chat. The key belongs to your OpenAI API project; credit is managed in that project's billing account, not placed in a variable. Set the model with `$env:OPENAI_MODEL = 'gpt-5.4-mini'` (the quotes are part of this PowerShell command). These values last only in this window and are inherited by processes started from it.
+
+Start the backend again with `.\.venv\Scripts\python -m uvicorn backend.main:app --host 127.0.0.1 --port 8001`. In a second PowerShell window, run `Invoke-RestMethod -Uri http://127.0.0.1:8001/api/agent/intent -Method Post -ContentType 'application/json' -Body '{"message":"Wireless earbuds and a power bank under 5000 rupees"}'`. This makes one billable OpenAI request. A successful response shows `intent`, `usage` and `source: openai`; the numbers are reported by the API, not a fixed demonstration. If it fails, check that the server was restarted in the same window as the variables, the project has access and credit, and the model is available. Do not share the key or raw server configuration while troubleshooting.
+
+The default model recommendation may change after measuring latency and extraction quality. The draft per-session counters reset on restart and are not an account-wide spending cap; use OpenAI project spending controls. Audio is not implemented in this checkpoint.
+
+Open a PowerShell window in `C:\Accenova`. Install Python 3.12 from an approved source if `py --version` is not recognized. Create an isolated Python environment (a folder of project-specific packages) with `py -3.12 -m venv .venv`. It normally finishes without output; if it fails, check that Python 3.12 is installed.
+
+In the same window, run `.\.venv\Scripts\python -m pip install -r requirements.txt`. This installs the pinned packages and requires internet access; successful output ends with installed package names. If it fails, check network access and the error. Using the environment's Python directly avoids PowerShell activation-policy changes.
+
+Start the backend in that window with `.\.venv\Scripts\python -m uvicorn backend.main:app --host 127.0.0.1 --port 8001`. You should see a startup message. Leave it running and open http://127.0.0.1:8001/api/health in your browser. Expected: JSON containing `"status":"ok"`. If it fails, check the terminal for missing packages or an occupied port. Stop the backend with Ctrl+C in its window.
+
+To run the unchanged storefront separately, open a second PowerShell window in `C:\Accenova` and run `py -m http.server 8000`; visit http://localhost:8000/frontend/. Stop that server with Ctrl+C in its own window. If port 8000 is occupied, stop the other server first. The two services are not yet connected.
+
+To run the offline tests after installation, use a PowerShell window in the project folder and run `.\.venv\Scripts\python -m pytest`. A successful run reports passing tests; on failure, read the displayed error. No real API request is made by these tests.
+
+For later live work, set `OPENAI_API_KEY` privately in the backend PowerShell window; do not paste a key into chat. No key is required for this checkpoint. The local server is for development only and must not be exposed publicly.
+
+### Earlier backend draft notes
 
 After installing Python 3.12, open PowerShell in the project folder and run `py -3.12 -m venv .venv`, `.\.venv\Scripts\python -m pip install -r requirements.txt`, then `.\.venv\Scripts\python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000`. Open `http://127.0.0.1:8000/`; `/api/health` checks the process. Stop it with Ctrl+C. Run `.\.venv\Scripts\python -m pytest` for offline tests. Installation requires prior approval; no installation succeeded in this workspace yet.
 
@@ -65,3 +115,15 @@ Read [CODE_GUIDE.md](CODE_GUIDE.md) for a beginner-friendly walkthrough of the f
 `workspace.js` holds preview state and rendering; replace its fixed example generation with Milestone 02B discovery and an approved OpenAI intent service. Event rendering can consume a real, sanitized event stream. Milestone 03 must move prices, stock, coupons, approval and payment controls to a trusted backend with signed consent and replay protection. This demo has no backend, live model, actual voice service or payment execution.
 
 Browser visual and interaction testing remains necessary, particularly responsive layout, keyboard access and divider resizing. See PROGRESS.md for checks actually performed.
+
+## Shopping recommendation checkpoint
+
+The local backend keeps compact shopping context in memory for the current session. OpenAI extracts intent; catalog lookup, stock checks, price limits, ranking and cart prices are calculated locally from the synthetic catalog. Approximate prices can yield review-only near matches. The configured agent budget remains a ceiling. The browser sends cart IDs and quantities, and requires confirmation for relaxed matches. Activity events describe observable search steps. Restarting the server clears sessions; refreshing clears the browser cart.
+
+The product-family vocabulary and conversational handling remain limited. Multi-item requests produce a complete catalog-priced bundle and require review before cart addition. The search applies the requested limit to the sale subtotal before the demo coupon, conservatively. Sessions are local and unauthenticated; no payment or secure checkout is implemented. Live model, browser interactions and voice have not been verified. To run offline tests on Windows, use `.\.venv\Scripts\python.exe -m pytest -q` after following the setup instructions above.
+
+The next checkpoint adds structured intent updates for required attributes, excluded brands, price changes and cart references. Required attributes are checked against catalog text and are not relaxed. A cheaper-than-cart request uses the catalog price; ambiguous references prompt for clarification. Replacement suggestions require review and do not remove the old cart item. Recommendation turns sharing a session are serialized in this single-process preview. Attribute matching is literal, not a guarantee of product specifications; live-model and browser verification remain outstanding.
+
+The optional offline browser fixture is started with `node tests/browser_smoke_server.js` and serves a mocked recommendation response on `127.0.0.1:18765`. Stop it with Ctrl+C. It does not call OpenAI. An isolated headless Chrome run passed the bundle smoke test: two items selected, an empty cart before confirmation, and two items in the cart after confirmation. This does not verify live model behavior or all browser interactions.
+
+Latest offline verification: 34 tests passed with one dependency deprecation warning; JavaScript syntax checks passed. Bundle search tries an exact combination first, then clearly labeled soft alternatives while retaining hard constraints.

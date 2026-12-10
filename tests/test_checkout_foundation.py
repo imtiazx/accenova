@@ -15,7 +15,7 @@ def client(tmp_path, monkeypatch):
     return TestClient(app, base_url='http://localhost')
 
 
-def test_wallet_persistence_and_customer_isolation(client):
+def test_new_browser_session_preserves_local_customer_budget(client):
     headers = {'x-accenove-demo': '1'}
     first = client.post('/api/demo/session', headers=headers).json()
     assert first['balance_paise'] == 50_000_000
@@ -23,7 +23,21 @@ def test_wallet_persistence_and_customer_isolation(client):
     other = TestClient(app, base_url='http://localhost')
     assert other.post('/api/demo/session', headers=headers).json() == first
     assert client.put('/api/demo/budget', headers=headers, json={'budget_paise': 200_000}).status_code == 200
-    assert other.post('/api/demo/session', headers=headers).json()['budget_paise'] == 1_000_000
+    assert other.post('/api/demo/session', headers=headers).json()['budget_paise'] == 200_000
+
+
+def test_missing_cookie_keeps_existing_spend_and_cart(client, monkeypatch):
+    headers = {'x-accenove-demo': '1'}
+    client.post('/api/demo/session', headers=headers)
+    assert client.put('/api/demo/cart', headers=headers, json={'version': 0, 'items': [
+        {'product_id': 'GHI-01-001', 'quantity': 1}]}).status_code == 200
+    with closing(store.connect(__import__('backend.main', fromlist=['CHECKOUT_DB']).CHECKOUT_DB)) as db:
+        with db:
+            db.execute('UPDATE customers SET spent_paise = 123')
+    client.cookies.clear()
+    result = client.post('/api/demo/session', headers=headers).json()
+    assert result['spent_paise'] == 123
+    assert result['cart']['items'][0]['product_id'] == 'GHI-01-001'
 
 
 def test_cart_prices_budget_and_stale_update(client):

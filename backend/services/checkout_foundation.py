@@ -29,6 +29,9 @@ def connect(path):
             cart_version INTEGER NOT NULL DEFAULT 0,
             cart_json TEXT NOT NULL DEFAULT '[]'
         );
+        CREATE TABLE IF NOT EXISTS demo_sessions (
+            digest TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id)
+        );
     """)
     return db
 
@@ -49,7 +52,34 @@ def create_customer(db):
 def customer(db, token):
     if not token or len(token) > 128:
         return None
-    return db.execute('SELECT * FROM customers WHERE session_digest = ?', (session_digest(token),)).fetchone()
+    digest = session_digest(token)
+    return db.execute('SELECT c.* FROM customers c LEFT JOIN demo_sessions s ON s.customer_id = c.id '
+                      'WHERE s.digest = ? OR c.session_digest = ? LIMIT 1', (digest, digest)).fetchone()
+
+
+def local_session(db, token):
+    """Reattach new browser sessions to the single persistent local demo customer."""
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        row = customer(db, token)
+        if row is None:
+            rows = db.execute('SELECT * FROM customers LIMIT 2').fetchall()
+            if len(rows) > 1:
+                raise CartError('Multiple demo customers require migration')
+            if not rows:
+                token = secrets.token_urlsafe(32)
+                db.execute('INSERT INTO customers (id, session_digest, balance_paise, budget_paise) VALUES (?, ?, ?, ?)',
+                           (secrets.token_urlsafe(24), session_digest(token), INITIAL_BALANCE, 1_000_000))
+            else:
+                token = secrets.token_urlsafe(32)
+                db.execute('INSERT INTO demo_sessions (digest, customer_id) VALUES (?, ?)',
+                           (session_digest(token), rows[0]['id']))
+            row = customer(db, token)
+        db.commit()
+        return token, row
+    except Exception:
+        db.rollback()
+        raise
 
 
 def paise(value):

@@ -4,31 +4,85 @@ const $ = id => document.getElementById(id);
 const money = n => new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR',minimumFractionDigits:n % 1 === 0 ? 0 : 2,maximumFractionDigits:2}).format(n);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Category icons provide local placeholders when catalog images are unavailable.
-const icons = {'Smartphones & accessories':'📱','Audio & wearables':'🎧','Computers & gaming':'⌨️','Home & kitchen':'🏠','Home appliances':'☕','Fashion & footwear':'👜','Beauty & personal care':'✦','Sports & fitness':'⚽','Toys & entertainment':'🧸','Christmas & gifting':'🎁'};
+const icons = {'Smartphones & accessories':'','Audio & wearables':'','Computers & gaming':'⌨','Home & kitchen':'','Home appliances':'','Fashion & footwear':'','Beauty & personal care':'','Sports & fitness':'','Toys & entertainment':'','Christmas & gifting':''};
 // In-memory catalog and the single shared cart. Refreshing the page resets this state.
 let products = [], categories = [], cart = new Map(), featuredOffset = 0;
+// Track how many units came from each source, including mixed-source products.
+const cartSources = new Map();
 // Workspace preferences and preview data share a state object with workspace.js.
 const workspaceState = {mode:'expanded', budget:10000, preference:'Best value', recommendations:[], events:[]};
 // Synthetic coupon: 10% of the sale subtotal, rounded to paise and capped at ₹1,000.
 const couponDiscount = subtotal => Math.min(1000, Math.round(subtotal * 10) / 100);
+// The display is informational; no payment is available in this checkpoint.
+let canonicalVersion = null, canonicalQueue = Promise.resolve(), restoringCart = false, canonicalGeneration = 0;
+const demoHeaders = {'X-Accenove-Demo':'1', 'Content-Type':'application/json'};
+async function loadDemoCart() {
+  const response = await fetch('/api/demo/session', {method:'POST', headers:demoHeaders});
+  if (!response.ok) throw new Error('Local cart unavailable');
+  const data = await response.json();
+  canonicalVersion = data.cart_version;
+  $('wallet-balance').textContent = money(data.balance_paise / 100);
+  workspaceState.budget = data.budget_paise / 100;
+  budget(workspaceState.budget);
+  restoringCart = true;
+  cart.clear(); cartSources.clear();
+  for (const item of data.cart.items) {
+    cart.set(item.product_id, item.quantity);
+    cartSources.set(item.product_id, {manual:item.quantity, agent:0});
+  }
+  renderCart();
+  restoringCart = false;
+}
+function syncCanonicalCart() {
+  if (restoringCart || canonicalVersion === null) return;
+  const items = [...cart].map(([product_id, quantity]) => ({product_id, quantity}));
+  const generation = canonicalGeneration;
+  canonicalQueue = canonicalQueue.then(async () => {
+    if (generation !== canonicalGeneration) return;
+    const response = await fetch('/api/demo/cart', {method:'PUT', headers:demoHeaders,
+      body:JSON.stringify({version:canonicalVersion, items})});
+    if (!response.ok) throw new Error('Cart could not be saved within the confirmed budget.');
+    canonicalVersion = (await response.json()).version;
+  }).catch(async error => {
+    canonicalGeneration++;
+    alert(error.message + ' Reloading the saved cart.');
+    try { await loadDemoCart(); } catch (_) { canonicalVersion = null; }
+  });
+}
+function syncConfirmedBudget(amount) {
+  const generation = canonicalGeneration;
+  canonicalQueue = canonicalQueue.then(async () => {
+    if (generation !== canonicalGeneration) return;
+    if (canonicalVersion === null) throw new Error('Local cart unavailable.');
+    const response = await fetch('/api/demo/budget', {method:'PUT', headers:demoHeaders,
+      body:JSON.stringify({budget_paise:amount * 100})});
+    if (!response.ok) throw new Error('Budget could not be saved for the current cart.');
+    canonicalVersion = (await response.json()).cart_version;
+  }).catch(async error => {
+    canonicalGeneration++;
+    alert(error.message);
+    try { await loadDemoCart(); } catch (_) { canonicalVersion = null; }
+  });
+}
 // Resolve an ID against the loaded catalog; prices and stock always come from that record.
 const byId = id => products.find(p => p.product_id === id);
 // Build a product image or category placeholder, including a fallback if an image fails to load.
-function visual(p){const icon=icons[p.category] || '✦'; const image=p.image_available && p.image_path ? `<img src="${escapeHTML(p.image_path)}" alt="${escapeHTML(p.title)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="placeholder" hidden>${icon}</span>` : `<span class="placeholder">${icon}</span>`; return `<div class="product-visual">${image}<span class="visual-label">${escapeHTML(p.category)}</span>${p.discount_pct > 0 ? `<span class="discount">${escapeHTML(p.discount_pct)}% OFF</span>` : ''}</div>`;}
+function visual(p){const icon=icons[p.category] || ''; const image=p.image_available && p.image_path ? `<img src="${escapeHTML(p.image_path)}" alt="${escapeHTML(p.title)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="placeholder" hidden>${icon}</span>` : `<span class="placeholder">${icon}</span>`; return `<div class="product-visual">${image}<span class="visual-label">${escapeHTML(p.category)}</span>${p.discount_pct > 0 ? `<span class="discount">${escapeHTML(p.discount_pct)}% OFF</span>` : ''}</div>`;}
 // Build a storefront card with catalog details and stock-aware actions.
-function card(p){return `<article class="product-card">${visual(p).replace('</div>',`<div class="hover-details"><strong>${escapeHTML(p.title)}</strong><span>${escapeHTML(p.description)}</span><b>${money(p.sale_price_inr)}</b><button data-detail="${escapeHTML(p.product_id)}">View full details ↗</button></div></div>`)}<div class="product-info"><div class="brand">${escapeHTML(p.brand)}</div><h3>${escapeHTML(p.title)}</h3><div class="rating"><b>★ ${escapeHTML(p.rating)}</b> (${Number(p.verified_rating_count).toLocaleString('en-IN')} reviews)</div><div class="price">${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del></div><div class="stock ${p.stock_quantity > 0 ? '' : 'out'}">${p.stock_quantity > 0 ? 'In stock' : 'Out of stock'}</div><div class="product-actions"><button data-detail="${escapeHTML(p.product_id)}">Details</button><button class="add" data-add="${escapeHTML(p.product_id)}" ${p.stock_quantity <= 0 ? 'disabled' : ''}>Add to bag</button></div></div></article>`;}
+function card(p){return `<article class="product-card">${visual(p).replace('</div>',`<div class="hover-details"><strong>${escapeHTML(p.title)}</strong><span>${escapeHTML(p.description)}</span><b>${money(p.sale_price_inr)}</b><button data-detail="${escapeHTML(p.product_id)}">View full details ↗</button></div></div>`)}<div class="product-info"><div class="brand">${escapeHTML(p.brand)}</div><h3>${escapeHTML(p.title)}</h3><div class="rating"><b> ${escapeHTML(p.rating)}</b> (${Number(p.verified_rating_count).toLocaleString('en-IN')} reviews)</div><div class="price">${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del></div><div class="stock ${p.stock_quantity > 0 ? '' : 'out'}">${p.stock_quantity > 0 ? 'In stock' : 'Out of stock'}</div><div class="product-actions"><button data-detail="${escapeHTML(p.product_id)}">Details</button><button class="add" data-add="${escapeHTML(p.product_id)}" ${p.stock_quantity <= 0 ? 'disabled' : ''}>Add to cart</button></div></div></article>`;}
 // Populate category navigation, product filters and the assistant preference choices.
-function renderCategories(){ $('category-list').innerHTML=categories.map(c=>`<button class="category-tile" data-category="${escapeHTML(c)}"><span class="category-icon">${icons[c] || '✦'}</span><span>${escapeHTML(c)}</span></button>`).join(''); $('category-filter').innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join(''); $('agent-categories').innerHTML=categories.map(c=>`<label class="check"><input type="checkbox" value="${escapeHTML(c)}" disabled> ${escapeHTML(c)}</label>`).join('');}
+function renderCategories(){ $('category-list').innerHTML=categories.map(c=>`<button class="category-tile" data-category="${escapeHTML(c)}"><span class="category-icon">${icons[c] || ''}</span><span>${escapeHTML(c)}</span></button>`).join(''); $('category-filter').innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join(''); $('agent-categories').innerHTML=categories.map(c=>`<label class="check"><input type="checkbox" value="${escapeHTML(c)}" disabled> ${escapeHTML(c)}</label>`).join('');}
 // Filter catalog records by text, category and numeric sale-price bounds.
 function renderProducts(){const q=$('search').value.trim().toLowerCase(), category=$('category-filter').value, min=$('min-price').value, max=$('max-price').value; const list=products.filter(p=>(!q || [p.title,p.brand,p.category,p.search_text,p.product_id].some(v=>String(v || '').toLowerCase().includes(q))) && (!category || p.category===category) && (min==='' || p.sale_price_inr>=Number(min)) && (max==='' || p.sale_price_inr<=Number(max))); $('product-list').innerHTML=list.map(card).join(''); $('result-count').textContent=`${list.length} of ${products.length} products`; $('empty').hidden=list.length>0;}
 // Show a rotating selection of in-stock gifting products without changing the catalog.
 function renderFeatured(){if(!products.length)return; const choices=products.filter(p=>p.category==='Christmas & gifting' && p.stock_quantity>0); const pool=choices.length?choices:products; $('featured-list').innerHTML=Array.from({length:Math.min(4,pool.length)},(_,i)=>card(pool[(featuredOffset+i)%pool.length])).join('');}
 // Recalculate every bag view from the same cart, including coupon, savings and floating summary.
-function renderCart(){let count=0,subtotal=0,mrp=0; const rows=[]; for(const [id,qty] of cart){const p=byId(id);if(!p)continue;count+=qty;subtotal+=p.sale_price_inr*qty;mrp+=p.mrp_inr*qty;rows.push(`<div class="cart-item"><div><strong>${escapeHTML(p.title)}</strong><span>Sale ${money(p.sale_price_inr)} each · MRP ${money(p.mrp_inr)} each</span><div class="product-actions"><button data-minus="${escapeHTML(id)}" aria-label="Decrease ${escapeHTML(p.title)} quantity">−</button><span>${qty}</span><button data-plus="${escapeHTML(id)}" aria-label="Increase ${escapeHTML(p.title)} quantity" ${qty>=p.stock_quantity?'disabled':''}>+</button><button class="remove" data-remove="${escapeHTML(id)}">Remove</button></div></div><strong>${money(p.sale_price_inr*qty)}</strong></div>`);} const coupon=couponDiscount(subtotal), total=Math.max(0,Math.round((subtotal-coupon)*100)/100); $('cart-count').textContent=count; $('bag-total').textContent=money(total); $('floating-bag-count').textContent=count; $('floating-bag-total').textContent=money(total); $('floating-bag').setAttribute('aria-label','Open shopping bag, '+count+' items, final price '+money(total)); $('cart-open').setAttribute('aria-label',`Open shopping bag, ${count} items, estimated total ${money(total)}`); $('cart-mrp').textContent=money(mrp); $('cart-subtotal').textContent=money(subtotal); $('cart-product-savings').textContent=money(mrp-subtotal); $('cart-coupon').textContent=money(coupon); $('cart-total').textContent=money(total); $('cart-savings').textContent=money(mrp-total); $('cart-items').innerHTML=rows.join('') || '<p class="muted">Your bag is empty. Find something wonderful to add.</p>';if(typeof renderWorkspace==='function')renderWorkspace();}
+function sourceLabel(id){const c=cartSources.get(id)||{manual:0,agent:0};return `${c.manual?` Manual ${c.manual} `:""}${c.agent?` Agent ${c.agent}`:""}`;}
+function renderCart(){let count=0,subtotal=0,mrp=0; const rows=[]; for(const [id,qty] of cart){const p=byId(id);if(!p)continue;count+=qty;subtotal+=p.sale_price_inr*qty;mrp+=p.mrp_inr*qty;rows.push(`<div class="cart-item"><div><strong>${escapeHTML(p.title)}</strong><span>${sourceLabel(id)}</span><span>Sale ${money(p.sale_price_inr)} each · MRP ${money(p.mrp_inr)} each</span><div class="product-actions"><button data-minus="${escapeHTML(id)}" aria-label="Decrease ${escapeHTML(p.title)} quantity">−</button><span>${qty}</span><button data-plus="${escapeHTML(id)}" aria-label="Increase ${escapeHTML(p.title)} quantity" ${qty>=p.stock_quantity?'disabled':''}>+</button><button class="remove" data-remove="${escapeHTML(id)}">Remove</button></div></div><strong>${money(p.sale_price_inr*qty)}</strong></div>`);} const coupon=couponDiscount(subtotal), total=Math.max(0,Math.round((subtotal-coupon)*100)/100); $('cart-count').textContent=count; $('bag-total').textContent=money(total); $('floating-bag-count').textContent=count; $('floating-bag-total').textContent=money(total); $('floating-bag').setAttribute('aria-label','Open cart, '+count+' items, final price '+money(total)); $('cart-open').setAttribute('aria-label',`Open cart, ${count} items, estimated total ${money(total)}`); $('cart-mrp').textContent=money(mrp); $('cart-subtotal').textContent=money(subtotal); $('cart-product-savings').textContent=money(mrp-subtotal); $('cart-coupon').textContent=money(coupon); $('cart-total').textContent=money(total); $('cart-savings').textContent=money(mrp-total); $('cart-items').innerHTML=rows.join('') || '<p class="muted">Your cart is empty. Find something wonderful to add.</p>';if(typeof renderWorkspace==='function')renderWorkspace();}
 // Apply a quantity change only within the product’s available synthetic stock.
-function changeCart(id,delta){const p=byId(id);if(!p || p.stock_quantity<=0)return false;const previous=cart.get(id)||0;const qty=Math.min(p.stock_quantity,Math.max(0,previous+delta));if(qty)cart.set(id,qty);else cart.delete(id);renderCart();return qty!==previous;}
+function changeCart(id,delta,source='manual'){const p=byId(id);if(!p || p.stock_quantity<=0)return false;const previous=cart.get(id)||0;const qty=Math.min(p.stock_quantity,Math.max(0,previous+delta));const counts=cartSources.get(id)||{manual:0,agent:0};if(qty>previous)counts[source]+=qty-previous;else {let removed=previous-qty;const take=Math.min(counts.manual,removed);counts.manual-=take;removed-=take;counts.agent=Math.max(0,counts.agent-removed);}if(qty){cart.set(id,qty);cartSources.set(id,counts);}else {cart.delete(id);cartSources.delete(id);}workspaceState.mixedApproved=false;renderCart();syncCanonicalCart();return qty!==previous;}
 // Open a product detail dialog using the matching catalog record.
-function details(id){const p=byId(id);if(!p)return; $('product-detail').innerHTML=`<div class="detail-layout">${visual(p)}<div><span class="eyebrow">${escapeHTML(p.brand)}</span><h2>${escapeHTML(p.title)}</h2><p>${escapeHTML(p.description)}</p><p>${escapeHTML(p.features)}</p><p>★ ${escapeHTML(p.rating)} (${Number(p.verified_rating_count).toLocaleString('en-IN')} reviews)</p><div class="price">${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del> · ${escapeHTML(p.discount_pct)}% off</div><p class="stock ${p.stock_quantity>0?'':'out'}">${p.stock_quantity>0?'In stock':'Out of stock'}</p><button class="button primary" data-add="${escapeHTML(id)}" ${p.stock_quantity<=0?'disabled':''}>Add to bag</button></div></div>`; $('product-dialog').showModal();}
+function details(id){const p=byId(id);if(!p)return; $('product-detail').innerHTML=`<div class="detail-layout">${visual(p)}<div><span class="eyebrow">${escapeHTML(p.brand)}</span><h2>${escapeHTML(p.title)}</h2><p>${escapeHTML(p.description)}</p><p>${escapeHTML(p.features)}</p><p> ${escapeHTML(p.rating)} (${Number(p.verified_rating_count).toLocaleString('en-IN')} reviews)</p><div class="price">${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del> · ${escapeHTML(p.discount_pct)}% off</div><p class="stock ${p.stock_quantity>0?'':'out'}">${p.stock_quantity>0?'In stock':'Out of stock'}</p><button class="button primary" data-add="${escapeHTML(id)}" ${p.stock_quantity<=0?'disabled':''}>Add to cart</button></div></div>`; $('product-dialog').showModal();}
 // Keep both budget controls within the demo limit and update their visual scale.
 // This is a local shopping preference, not a payment authorization or security control.
 function budget(value){
@@ -45,9 +99,9 @@ function budget(value){
   $('budget-message').textContent=high?`Warning: ${Number(percent.toFixed(2))}% of the ₹25,000 maximum budget. This preference does not authorize payment.`:'This preference does not authorize payment.';
 }
 // Delegate product and cart button actions so newly rendered cards also respond.
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return; if(t.dataset.close)$(t.dataset.close).close(); if(t.dataset.category){$('category-filter').value=t.dataset.category;renderProducts();$('shop').scrollIntoView();} if(t.dataset.detail)details(t.dataset.detail);if(t.dataset.add){const added=changeCart(t.dataset.add,1);t.textContent=added?'✓ Added to bag':'Stock limit reached';t.classList.toggle('added',added);clearTimeout(t.feedbackTimer);t.feedbackTimer=setTimeout(()=>{t.textContent='Add to bag';t.classList.remove('added');},2000);}if(t.dataset.minus)changeCart(t.dataset.minus,-1);if(t.dataset.plus)changeCart(t.dataset.plus,1);if(t.dataset.remove){cart.delete(t.dataset.remove);renderCart();}if(t.classList.contains('agent-open'))$('agent-dialog').showModal();});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return; if(t.dataset.close)$(t.dataset.close).close(); if(t.dataset.category){$('category-filter').value=t.dataset.category;renderProducts();$('shop').scrollIntoView();} if(t.dataset.detail)details(t.dataset.detail);if(t.dataset.add){const added=changeCart(t.dataset.add,1);t.textContent=added?' Added to cart':'Stock limit reached';t.classList.toggle('added',added);clearTimeout(t.feedbackTimer);t.feedbackTimer=setTimeout(()=>{t.textContent='Add to cart';t.classList.remove('added');},2000);}if(t.dataset.minus)changeCart(t.dataset.minus,-1);if(t.dataset.plus)changeCart(t.dataset.plus,1);if(t.dataset.remove){cart.delete(t.dataset.remove);cartSources.delete(t.dataset.remove);renderCart();syncCanonicalCart();}if(t.classList.contains('agent-open'))$('agent-dialog').showModal();});
 // Storefront controls: switch theme, open the bag and focus search.
-$('theme').addEventListener('click',()=>{const dark=document.body.classList.toggle('dark');$('theme').textContent=dark?'☀':'☾';$('theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');});
+$('theme').addEventListener('click',()=>{const dark=document.body.classList.toggle('dark');$('theme').textContent=dark?'':'';$('theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');});
 $('cart-open').addEventListener('click',()=>$('cart-dialog').showModal());
 $('floating-bag').addEventListener('click',()=>$('cart-dialog').showModal());
 $('header-search').addEventListener('click',()=>{$('shop').scrollIntoView({behavior:'smooth'});$('search').focus({preventScroll:true});});
@@ -64,4 +118,4 @@ $('preferences').addEventListener('click',e=>{const button=e.target.closest('but
 // Reject an empty category selection; saving preferences does not alter the cart.
 $('save-agent').addEventListener('click',()=>{budget($('budget-number').value);if(!$('all-categories').checked && !document.querySelector('#agent-categories input:checked')){alert('Choose at least one category or select all categories.');return;}$('agent-dialog').close();});
 // Load the supplied catalog from the local server and surface a helpful error if it cannot load.
-fetch('/data/Accenove_products_v3.json').then(response=>{if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json();}).then(data=>{if(!Array.isArray(data.products))throw new Error('Invalid catalog format');products=data.products;categories=[...new Set(products.map(p=>p.category))];renderCategories();renderProducts();renderFeatured();renderCart();budget(10000);}).catch(error=>{console.error('Catalog failed to load:',error);$('result-count').textContent='Catalog could not load. Start the local server as described in the README.';});
+fetch('/data/Accenove_products_v3.json').then(response=>{if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json();}).then(async data=>{if(!Array.isArray(data.products))throw new Error('Invalid catalog format');products=data.products;categories=[...new Set(products.map(p=>p.category))];renderCategories();renderProducts();renderFeatured();renderCart();budget(10000);try { await loadDemoCart(); } catch (_) { $('wallet-balance').textContent='Unavailable'; }}).catch(error=>{console.error('Catalog failed to load:',error);$('result-count').textContent='Catalog could not load. Start the local server as described in the README.';});

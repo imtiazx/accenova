@@ -1,5 +1,43 @@
 # Progress
 
+## Chat and budget alternatives checkpoint
+
+- Moved prompt buttons into the introduction, enabled Enter to send, added conversation styling and read-only recommendation summaries after confirmation or cancellation. No cart item is added by cancelling.
+- The recommendation service can offer explicitly labeled alternatives above the requested amount and asks for a configuration increase when they exceed the configured budget. The ₹25,000 developer maximum remains in force. Voice and ten-second automatic sending are not yet implemented; realtime transcription needs its own tested integration.
+- Verification: 18 offline tests passed with one existing dependency deprecation warning; `node --check frontend/js/workspace.js` passed, and `git diff --check` passed with line-ending warnings. The browser workflow and live API behavior have not been verified for this checkpoint.
+- Next: browser-test this checkpoint, then implement and test realtime voice after confirmation.
+
+## Budget combination fix
+
+- Fixed recommendation selection to try lower-ranked relevant combinations within the explicit request budget instead of rejecting the first expensive pair. Combined stock is checked; search is bounded and reports when narrowing is necessary.
+- The real-catalog earbuds-and-power-bank scenario and a synthetic fallback test pass. The full offline suite passed 17 tests with one existing dependency deprecation warning. No live API call or browser verification was performed for this fix.
+- Next: restart the backend and verify the request in the browser; continue reviewing cart and activity limitations from the previous checkpoint.
+
+## Live recommendations and storefront integration
+
+- User confirmed a live OpenAI intent response. Added recommendation service, backend routes, catalog-priced and discounted budget checks, follow-up messages, source indicators, local mixed-cart acknowledgement and an activity event file. Connected the workspace to the backend on port 8001 and retained explicit selection before adding suggestions.
+- The event log contains a limited set of codes and timestamps, not every user action or tamper-proof proof. Cart state, source labels and acknowledgement are browser-only. Secure checkout, persistent validated cart, voice, browser interaction testing and end-to-end live recommendation testing remain outstanding. Recommendation selection does not optimize across all possible combinations. Saving a larger budget repeats the model request.
+- Verification: 15 offline tests passed with one dependency deprecation warning; both frontend scripts passed `node --check`; `git diff --check` passed with line-ending warnings. Browser and live recommendation testing remain outstanding. Next: run a browser smoke test and review the behavior together before any later payment or voice checkpoint.
+
+## Live agent checkpoint 3: intent extraction
+
+- Added `backend/agent/schemas.py`, `backend/agent/shopping_agent.py`, `tests/test_intent.py`, and an intent-only endpoint in `backend/main.py`. Updated README and walkthrough with setup, boundaries and one optional paid test.
+- Offline suite: 10 passed, one dependency deprecation warning. OpenAI was mocked; no live request, latency measurement or voice test was performed. The endpoint is not yet connected to recommendations or the storefront.
+- Next: confirm one live intent test, then implement deterministic cart validation and recommendations. Voice capture and silence handling remain unimplemented and need a separate tested frontend integration.
+
+## Live agent checkpoint 2: catalog modules
+
+- The user confirmed `/api/health` returns HTTP 200 and the expected JSON. An offline test run before checkpoint 2 passed five tests with one dependency deprecation warning.
+- Added `backend/catalog/repository.py`, `search.py`, `ranking.py`, and `tests/test_catalog.py`. Catalog data and the storefront were not changed. The modules are not yet connected to the API or cart; budget enforcement remains future work.
+- Three catalog tests passed with the bundled Python runtime. The full offline suite passed eight tests with one dependency deprecation warning; `git diff --check` passed with line-ending warnings. Search requires all meaningful words and may miss synonyms; ranking uses catalog heuristics. Next: review this checkpoint before implementing validated live intent extraction.
+
+## Live agent checkpoint 1 preparation
+
+- Inspected the organizer guidelines, existing storefront, backend, configuration sheet and V3 catalog. The catalog has 250 products in a top-level `products` array; the UI remains a fixed-example preview.
+- Reused the existing health endpoint, backend skeleton and pinned dependency list; added offline configuration tests and a health-response assertion. Updated README and the code walkthrough with separate-port Windows setup. No catalog, storefront, API key or payment behavior changed.
+- Two configuration tests passed using the bundled Python runtime; `git diff --check` passed with line-ending warnings. The bundled runtime lacks FastAPI, OpenAI, pytest and their dependencies; `py` is not available on PATH. HTTP tests and an actual health-server check still require a Python installation and project dependencies. No live OpenAI call was made.
+- Next: install Python and dependencies, start the backend and confirm `/api/health`; wait for the user's confirmation before checkpoint 2.
+
 ## Frontend structure checkpoint
 
 - Moved the storefront entry page, styles and scripts into `frontend/`, `frontend/css/` and `frontend/js/`; updated their URLs and the backend's explicit static-file allowlist. The synthetic catalog remains in `data/`.
@@ -47,3 +85,45 @@
 - Divider resizing currently supports pointer dragging only; keyboard resizing is not implemented. Panel minimum widths and all responsive combinations still need browser verification.
 - Manually smoke test the workspace on desktop and mobile, both themes, settings, cart synchronization, stock limits, coupon calculations, resizing and keyboard operation. Address any issues before declaring the milestone fully verified.
 - After this milestone, integrate the approved discovery service and then a secure backend with explicit consent. Do not execute real payments.
+# Workspace interaction checkpoint
+
+Added session-only address preferences, optional automatic recommendation additions, and a simulated address and amount review. Refreshed cart savings styling. Voice remains unavailable pending an approved OpenAI transcription integration; browser testing remains necessary. No payment or secure authorization is implemented.
+# Voice and session limit checkpoint
+
+Raised the bounded default session token allowance to 25,000 and made limit errors actionable. Added OpenAI Realtime transcription through a local server connection and a single microphone control. Voice connections are capped per local session; the browser stops a recording after one minute. This remains a local, unauthenticated preview, and live microphone, OpenAI model access, audio usage reporting, and end-to-end behavior still require verification. The offline suite is run separately; see the final delivery for actual results.
+# Local testing changes
+
+Removed local request, token and voice session caps at the owner's request. Added distinct microphone start and stop tones, updated examples to fit ₹10,000, aligned address controls and moved cart review and simulated amount approval into the workspace cart. Offline suite: 21 passed, one dependency deprecation warning; JavaScript syntax check passed. Live microphone and browser interaction remain unverified. OpenAI account limits and charges still apply.
+
+# Shopping recommendation checkpoint
+
+Added session context, catalog-priced cart snapshots, basic family synonyms, deterministic price and brand filtering, ranked alternatives and review flags. Added a friendly response style instruction and removed emoji and long dashes from frontend code. Offline tests initially passed: 24 tests, one dependency deprecation warning; workspace JavaScript syntax check passed. The shopping flow has not been exercised with a live model or browser. The next task is to complete structured intent updates, hard attribute enforcement, concurrent session safety, full cart reference handling and end-to-end browser verification before treating the requested architecture as complete.
+
+# Structured follow-up checkpoint
+
+Added structured model fields for price, explicit attributes, brand exclusions and cart references. Catalog text must contain each required attribute. A single matching cart item can provide a cheaper-price reference; ambiguous references ask for clarification. Replacement suggestions do not mutate the cart and require confirmation. A session lock serializes recommendation turns in this local process. Tests cover these rules and turn ordering. Full natural-language coverage, multi-process session storage, actual cart replacement, live-model integration and interactive browser verification remain future work.
+
+Verification: `.\.venv\Scripts\python.exe -m pytest -q` passed 29 tests with one dependency deprecation warning. `node --check frontend/js/workspace.js` passed. Tests use mocked model responses; no live model or browser test was run.
+
+# Multi-item checkpoint
+
+The recommendation endpoint now builds a complete bundle using catalog candidates, combined stock and a shared hard subtotal limit. Bundle items are preselected together and require explicit review. Tests cover a catalog-backed bundle, combined stock, hard budget, approximate targets and the endpoint. The search is bounded and may miss a combination that would require relaxing a preferred brand after another item consumes the budget. The local mocked browser fixture started, but two isolated headless Chrome launches produced no result signal; browser behavior remains unverified. Next: complete an interactive browser smoke test and improve cross-item relaxation and structured per-item constraints.
+
+Verification: `.\.venv\Scripts\python.exe -m pytest -q` passed 33 tests with one dependency deprecation warning. `node --check frontend/js/workspace.js` and `node --check tests/browser_smoke_server.js` passed.
+
+# Cross-item relaxation checkpoint
+
+The bundle search first tries all exact candidates, then considers labeled soft brand and related-family alternatives if needed to fit the complete request. Hard brand, exclusions, stock and the budget continue to apply. The synthetic test covers an exact bundle, a cheaper alternative, a hard-brand rejection and exclusions. The offline suite passed 34 tests with one dependency deprecation warning. An isolated headless Chrome run against the local mock fixture reported `selected=2,before=0,after=2`, confirming that both bundle items remained outside the cart until confirmation and were then added. This is not a live OpenAI test. Per-item structured hard constraints, more browser paths and multi-process state remain next tasks.
+# P1 repository hygiene checkpoint
+
+Documented current architecture, repository file groups and permanent engineering standards; added ignore rules for generated browser smoke artifacts. Existing application changes were preserved. The two smoke output files were removed. Browser profile deletion remains pending protected-file approval. Organizer and security DOCX review remains incomplete because the organizer file was locked and the other documents could not be read as DOCX archives. No payment security implementation or KPI result is claimed. Next: finish the document review, resolve cleanup access, then review checkpoint 2 design and tests.
+
+# P1 wallet and cart foundation
+
+Added a local SQLite simulated wallet and versioned catalog-priced cart foundation, a persisted budget and cumulative-spend field, and local demo routes. The wallet is displayed from the backend when available. The existing browser cart and preferences are not connected to the canonical cart; the local cookie can be replaced to create another demo wallet, so this is not payment-grade identity or cumulative-budget enforcement. No debit, approval or payment is implemented. Tax and shipping are zero; catalog stock is checked but not reserved or decremented. Complete identity, budget lifetime and shared cart integration before any settlement. The organizer guidelines were subsequently read; the consolidated security specification replaces the unreadable research copies. All official KPIs remain not measured.
+
+Verification: the offline Python suite passed 39 tests with one dependency deprecation warning in 17.30 seconds. The new tests use isolated temporary databases; no browser interaction or live OpenAI request was tested.
+
+# P1 checkpoint 2 follow-up
+
+The local demo now reattaches fresh browser sessions to one persisted customer and synchronizes the shared cart and confirmed budget to server state. The server rejects stale cart versions and checks stored cumulative spend. Multiple existing customer rows are rejected for manual review rather than silently merged. Restored source labels default to manual. This single local identity is shared among local users and is not authentication; no payment or spend recording exists yet. The offline suite passed 40 tests with one dependency deprecation warning in 6.50 seconds. Browser integration, end-to-end settlement budget enforcement and multi-user identity remain unverified; all official KPIs remain not measured.
