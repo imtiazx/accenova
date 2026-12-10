@@ -20,3 +20,25 @@
 @media(prefers-reduced-motion:reduce){.preview-progress{animation:none}.progress i{transition:none}}
 /* On wide screens, leave room beside the workspace for the preferences panel. */
 @media(min-width:1450px){#workspace.settings-open{right:340px}.settings-docked{width:340px;z-index:11;box-shadow:none;border-left:1px solid var(--line)}}
+@keyframes attention-pulse { 50% { box-shadow: 0 0 0 6px #ffba3b; } }
+#ws-settings.needs-attention { animation: attention-pulse 1s infinite; outline: 3px solid #ffba3b; }
+@media (prefers-reduced-motion: reduce) { #ws-settings.needs-attention { animation: none; } }
+/* Conversation bubbles and archived review cards stay readable in both themes. */
+.assistant-message,.recommendation-history{max-width:88%;padding:14px 16px;margin:14px 8% 14px 0;border:1px solid var(--line);border-radius:18px 18px 18px 5px;background:var(--soft);line-height:1.55;overflow-wrap:anywhere}
+.assistant-message::before{content:' Accenove';display:block;color:var(--purple);font-size:11px;font-weight:700;margin-bottom:5px}
+.user-message{border-radius:18px 18px 5px 18px;overflow-wrap:anywhere}
+.user-message::before{content:'You';display:block;font-size:11px;font-weight:700;opacity:.85;margin-bottom:4px}
+.recommendation-history p{margin:8px 0}.welcome .prompts{margin-bottom:0}.welcome .prompts button{border-radius:12px}
+/* Highlight the synthetic savings and keep the delivery step easy to scan. */
+.ws-bag .breakdown:last-of-type { background: linear-gradient(135deg,#f2e8ff,#e4f8f0); border-radius: 16px; padding: 16px; color: #39245b; }
+.dark .ws-bag .breakdown:last-of-type { background: linear-gradient(135deg,#36234e,#173e39); color: #f3ecff; }
+.ws-bag .breakdown:last-of-type div:nth-child(2), .ws-bag .breakdown:last-of-type div:nth-child(4), .ws-bag .breakdown:last-of-type div:last-child { color: #087b54; }
+.dark .ws-bag .breakdown:last-of-type div:nth-child(2), .dark .ws-bag .breakdown:last-of-type div:nth-child(4), .dark .ws-bag .breakdown:last-of-type div:last-child { color: #82e5b9; }
+.checkout-preview { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+.workspace-review{margin:16px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--soft);line-height:1.5;overflow-wrap:anywhere}.workspace-review:empty{display:none}.workspace-review button{background:var(--purple)!important;color:#fff!important}
+#ws-mic.listening{background:#a73361;color:white;border-color:#a73361;box-shadow:0 0 0 4px #a7336133}
+#agent-dialog fieldset{min-width:0}
+#agent-dialog .delivery-settings label:not(.check){display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600}
+#agent-dialog #delivery-address,#agent-dialog #address-name,#agent-dialog #address-text{box-sizing:border-box;display:block;width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+#agent-dialog #address-text{min-height:76px;resize:vertical}
+#agent-dialog #add-address{padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--purple);font-weight:700}

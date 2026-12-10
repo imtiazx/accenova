@@ -21,11 +21,17 @@ def test_health_and_missing_credentials(monkeypatch):
     assert client.get("/data/Accenove_products_v3.json").status_code == 200
 
 
+def test_health_does_not_expose_server_key(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only-placeholder")
+    response = TestClient(app).get("/api/health")
+    assert response.status_code == 200
+    assert "test-only-placeholder" not in response.text
+
+
 def test_chat_usage_and_session_isolation(monkeypatch):
     sessions.clear()
     monkeypatch.setenv("OPENAI_API_KEY", "test-only-placeholder")
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
-    monkeypatch.setenv("SESSION_MAX_REQUESTS", "1")
 
     class FakeClient:
         def __init__(self, **kwargs):
@@ -45,5 +51,51 @@ def test_chat_usage_and_session_isolation(monkeypatch):
     second = TestClient(app)
     result = first.post("/api/chat", json={"message": "Hello"})
     assert result.json()["usage"]["total_tokens"] == 6
-    assert first.post("/api/chat", json={"message": "Again"}).status_code == 429
+    assert first.post("/api/chat", json={"message": "Again"}).status_code == 200
     assert second.post("/api/chat", json={"message": "Hello"}).status_code == 200
+
+
+def test_default_session_allows_multiple_intent_reservations(monkeypatch):
+    sessions.clear()
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only-placeholder")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+    monkeypatch.delenv("SESSION_MAX_TOKENS", raising=False)
+    monkeypatch.delenv("SESSION_MAX_REQUESTS", raising=False)
+    class FakeClient:
+        def __init__(self, **kwargs): self.responses = self
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def create(self, **kwargs):
+            return SimpleNamespace(output_text='{"requested_items":[],"budget_inr":null,"preference":"best_value","clarification_needed":true,"clarification_question":"What product?"}', usage=SimpleNamespace(input_tokens=1000, output_tokens=20, total_tokens=1020))
+    monkeypatch.setattr("backend.main.AsyncOpenAI", FakeClient)
+    client = TestClient(app)
+    for _ in range(4):
+        assert client.post("/api/agent/intent", json={"message": "hello"}).status_code == 200
+
+
+def test_voice_missing_credentials(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    result = TestClient(app).post("/api/voice/session", json={"sdp": "demo"})
+    assert result.status_code == 503
+    assert "credentials" in result.json()["detail"]
+
+
+def test_voice_session_uses_server_key_without_session_cap(monkeypatch):
+    sessions.clear()
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only-placeholder")
+    class FakeHTTP:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def post(self, url, **kwargs):
+            assert url == "https://api.openai.com/v1/realtime/calls"
+            assert kwargs["headers"]["Authorization"] == "Bearer test-only-placeholder"
+            assert "gpt-live-transcribe" in kwargs["files"]["session"][1]
+            return SimpleNamespace(status_code=200, text="answer")
+    monkeypatch.setattr("backend.main.httpx.AsyncClient", FakeHTTP)
+    client = TestClient(app)
+    for _ in range(5):
+        result = client.post("/api/voice/session", json={"sdp": "offer"})
+        assert result.json() == {"sdp": "answer"}
+        assert "test-only-placeholder" not in result.text
+    assert client.post("/api/voice/session", json={"sdp": "offer"}).status_code == 200

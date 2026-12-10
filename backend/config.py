@@ -16,7 +16,4 @@ def settings() -> dict:
         "api_key": os.environ.get("OPENAI_API_KEY", "").strip(),
         "model": os.environ.get("OPENAI_MODEL", "").strip(),
         "timeout": bounded_integer("AGENT_TIMEOUT_SECONDS", 30, 1, 60),
-        "max_output_tokens": bounded_integer("AGENT_MAX_OUTPUT_TOKENS", 300, 1, 1000),
-        "requests_per_session": bounded_integer("SESSION_MAX_REQUESTS", 10, 1, 100),
-        "tokens_per_session": bounded_integer("SESSION_MAX_TOKENS", 5000, 100, 50000),
     }
