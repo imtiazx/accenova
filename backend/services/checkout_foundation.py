@@ -12,6 +12,7 @@ from pathlib import Path
 from backend.catalog.repository import CATALOG_PATH
 
 INITIAL_BALANCE = 50_000_000  # 500,000 INR, in paise
+DEFAULT_BUDGET = 2_500_000  # ₹25,000 per order for every new account
 MAX_BUDGET = 20_000_000  # ₹2,00,000 in paise; the agent ceiling in recommendation_service matches it
 
 
@@ -45,7 +46,22 @@ def connect(path):
         );
         CREATE TABLE IF NOT EXISTS reviewer_attempts (attempted_at INTEGER NOT NULL);
     """)
+    # Shopping preference remembered per account: auto-add is on for new accounts (1).
+    # Older databases get the column on first use; it is a convenience, never a security control.
+    columns = {row['name'] for row in db.execute('PRAGMA table_info(customers)')}
+    if 'auto_add' not in columns:
+        db.execute('ALTER TABLE customers ADD COLUMN auto_add INTEGER NOT NULL DEFAULT 1 CHECK(auto_add IN (0, 1))')
+        db.commit()
     return db
+
+
+def set_auto_add(db, token, enabled):
+    """Remember the customer's auto-add choice so it survives signing out and in again."""
+    row = customer(db, token)
+    if row is None:
+        raise CartError('Demo session required')
+    with db:
+        db.execute('UPDATE customers SET auto_add = ? WHERE id = ?', (1 if enabled else 0, row['id']))
 
 
 def session_digest(token):
@@ -76,7 +92,7 @@ def reviewer_login(db, username, password, register=False):
         token = secrets.token_urlsafe(32)
         with db:
             db.execute('INSERT INTO customers (id, session_digest, balance_paise, budget_paise) VALUES (?, ?, ?, ?)',
-                       (customer_id, session_digest(secrets.token_urlsafe(32)), INITIAL_BALANCE, 1_000_000))
+                       (customer_id, session_digest(secrets.token_urlsafe(32)), INITIAL_BALANCE, DEFAULT_BUDGET))
             db.execute('INSERT INTO reviewers VALUES (?, ?, ?, ?)', (username, salt, derived, customer_id))
             db.execute('INSERT INTO reviewer_sessions VALUES (?, ?, ?)', (session_digest(token), customer_id, int(time.time()) + 28800))
         return token
@@ -157,7 +173,9 @@ def validate_cart(lines, budget_paise, spent_paise, catalog_path=CATALOG_PATH):
     # Existing coupon: 10% of subtotal, rounded to the nearest paise, capped at INR 1,000.
     discount = min(100_000, (subtotal + 5) // 10)
     total = subtotal - discount  # This demo currently has no tax or shipping charge.
-    if spent_paise + total > budget_paise:
+    # The budget is a per-order limit: each cart and checkout must fit it on its own, so one
+    # mistaken order can never take more than the limit. Earlier orders are recorded, not deducted.
+    if total > budget_paise:
         raise CartError('EXCEEDS_BUDGET')
     return {'items': result, 'subtotal_paise': subtotal, 'discount_paise': discount,
             'tax_paise': 0, 'shipping_paise': 0, 'total_paise': total, 'currency': 'INR'}

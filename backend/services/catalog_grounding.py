@@ -95,7 +95,9 @@ def out_of_stock_reply(product, available_budget, products=None):
     choices = []
     if alternatives:
         message += f" Here are similar {plural(label)} that are in stock, shown separately so you can decide."
-        low, high = min(p["sale_price_inr"] for p in alternatives), max(p["sale_price_inr"] for p in alternatives)
+        # Round range ends (₹1,000 steps) so the follow-up reads like a person typed it.
+        low = min(p["sale_price_inr"] for p in alternatives) // 1000 * 1000
+        high = -(-max(p["sale_price_inr"] for p in alternatives) // 1000) * 1000
         choices.append({"label": f"Show in-stock {plural(label)} like these", "send": f"{label} between ₹{low} and ₹{high}"})
     else:
         message += f" I don't have anything similar in stock at the moment."

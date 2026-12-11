@@ -28,7 +28,7 @@ def test_new_browser_session_requires_sign_in_and_isolates_customer(client):
     assert other.post('/api/demo/sign-in', headers=headers, json={'username': 'reviewer_two',
         'password': 'another-test-password', 'create_account': True}).status_code == 200
     assert client.put('/api/demo/budget', headers=headers, json={'budget_paise': 200_000}).status_code == 200
-    assert other.post('/api/demo/session', headers=headers).json()['budget_paise'] == 1_000_000
+    assert other.post('/api/demo/session', headers=headers).json()['budget_paise'] == store.DEFAULT_BUDGET
 
 
 def test_wrong_password_and_expired_session_are_rejected(client):
@@ -119,14 +119,15 @@ def test_concurrent_browser_cart_edits_reject_stale_version(client):
     assert saved['cart']['items'][0]['quantity'] == 1
 
 
-def test_cumulative_budget_and_prices_use_integer_paise(tmp_path):
+def test_per_order_budget_and_prices_use_integer_paise(tmp_path):
     catalog = tmp_path / 'catalog.json'
     catalog.write_text(json.dumps({'currency': 'INR', 'products': [
         {'product_id': 'TEST', 'stock_quantity': 2, 'sale_price_inr': 1.25}]}), encoding='utf-8')
-    result = store.validate_cart([{'product_id': 'TEST', 'quantity': 1}], 200, 87, catalog)
+    # Earlier spending (the third argument) no longer reduces what one order may cost.
+    result = store.validate_cart([{'product_id': 'TEST', 'quantity': 1}], 112, 10_000, catalog)
     assert result['total_paise'] == 112
     with pytest.raises(store.CartError, match='EXCEEDS_BUDGET'):
-        store.validate_cart([{'product_id': 'TEST', 'quantity': 1}], 200, 89, catalog)
+        store.validate_cart([{'product_id': 'TEST', 'quantity': 1}], 111, 0, catalog)
 
 
 def test_database_reopens_without_resetting_balance_or_cart(tmp_path):

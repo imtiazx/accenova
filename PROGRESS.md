@@ -1,5 +1,16 @@
 # Progress
 
+## Store redesign, per-order budget and remembered auto-add (11 Dec 2026)
+
+- **Budget is now per order.** Every order must fit the budget on its own: ₹25,000 by default for new accounts, adjustable from ₹1,000 up to ₹2,00,000, with a warning above ₹25,000. The server checks `order total <= budget` at cart save, checkout, approval and payment. Money spent on earlier orders no longer lowers it (it was confusing in a demo and looked like a wallet). The total spent is still recorded and shown on the Account page. Attack A9 now checks an order above the per-order budget.
+- **Auto-add is remembered per account** in the `customers.auto_add` column (added automatically to existing local databases). New accounts start with it on; turning it off stays off after signing in again. Route: `PUT /api/demo/preferences`.
+- **Direct versus open requests.** A request that names a brand or matches a product exactly can be added straight away when auto-add is on. Anything broader ("a gift for my sister") always shows picks with selection boxes, scores and quantities for the customer to choose.
+- **Rounded budget choices.** Raise buttons offer ₹10,000 steps (for example ₹30,000, ₹40,000, ₹50,000) plus "Choose another amount", and "show cheaper" stretches round up (₹8,000, not ₹7,999).
+- **New look.** One style layer (`css/premium.css`) across the store, chat, product, Orders and Account pages; a holiday hero, ornaments and light snowfall (`js/festive.js`, off with reduced motion); drawn product illustrations by product type (`js/visuals.js`, no photos or brand artwork) that turn gently on hover; a purple GHI favicon on every page.
+- **Chat.** Replies appear word by word after a typing indicator; the activity panel is a plain-language timeline per request with expand and collapse.
+- **Pages.** `/orders` lists recent orders; `/account` shows the wallet, budget per order, auto-add and theme. The product page has a fitted illustration and an Add to cart button that uses the same server cart (stock and budget checked by the server).
+- **Checks:** 258 offline tests pass; attack suite 25 of 25; headless browser screenshots of home, store, chat, product, Orders and Account in light, dark and phone sizes. Issues found and fixed in that check: the store bar overlapped the open assistant, form controls lost the font, duplicated text in the activity panel and product descriptions, and a crowded phone header.
+
 ## Home page (11 Dec 2026)
 
 - New landing page at `/` (`frontend/home.html`, `css/home.css`, `js/home.js`); the store moved to `/shop`, and the product and operations pages link there.

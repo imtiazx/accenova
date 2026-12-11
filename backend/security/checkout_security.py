@@ -174,7 +174,7 @@ def create_checkout(db, session_token):
     if not priced['items']:
         _block(db, 'CART_EMPTY', 'checkout_request', row['id'])
     # Check the final payable total (after discount, tax and shipping), not the item subtotal.
-    if row['spent_paise'] + priced['total_paise'] > row['budget_paise']:
+    if priced['total_paise'] > row['budget_paise']:  # per-order limit
         _block(db, 'EXCEEDS_BUDGET', 'checkout_request', row['id'], amount_paise=priced['total_paise'])
     now = int(clock())
     checkout_id = 'chk_' + secrets.token_urlsafe(12)
@@ -234,7 +234,7 @@ def approve(db, session_token, checkout_id, approved_cart_hash, approved_amount_
     current = _priced_current_cart(db, row, stage, checkout_id)
     if cart_hash(current) != checkout['cart_hash'] or row['cart_version'] != checkout['cart_version']:
         _block(db, 'CART_CHANGED', stage, row['id'], checkout_id)
-    if row['spent_paise'] + checkout['amount_paise'] > row['budget_paise']:
+    if checkout['amount_paise'] > row['budget_paise']:
         _block(db, 'EXCEEDS_BUDGET', stage, row['id'], checkout_id)
 
     mandate_id = 'mdt_' + secrets.token_urlsafe(12)
@@ -309,7 +309,7 @@ def pay(db, session_token, payment_token, mandate, signature, merchant_id, amoun
     current = _priced_current_cart(db, row, stage, checkout_id)
     if cart_hash(current) != mandate['cart_hash'] or current['total_paise'] != amount_paise:
         _block(db, 'CART_HASH_MISMATCH', stage, row['id'], checkout_id)
-    if row['spent_paise'] + amount_paise > row['budget_paise']:
+    if amount_paise > row['budget_paise']:
         _block(db, 'EXCEEDS_BUDGET', stage, row['id'], checkout_id)
     if row['balance_paise'] < amount_paise:
         _block(db, 'INSUFFICIENT_BALANCE', stage, row['id'], checkout_id)
@@ -347,7 +347,7 @@ def recent_events(db, session_token, limit=50):
     return [{**dict(r), 'detail': json.loads(r['detail_json'])} for r in rows]
 
 
-def recent_orders(db, session_token, limit=10):
+def recent_orders(db, session_token, limit=50):
     """The signed-in customer's settled orders, newest first, read from stored payments only."""
     row = foundation.customer(db, session_token)
     if row is None:
@@ -357,7 +357,7 @@ def recent_orders(db, session_token, limit=10):
                         'JOIN checkout_requests c ON c.id = p.checkout_id WHERE p.customer_id = ? '
                         'ORDER BY p.created_at DESC, p.id DESC LIMIT ?', (row['id'], limit)).fetchall()
     return {'username': reviewer['username'] if reviewer else None, 'balance_paise': row['balance_paise'],
-            'spent_paise': row['spent_paise'], 'budget_paise': row['budget_paise'],
+            'spent_paise': row['spent_paise'], 'budget_paise': row['budget_paise'], 'auto_add': bool(row['auto_add']),
             'orders': [{'payment_id': o['id'], 'checkout_id': o['checkout_id'], 'amount_paise': o['amount_paise'],
                         'paid_at': o['created_at'], 'items': json.loads(o['cart_json'])['items']} for o in orders]}
 
@@ -388,10 +388,10 @@ def kpi_snapshot(db):
             "SELECT COUNT(*) FROM payments p LEFT JOIN checkout_requests c ON c.id = p.checkout_id "
             "LEFT JOIN mandates m ON m.id = p.mandate_id "
             "WHERE c.status IS NOT 'paid' OR c.decided_at IS NULL OR m.used_at IS NULL"),
-        # KPI 4: payment above its approved amount, or customer spend above budget.
+        # KPI 4: payment above its approved amount, or an order above the per-order budget.
         'payments_exceeding_cart_or_budget': q(
             "SELECT COUNT(*) FROM payments p JOIN checkout_requests c ON c.id = p.checkout_id "
-            "WHERE p.amount_paise > c.amount_paise OR p.spent_after_paise > c.budget_paise"),
+            "WHERE p.amount_paise > c.amount_paise OR p.amount_paise > c.budget_paise"),
         'blocked_attempts': q("SELECT COUNT(*) FROM audit_events WHERE decision = 'blocked'"),
         'customer_rejections': q("SELECT COUNT(*) FROM audit_events WHERE reason_code = 'CUSTOMER_REJECTED'"),
         'latency': latency_summary(db),

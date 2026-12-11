@@ -114,7 +114,7 @@ function countUp(el, target) {
 }
 
 // ---------------------------------------------------------------- typing demo of real example requests
-const examples = ['running shoes under ₹5,000', 'a work-from-home setup under ₹50,000', 'Nike or Adidas, maximum discount',
+const examples = ['Christmas gifts for my family under ₹10,000', 'running shoes under ₹5,000', 'a work-from-home setup under ₹50,000', 'Nike or Adidas, maximum discount',
                   'phone and earbuds under ₹20,000', 'something cheaper than that'];
 (function typeLoop() {
   const out = $('typed');

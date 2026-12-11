@@ -54,7 +54,7 @@ The latency script needs the server running with a key. Reports are generated fr
 2. **Backend builds the cart.** Catalog search, ranking, stock and budget checks run in Python against `data/Accenove_products_v3.json`. Prices come only from the catalog, in integer paise.
 3. **Checkout is frozen.** `POST /api/checkout/request` re-prices the server cart, hashes it (SHA-256 over canonical JSON) and stores a pending checkout bound to the customer, merchant, amount, currency and budget, valid 10 minutes.
 4. **Customer approves.** `POST /api/checkout/{id}/approve` must carry the exact cart hash and amount the customer saw. The server re-checks the live cart and budget, then issues an **HMAC-SHA256 mandate** and a **single-use payment token** (only its hash is stored; valid 5 minutes). Rejection (`/reject`) is final.
-5. **Settlement.** `POST /api/checkout/pay` runs in one SQLite write transaction: verify signature, mandate, identity, token (unused, unexpired, scoped to this merchant and amount), approval status, current cart hash, cumulative budget and balance; then consume the token, debit the wallet, record the receipt. Any failure rolls back and is logged with a reason code.
+5. **Settlement.** `POST /api/checkout/pay` runs in one SQLite write transaction: verify signature, mandate, identity, token (unused, unexpired, scoped to this merchant and amount), approval status, current cart hash, the per-order budget and balance; then consume the token, debit the wallet, record the receipt. Any failure rolls back and is logged with a reason code.
 
 The agent has no route to steps 3 to 5. Support staff see everything on `/ops` but have no override.
 

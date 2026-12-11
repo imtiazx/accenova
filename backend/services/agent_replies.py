@@ -165,6 +165,26 @@ def _precheck(message, configured_budget, fx):
     return None
 
 
+def round_up(amount):
+    """A friendly amount at or above `amount`: ₹1,000 steps below ₹10,000, ₹5,000 below ₹50,000, then ₹10,000."""
+    step = 1000 if amount < 10000 else 5000 if amount < 50000 else 10000
+    return -(-int(amount) // step) * step
+
+
+def budget_options(needed):
+    """Up to three round per-order budgets that cover `needed` (₹10,000 steps), within the maximum."""
+    first = max(10000, -(-int(needed) // 10000) * 10000)
+    return [amount for amount in (first, first + 10000, first + 20000) if amount <= MAX_BUDGET]
+
+
+def raise_choices(needed, send=None):
+    """Buttons for raising the per-order budget: round amounts, plus one to type an exact figure."""
+    choices = [{"label": f"Set my budget to ₹{amount:,}", "budget": amount, "send": send} for amount in budget_options(needed)]
+    if choices:
+        choices.append({"label": "Choose another amount", "edit_budget": True})
+    return choices
+
+
 def priced_out(state, query, matches, hard_max, configured_budget, unit_count, noun):
     """Matching products exist but none fits the limit: explain with real numbers and offer next steps."""
     cart_total = sum(x["unit_price_inr"] * x["quantity"] for x in state.get("cart", []))
@@ -198,13 +218,12 @@ def priced_out(state, query, matches, hard_max, configured_budget, unit_count, n
                 steps += [f"Already in your cart: ₹{cart_total:,}", f"Together: ₹{together:,}"]
             if spent:
                 steps += [f"Already spent from your budget: ₹{spent:,}"]
-            steps += [f"Your agent budget: ₹{full_budget:,}", f"Over by: ₹{together - configured_budget:,}"]
+            steps += [f"Your per-order budget: ₹{full_budget:,}", f"Over by: ₹{together - configured_budget:,}"]
         shown.append({"product_id": p["product_id"], "title": p["title"], "quantity": unit_count, "unit_price_inr": p["sale_price_inr"],
                       "calculation": steps})
 
     choices = []
     needed = price + (cart_total if source != "message" else 0) + spent
-    raise_to = min(MAX_BUDGET, -(-needed // 1000) * 1000)
     if source == "message":
         strict = bool(state.get("budget_strict"))
         written = hard_max + 1 if strict else hard_max          # the amount as the customer typed it
@@ -220,19 +239,20 @@ def priced_out(state, query, matches, hard_max, configured_budget, unit_count, n
         else:
             message = (f"{plural(noun).capitalize()} are playing hard to get {'below' if strict else 'within'} ₹{written:,}. "
                        f"The most affordable one here is {top['title']} at ₹{price:,}.")
+        stretch = min(round_up(price), configured_budget) if price <= configured_budget else round_up(price)
         if price <= configured_budget:
-            choices.append({"label": f"Show {plural(noun)} up to ₹{price:,}", "send": f"{phrase} up to ₹{price}"})
+            choices.append({"label": f"Show {plural(noun)} up to ₹{stretch:,}", "send": f"{phrase} up to ₹{stretch}"})
         elif needed <= MAX_BUDGET:
-            choices.append({"label": f"Raise my budget to ₹{raise_to:,} and show it", "budget": raise_to, "send": f"{phrase} up to ₹{price}"})
+            choices += raise_choices(needed, send=f"{phrase} up to ₹{stretch}")
         message += " Would you like to stretch a little?"
     else:
         left = max(0, configured_budget - cart_total) if source == "remaining" else configured_budget
-        message = (f"Good news: {top['title']} is in stock at ₹{price:,}. The catch: your agent budget is ₹{full_budget:,}"
+        message = (f"Good news: {top['title']} is in stock at ₹{price:,}. The catch: your per-order budget is ₹{full_budget:,}"
                    + (f", ₹{spent:,} of it already spent on earlier orders" if spent else "")
                    + (f", and your cart already has ₹{cart_total:,}" if cart_total else "")
                    + ", so I can't add it yet. Here's the maths. Nothing has been added.")
         if needed <= MAX_BUDGET:
-            choices.append({"label": f"Raise my agent budget to ₹{raise_to:,}", "budget": raise_to, "send": None})
+            choices += raise_choices(needed)
         else:
             message += f" It's above the ₹{MAX_BUDGET:,} maximum budget for this demo."
         if left > 0:

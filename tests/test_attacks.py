@@ -257,14 +257,14 @@ def test_a8_cart_over_budget_blocked_before_approval(shopper, db_path):
     record('A8', 'Request checkout for a cart above budget', 'EXCEEDS_BUDGET', response, before, wallet(shopper))
 
 
-def test_a9_split_purchase_cumulative_budget(shopper):
+def test_a9_order_above_per_order_budget(shopper):
+    # The budget is a per-order limit: a single order larger than it is refused, however it is built.
     budget = session_state(shopper)['cart']['total_paise'] + 50_000
     assert shopper.put('/api/demo/budget', headers=HEADERS, json={'budget_paise': budget}).status_code == 200
-    _, grant = approved(shopper)
-    assert pay(shopper, grant).status_code == 200
     before = wallet(shopper)
-    record('A9', 'Second purchase that only fits if earlier spend is ignored', 'EXCEEDS_BUDGET',
-           put_cart(shopper, CART), before, wallet(shopper))
+    bigger = [{**line, 'quantity': line['quantity'] * 2} for line in CART]
+    record('A9', 'One order larger than the per-order budget', 'EXCEEDS_BUDGET',
+           put_cart(shopper, bigger), before, wallet(shopper))
 
 
 def test_a9_two_approvals_of_one_cart(shopper):

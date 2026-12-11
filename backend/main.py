@@ -107,7 +107,26 @@ def demo_session(request: Request, response: Response, accenove_demo: str | None
         except foundation.CartError:
             raise HTTPException(409, 'Stored cart requires review') from None
     return {'simulated': True, 'balance_paise': row['balance_paise'], 'budget_paise': row['budget_paise'],
-            'spent_paise': row['spent_paise'], 'cart_version': row['cart_version'], 'cart': cart}
+            'spent_paise': row['spent_paise'], 'cart_version': row['cart_version'], 'cart': cart,
+            'auto_add': bool(row['auto_add'])}
+
+
+class PreferencesRequest(BaseModel):
+    model_config = {'extra': 'forbid'}
+    auto_add: bool = Field(strict=True)
+
+
+@app.put('/api/demo/preferences')
+def demo_preferences(body: PreferencesRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+    """Remember the auto-add choice for this account. It only decides whether picks that already
+    passed every server check go straight into the cart; checkout still needs the customer's approval."""
+    checkout_guard(request)
+    with closing(foundation.connect(CHECKOUT_DB)) as db:
+        try:
+            foundation.set_auto_add(db, accenove_demo, body.auto_add)
+        except foundation.CartError:
+            raise HTTPException(401, 'Demo session required') from None
+    return {'auto_add': body.auto_add}
 
 
 @app.post('/api/demo/sign-in')
@@ -387,20 +406,15 @@ async def recommend_turn(body, response, session_id, session):
 
 
 async def _recommend_turn(body, response, session_id, session):
-    available = body.budget_inr - body.spent_inr
-    if available < 1:
-        return {"status": "over_limit", "items": [], "events": [{"event": "BUDGET_FULLY_USED"}], "intent": {}, "usage": {}, "source": "rules",
-                "message": f"Your ₹{body.budget_inr:,} agent budget is fully used by earlier orders, so there's nothing left for me to shop with. "
-                           "Raise it in preferences and I'll get straight back to it.",
-                "choices": [{"label": f"Raise my agent budget to ₹{min(MAX_AGENT_BUDGET, body.spent_inr + 10000):,}",
-                             "budget": min(MAX_AGENT_BUDGET, body.spent_inr + 10000), "send": None}]}
+    # The budget is a per-order limit, so earlier orders never shrink what this request may use.
+    available = body.budget_inr
     question = await asyncio.to_thread(precheck, body.message, available)
     if question:
         return {**question, "intent": {}, "usage": {}, "source": "rules"}
     result = await call_model(body, response, session_id, intent=True)
     state, recommendation = plan_turn(session.get("shopping"), result["intent"], body.message,
                                       [line.model_dump() for line in body.cart], available, body.preference, body.categories,
-                                      spent=body.spent_inr)
+                                      spent=0)
     result["intent"] = recommendation.pop("resolved_intent")
     if session:
         session["shopping"] = state
@@ -511,6 +525,22 @@ def index() -> FileResponse:
     return FileResponse(ROOT / "frontend" / "index.html", headers=NO_STORE)
 
 
+@app.get("/orders")
+def orders_page() -> FileResponse:
+    return FileResponse(ROOT / "frontend" / "orders.html", headers=NO_STORE)
+
+
+@app.get("/account")
+def account_page() -> FileResponse:
+    return FileResponse(ROOT / "frontend" / "account.html", headers=NO_STORE)
+
+
+@app.get("/favicon.svg")
+@app.get("/favicon.ico")
+def favicon() -> FileResponse:
+    return FileResponse(ROOT / "frontend" / "favicon.svg", media_type="image/svg+xml")
+
+
 @app.get("/ops")
 def operations_page() -> FileResponse:
     return FileResponse(ROOT / "frontend" / "ops.html", headers=NO_STORE)
@@ -520,8 +550,9 @@ def operations_page() -> FileResponse:
 def frontend_file(folder: str, filename: str) -> FileResponse:
     """Serve only the public stylesheets and scripts used by the page."""
     allowed = {
-        "css": {"styles.css", "workspace.css", "ops.css", "product.css", "home.css"},
-        "js": {"app.js", "workspace.js", "checkout.js", "ops.js", "product.js", "profile.js", "home.js", "theme.js"},
+        "css": {"styles.css", "workspace.css", "ops.css", "product.css", "home.css", "premium.css"},
+        "js": {"app.js", "workspace.js", "checkout.js", "ops.js", "product.js", "profile.js", "home.js", "theme.js",
+               "visuals.js", "pages.js", "festive.js"},
     }
     if filename not in allowed.get(folder, set()):
         raise HTTPException(404, "Not found")

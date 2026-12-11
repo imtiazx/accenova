@@ -341,11 +341,21 @@ def recommend(intent, configured_budget, preference=None, categories=None, _allo
     return {"alternatives": alternatives, "status": "ready", "message": "These catalog items are ready for your review. No payment is made.", "items": lines, "total_inr": total, "budget_inr": limit, "remaining_inr": round(limit-total, 2)}
 
 
+def _direct(state, recommendation, products):
+    """True when the customer named a brand or a specific product, so the top pick is what they meant."""
+    if state.get("brand") or state.get("brands"):
+        return True
+    by_id = {p["product_id"]: p for p in products}
+    top = by_id.get(recommendation["items"][0]["product_id"])
+    asked = [w for w in re.findall(r"[a-z0-9]+", (state.get("query") or "").casefold()) if len(w) > 1]
+    title = set(re.findall(r"[a-z0-9]+", top["title"].casefold())) if top else set()
+    return len(asked) >= 2 and all(w in title for w in asked)
+
+
 def plan_turn(previous_state, model_intent, message, cart, configured_budget, preference, categories, fx=None, spent=0):
     """One agent turn after the model has answered: returns (new session state, recommendation).
 
-    configured_budget is what is still available to spend: the customer's budget minus what
-    earlier simulated payments already used (spent), exactly as the server's cart check counts it.
+    configured_budget is the customer's per-order budget: each cart must fit it on its own.
 
     The model's intent is cleaned up deterministically (themed sets, "X and Y" pairs), merged
     into the session, and the matching search runs. Nothing here can add to the cart or pay.
@@ -435,6 +445,11 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
         recommendation["confirmation_required"] = True
         recommendation["read_only"] = True
         recommendation["message"] = recommendation.get("message", "") + " Just showing you options; nothing has been added."
+    if recommendation.get("items") and not recommendation.get("confirmation_required") and not _direct(state, recommendation, products):
+        # A broad request ("headphones", "a gift for dad") gets picks to choose from with selection
+        # boxes; only a direct one (a brand or a named model) may be added automatically.
+        recommendation["confirmation_required"] = True
+        recommendation["choose"] = True
     shown = [item["product_id"] for item in recommendation.get("items", []) + recommendation.get("alternatives", [])]
     if shown and not recommendation.get("is_bundle"):
         # What "something cheaper / better rated / other options" is compared with next turn.

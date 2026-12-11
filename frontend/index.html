@@ -1,30 +1,85 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GHI Retail | A little more magic</title><link rel="stylesheet" href="/frontend/css/styles.css"><script src="/frontend/js/app.js" defer></script></head>
-<!-- The storefront shell contains a synthetic-data notice and the navigation header. -->
-<body><div class="announcement">THE SEASON OF THOUGHTFUL GIVING <span></span> Synthetic prices and inventory for demonstration</div>
-<header><a class="logo" href="#top" aria-label="GHI Retail home"><b>GHI<span>.</span></b><small>RETAIL</small></a><nav aria-label="Main navigation"><a href="#categories">Categories</a><a href="#shop">Shop all</a><a href="#featured">The gift edit</a></nav><div class="header-actions"><button id="header-search" class="icon-button" aria-label="Search products">⌕</button><button id="theme" class="icon-button" aria-label="Switch to dark mode"></button><span class="wallet">Simulated wallet <strong id="wallet-balance">Unavailable</strong></span><button id="cart-open" class="bag" aria-label="Open cart"><span class="bag-name">Cart</span><span id="cart-count">0</span><strong id="bag-total">₹0</strong></button></div></header>
-<!-- Main storefront: campaign, catalog discovery, assistant entry point and product filters. -->
-<main id="top"><section class="hero"><div class="hero-copy"><span class="eyebrow light">THE HOLIDAY EDIT · 2026</span><h1>Make their<br><em>season.</em></h1><p>Little surprises, big moments. Discover something wonderful for everyone on your list.</p><a class="button white" href="#shop">Explore the collection <span>↗</span></a><div class="hero-foot">CURATED FOR JOY <span></span> MADE FOR GIVING</div></div><div class="hero-art" aria-hidden="true"><div class="orb orb-one"></div><div class="orb orb-two"></div><div class="gift"><div class="gift-bow"></div><div class="gift-ribbon"></div></div><span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span><div class="hero-tag">A LITTLE<br>MORE MAGIC <b>↗</b></div></div></section>
-<!-- Category shortcuts are populated from the loaded catalog. -->
-<section id="categories" class="section"><div class="section-heading"><div><span class="eyebrow">FIND YOUR SOMETHING</span><h2>Shop by category<span>.</span></h2></div><p>Thoughtful finds for every kind of celebration.</p></div><div id="category-list" class="category-list"></div></section>
-<!-- Featured products are chosen from available catalog records. -->
-<section id="featured" class="section featured"><div class="section-heading"><div><span class="eyebrow">A LITTLE INSPIRATION</span><h2>The gift edit<span>.</span></h2></div><div class="feature-controls"><button id="feature-prev" aria-label="Previous featured products">←</button><button id="feature-next" aria-label="Next featured products">→</button></div></div><div id="featured-list" class="featured-list"></div><p class="hint">Explore product details by hovering or selecting a card.</p></section>
-<!-- This entry point launches the local Accenove workspace. -->
-<section class="assistant-banner"><div><span class="eyebrow light">MEET ACCENOVE</span><h2>Good gifts start with<br>a little intelligence.</h2><p>Set your shopping preferences for a future intelligent assistant experience.</p><button class="button white agent-open">Configure Accenove <span>↗</span></button></div><div class="assistant-symbol" aria-hidden="true"></div><div class="assistant-caption">YOUR SHOPPING<br>COMPANION <span>01 / 01</span></div></section>
-<!-- The catalog grid is populated and filtered by app.js. -->
-<section id="shop" class="section shop"><div class="section-heading"><div><span class="eyebrow">THE WHOLE COLLECTION</span><h2>Find your favourites<span>.</span></h2></div><p id="result-count" aria-live="polite">Loading products...</p></div><div class="filters"><label class="search">⌕ <input id="search" type="search" placeholder="Search products, brands and more" aria-label="Search products"></label><label>Category <select id="category-filter"><option value="">All categories</option></select></label><label>Min price <input id="min-price" type="number" min="0" placeholder="₹0"></label><label>Max price <input id="max-price" type="number" min="0" placeholder="Any"></label><button id="clear-filters" class="text-button">Clear filters</button></div><div id="product-list" class="product-grid"></div><p id="empty" class="empty" hidden>No products match those filters. Try a different search.</p></section></main>
-<!-- Footer copy identifies the data as synthetic and describes the project. -->
-<footer><div><a class="logo" href="#top"><b>GHI<span>.</span></b><small>RETAIL</small></a><p>A little more magic, every day.</p></div><div><strong>THE FINE PRINT</strong><p>Product prices, ratings, inventory and wallet balance are synthetic. Payments are not available.</p></div><div><strong>ACCENOVE</strong><p>Intelligent commerce. Trusted autonomy.</p></div></footer>
-<!-- These fixed shortcuts open the shared cart and the assistant workspace. -->
-<button id="floating-bag" class="floating-bag" aria-label="Open cart, 0 items, final price ₹0"><span>Cart</span><span id="floating-bag-count">0</span><strong id="floating-bag-total">₹0</strong></button>
-<button class="floating-agent agent-open" aria-label="Open Accenove workspace"><span></span> Ask Accenove</button>
-<!-- Product details are filled from the selected catalog record. -->
-<dialog id="product-dialog" class="modal"><div class="dialog-head"><span class="eyebrow">PRODUCT DETAILS</span><button class="close" data-close="product-dialog" aria-label="Close product details">×</button></div><div id="product-detail"></div></dialog>
-<!-- The storefront bag displays the same cart and synthetic coupon as the workspace. -->
-<dialog id="cart-dialog" class="drawer"><div class="dialog-head"><div><span class="eyebrow">YOUR SELECTION</span><h2>Cart<span>.</span></h2></div><button class="close" data-close="cart-dialog" aria-label="Close cart">×</button></div><div id="cart-items"></div><div class="cart-bottom"><div><span>Original total (MRP)</span><strong id="cart-mrp">₹0</strong></div><div><span>Sale price subtotal</span><strong id="cart-subtotal">₹0</strong></div><div><span>Product savings</span><strong id="cart-product-savings">₹0</strong></div><div class="coupon"><span>ACCENOVA <small>Automatically applied: 10% off sale subtotal, capped at ₹1,000.</small></span><strong id="cart-coupon">₹0</strong></div><div class="total-line"><span>Estimated total</span><strong id="cart-total">₹0</strong></div><div class="savings-line"><span>Total savings</span><strong id="cart-savings">₹0</strong></div><p>Simulated catalog and INR wallet. Every payment needs your explicit approval and a signed, single-use authorization.</p></div></dialog>
-<!-- Preferences include the bounded budget, category selection and ranking preference. -->
-<dialog id="agent-dialog" class="drawer"><div class="dialog-head"><div><span class="eyebrow">YOUR SHOPPING COMPANION</span><h2>Meet Accenove<span>.</span></h2></div><button class="close" data-close="agent-dialog" aria-label="Close Accenove configuration">×</button></div><p class="muted">Configure your preferences for a future assistant. This demo does not search, make recommendations or authorize payments.</p><fieldset><legend>Where should we look?</legend><label class="check"><input type="checkbox" id="all-categories" checked> All categories</label><div id="agent-categories" class="checks"></div></fieldset><fieldset><legend>Set your budget</legend><div class="budget-row"><span>Up to</span><label><span class="sr-only">Budget in rupees</span>₹ <input id="budget-number" type="number" min="1" max="200000" value="10000"></label></div><input id="budget-range" type="range" min="1" max="200000" value="10000" aria-label="Budget slider"><div class="range-labels"><span>₹1</span><span>₹2,00,000</span></div><p id="budget-message" class="budget-message" aria-live="polite"></p></fieldset><fieldset><legend>Shopping preference</legend><div id="preferences" class="preferences"><button class="selected" aria-pressed="true">Best value</button><button aria-pressed="false">Premium quality</button><button aria-pressed="false">Highest rated</button><button aria-pressed="false">Maximum savings</button></div></fieldset><button id="save-agent" class="button primary">Save preferences</button><p class="fine">Preferences are local to this page and do not approve any transaction.</p></dialog>
-<!-- The workspace layer extends the storefront and uses its shared state. -->
-<button id="reviewer-sign-out" type="button">Sign out reviewer</button><dialog id="reviewer-dialog" class="modal"><h2>Local reviewer sign-in</h2><p>Use a separate local demo account. No payment is available.</p><form id="reviewer-form"><label>Reviewer name <input id="reviewer-name" required minlength="3" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9_]+"></label><label>Password <input id="reviewer-password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></label><p id="reviewer-error" role="alert"></p><button type="submit" value="login">Sign in</button> <button type="submit" value="register">Create reviewer</button></form></dialog>
-<link rel="stylesheet" href="/frontend/css/workspace.css"><script src="/frontend/js/workspace.js" defer></script><script src="/frontend/js/checkout.js" defer></script><script src="/frontend/js/profile.js" defer></script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>GHI Retail | The holiday edit</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/frontend/js/theme.js"></script>
+<link rel="stylesheet" href="/frontend/css/styles.css"><link rel="stylesheet" href="/frontend/css/workspace.css"><link rel="stylesheet" href="/frontend/css/premium.css">
+<script src="/frontend/js/visuals.js" defer></script><script src="/frontend/js/app.js" defer></script></head>
+<body class="store">
+<div class="announcement"><span class="spark-dot" aria-hidden="true"></span> The holiday edit is here. Ask Accenove to build your gift list.</div>
+
+<header class="topbar">
+  <a class="logo" href="/" aria-label="GHI Retail home"><b>GHI<span>.</span></b><small>RETAIL</small></a>
+  <nav aria-label="Main navigation"><a href="#categories">Categories</a><a href="#featured">Gift edit</a><a href="#shop">Shop all</a><a href="/orders">Orders</a></nav>
+  <div class="header-actions">
+    <button id="header-search" class="icon-button" aria-label="Search products"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <button id="theme" class="icon-button" aria-label="Theme: follows your device"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg></button>
+    <span class="wallet" title="Simulated wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14h2"/></svg><strong id="wallet-balance">Unavailable</strong></span>
+    <button id="cart-open" class="bag" aria-label="Open cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg><span id="cart-count">0</span><strong id="bag-total">₹0</strong></button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-copy">
+      <span class="eyebrow light">The holiday edit · 2026</span>
+      <h1>Make their<br><em>season.</em></h1>
+      <p>Little surprises, big moments. Find something wonderful for everyone on your list, or let Accenove find it for you.</p>
+      <div class="hero-buttons"><a class="button white" href="#featured">Explore gifts</a><button class="button glass agent-open" type="button">Ask Accenove</button></div>
+    </div>
+    <div class="hero-art" aria-hidden="true"><div class="hero-stack" id="hero-stack"></div><span class="ornament o1"></span><span class="ornament o2"></span><span class="ornament o3"></span></div>
+  </section>
+
+  <section id="categories" class="section">
+    <div class="section-heading"><div><span class="eyebrow">Find your something</span><h2>Shop by category</h2></div></div>
+    <div id="category-list" class="category-list"></div>
+  </section>
+
+  <section id="featured" class="section featured">
+    <div class="section-heading"><div><span class="eyebrow">A little inspiration</span><h2>The gift edit</h2></div><div class="feature-controls"><button id="feature-prev" aria-label="Previous gifts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="feature-next" aria-label="Next gifts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+    <div id="featured-list" class="featured-list"></div>
+  </section>
+
+  <section class="assistant-banner">
+    <div><span class="eyebrow light">Meet Accenove</span><h2>Good gifts start with<br>a little intelligence.</h2><p>Describe what you need. Accenove searches the catalog, explains every pick and keeps to your budget. You approve every payment.</p><button class="button white agent-open">Open Accenove</button></div>
+    <div class="assistant-orb" aria-hidden="true"><i></i><i></i><i></i></div>
+  </section>
+
+  <section id="shop" class="section shop">
+    <div class="section-heading"><div><span class="eyebrow">The whole collection</span><h2>Find your favourites</h2></div><p id="result-count" aria-live="polite">Loading products…</p></div>
+    <div class="filters">
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="search" type="search" placeholder="Search products, brands and more" aria-label="Search products"></label>
+      <label class="filter"><span>Category</span><select id="category-filter"><option value="">All categories</option></select></label>
+      <label class="filter"><span>Min ₹</span><input id="min-price" type="number" min="0" placeholder="0"></label>
+      <label class="filter"><span>Max ₹</span><input id="max-price" type="number" min="0" placeholder="Any"></label>
+      <button id="clear-filters" class="text-button">Clear</button>
+    </div>
+    <div id="product-list" class="product-grid"></div>
+    <p id="empty" class="empty" hidden>No products match those filters. Try a different search.</p>
+  </section>
+</main>
+
+<footer>
+  <div><a class="logo" href="/"><b>GHI<span>.</span></b><small>RETAIL</small></a><p>A little more magic, every day.</p></div>
+  <div><strong>The fine print</strong><p>GHI Retail is fictional. Prices, ratings, stock and the wallet are synthetic, and payments are simulated in rupees.</p></div>
+  <div><strong>Your account</strong><p><a href="/orders">Orders</a> · <a href="/account">Account</a> · <a href="/ops">Operations view</a></p></div>
+</footer>
+
+<button id="floating-bag" class="floating-bag" aria-label="Open cart, 0 items, final price ₹0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg><span id="floating-bag-count">0</span><strong id="floating-bag-total">₹0</strong></button>
+<button class="floating-agent agent-open" aria-label="Open Accenove"><span class="agent-glyph" aria-hidden="true"></span>Ask Accenove</button>
+
+<dialog id="product-dialog" class="modal product-modal"><div class="dialog-head"><span class="eyebrow">Product details</span><button class="close" data-close="product-dialog" aria-label="Close product details">×</button></div><div id="product-detail"></div></dialog>
+
+<dialog id="cart-dialog" class="drawer"><div class="dialog-head"><div><span class="eyebrow">Your selection</span><h2>Cart</h2></div><button class="close" data-close="cart-dialog" aria-label="Close cart">×</button></div><div id="cart-items"></div><div class="cart-bottom"><div><span>MRP total</span><strong id="cart-mrp">₹0</strong></div><div><span>Sale subtotal</span><strong id="cart-subtotal">₹0</strong></div><div><span>Product savings</span><strong id="cart-product-savings">₹0</strong></div><div class="coupon"><span>ACCENOVA <small>10% off the sale subtotal, up to ₹1,000, applied automatically</small></span><strong id="cart-coupon">₹0</strong></div><div class="total-line"><span>Estimated total</span><strong id="cart-total">₹0</strong></div><div class="savings-line"><span>You save</span><strong id="cart-savings">₹0</strong></div><p>Every payment needs your explicit approval and a signed, single-use authorization.</p></div></dialog>
+
+<dialog id="agent-dialog" class="drawer"><div class="dialog-head"><div><span class="eyebrow">Accenove</span><h2>Preferences</h2></div><button class="close" data-close="agent-dialog" aria-label="Close preferences">×</button></div><p class="muted">Set how Accenove shops for you.</p>
+<fieldset><legend>Where should we look?</legend><label class="check"><input type="checkbox" id="all-categories" checked> All categories</label><div id="agent-categories" class="checks"></div></fieldset>
+<fieldset><legend>Budget per order</legend><p class="fine">Each order must fit this limit on its own, so one mistake can never cost more. New accounts start at ₹25,000.</p><div class="budget-presets" id="budget-presets"><button type="button" data-preset="10000">₹10k</button><button type="button" data-preset="25000">₹25k</button><button type="button" data-preset="50000">₹50k</button><button type="button" data-preset="100000">₹1L</button><button type="button" data-preset="200000">₹2L</button></div><div class="budget-row"><span>Up to</span><label><span class="sr-only">Budget per order in rupees</span>₹ <input id="budget-number" type="number" min="1" max="200000" step="1000" value="25000"></label></div><input id="budget-range" type="range" min="1000" max="200000" step="1000" value="25000" aria-label="Budget per order"><div class="range-labels"><span>₹1,000</span><span>₹2,00,000</span></div><p id="budget-message" class="budget-message" aria-live="polite"></p></fieldset>
+<fieldset><legend>Shopping preference</legend><div id="preferences" class="preferences"><button class="selected" aria-pressed="true">Best value</button><button aria-pressed="false">Premium quality</button><button aria-pressed="false">Highest rated</button><button aria-pressed="false">Maximum savings</button></div></fieldset>
+<button id="save-agent" class="button primary">Save preferences</button><p class="fine">Preferences never approve a payment.</p></dialog>
+
+<button id="reviewer-sign-out" type="button">Sign out</button>
+<dialog id="reviewer-dialog" class="modal signin-modal"><span class="eyebrow">Welcome to GHI</span><h2>Sign in or join</h2><p>Returning or new, it's the same step: enter a name and password and press Continue. A new name creates your demo account.</p><form id="reviewer-form"><label>Name <input id="reviewer-name" required minlength="3" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9_]+"></label><label>Password <input id="reviewer-password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></label><p id="reviewer-error" role="alert"></p><button type="submit" value="continue" class="button primary">Continue</button></form></dialog>
+
+<script src="/frontend/js/workspace.js" defer></script><script src="/frontend/js/checkout.js" defer></script><script src="/frontend/js/profile.js" defer></script><script src="/frontend/js/festive.js" defer></script>
 </body></html>

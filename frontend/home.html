@@ -5,13 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>GHI Retail | Shop with Accenove</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script src="/frontend/js/theme.js"></script>
 <link rel="stylesheet" href="/frontend/css/home.css">
 <script src="/frontend/js/home.js" defer></script>
+<script src="/frontend/js/festive.js" defer></script>
 </head>
 <body>
 <!-- Animated backdrop: soft purple light fields and a faint grid. Purely decorative. -->
 <div class="backdrop" aria-hidden="true"><i class="glow g1"></i><i class="glow g2"></i><i class="glow g3"></i><i class="grid"></i></div>
+<div class="festive-bar"><span class="spark-dot" aria-hidden="true"></span> Happy holidays from GHI. The holiday edit is live in the store.</div>
+<!-- Hanging ornaments: decorative, hidden from assistive technology. -->
+<div class="garland" aria-hidden="true"><i style="--x:2.5%;--l:96px;--c:#c0164e"></i><i style="--x:55%;--l:58px;--c:#e8c46b"></i><i style="--x:63%;--l:34px;--c:#a100ff"></i><i style="--x:97%;--l:118px;--c:#7500c8"></i></div>
 
 <header class="topbar">
   <a class="brand" href="/" aria-label="GHI Retail home"><b>GHI<span>.</span></b><small>RETAIL</small></a>
@@ -26,8 +31,8 @@
 <main>
   <section class="hero" id="top">
     <div class="hero-copy reveal">
-      <p class="kicker"><span class="pulse" aria-hidden="true"></span> Accenove shopping agent · synthetic demo</p>
-      <h1>Shopping that thinks ahead,<br><span class="shine">and waits for your yes.</span></h1>
+      <p class="kicker"><span class="pulse" aria-hidden="true"></span> The holiday edit · with Accenove</p>
+      <h1>Holiday shopping that thinks ahead,<br><span class="shine">and waits for your yes.</span></h1>
       <p class="lede">Tell Accenove what you need in your own words. It searches the GHI catalog, explains every pick with real numbers, and builds a cart inside your budget. Nothing is paid until you approve it.</p>
       <div class="prompt-demo" aria-live="off">
         <span class="prompt-label">Try asking</span>
@@ -93,7 +98,7 @@
     <ul class="trust-list">
       <li class="reveal"><b>You approve every payment</b><span>The agent proposes. Only you can approve, in secure checkout.</span></li>
       <li class="reveal"><b>Signed, single-use approvals</b><span>Each approval is tied to one cart and one amount, and can't be replayed.</span></li>
-      <li class="reveal"><b>Your budget is a hard limit</b><span>Checked by the server on every change, including money already spent.</span></li>
+      <li class="reveal"><b>A budget for every order</b><span>₹25,000 per order by default. The server checks every cart against it.</span></li>
       <li class="reveal"><b>Catalog prices only</b><span>Prices and stock come from the catalog file, never from the AI or a message.</span></li>
     </ul>
   </section>

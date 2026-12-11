@@ -62,7 +62,8 @@ def test_rec021_below_excludes_the_boundary_and_says_why(messy):
     assert "below ₹7,999" in result["message"] and "Galaxy A06" in result["message"] and "exactly ₹7,999" in result["message"]
     closest = result["over_limit_items"][0]
     assert closest["product_id"] == "GHI-01-011" and "Your limit: below ₹7,999" in closest["calculation"]
-    assert any(c.get("send") == "phone up to ₹7999" for c in result["choices"]), result["choices"]
+    # Suggestions use round amounts (₹8,000), never odd figures like ₹7,999.
+    assert any(c.get("send") == "phone up to ₹8000" for c in result["choices"]), result["choices"]
 
 
 @both
@@ -167,8 +168,8 @@ def test_rec040_premium_laptop_under_1000_explains_and_offers_no_accessories():
     result = turn("premium laptop under 1000", "premium laptop")
     assert result["items"] == [] and "₹1,000 for a premium laptop" in result["message"] and "₹28,999" in result["message"]
     assert result["over_limit_items"][0]["title"] == "Acer Aspire Lite"
-    raise_choice = next(c for c in result["choices"] if c.get("budget"))
-    assert raise_choice["budget"] == 29000
+    raises = [c["budget"] for c in result["choices"] if c.get("budget")]
+    assert raises == [30000, 40000, 50000] and any(c.get("edit_budget") for c in result["choices"])
 
 
 def test_rec041_remaining_budget_is_respected():
@@ -207,8 +208,8 @@ def test_over_configured_budget_is_shown_with_the_maths_not_added():
     assert all("laptop" in k for k in kinds(result)) and "Meanwhile" in result["message"]
     steps = result["over_limit_items"][0]["calculation"]
     assert steps == ["Apple MacBook Air M2: ₹74,999", "Already in your cart: ₹7,999", "Together: ₹82,998",
-                     "Your agent budget: ₹34,448", "Over by: ₹48,550"]
-    assert next(c for c in result["choices"] if c.get("budget"))["budget"] == 83000
+                     "Your per-order budget: ₹34,448", "Over by: ₹48,550"]
+    assert next(c for c in result["choices"] if c.get("budget"))["budget"] == 90000
 
 
 def test_nike_or_adidas_always_shows_both_brands():
@@ -239,41 +240,50 @@ def test_route_answers_impossible_prices_without_calling_the_model(tmp_path, mon
         assert response.status_code == 200 and body["source"] == "rules" and body["items"] == [] and body["choices"], message
 
 
-# Regression: a ₹15,000 budget with ₹10,348.20 already spent on earlier orders leaves ₹4,651.80.
-# The agent used to search (and auto-add) up to ₹15,000, and the server then refused the cart.
-def test_earlier_spending_lowers_what_the_agent_can_pick():
-    spent = 10349                                   # the browser sends spent rupees rounded up
-    result = plan_turn(None, model("phone"), "phone up to 7999", [], 15000 - spent, "best_value", [], spent=spent)[1]
-    assert result["items"] == [] and result["status"] == "over_limit"
-    steps = result["over_limit_items"][0]["calculation"]
-    assert "Already spent from your budget: ₹10,349" in steps and "Your agent budget: ₹15,000" in steps
-    assert "already spent on earlier orders" in result["message"]
-    earbuds = plan_turn(None, model("earbuds"), "earbuds", [], 15000 - spent, "best_value", [], spent=spent)[1]
-    assert earbuds["items"] and all(p <= 15000 - spent for p in prices(earbuds))
+# The budget is a per-order limit: earlier orders are recorded but never shrink the next order.
+def test_earlier_spending_does_not_lower_the_per_order_budget():
+    result = plan_turn(None, model("phone"), "phone up to 7999", [], 15000, "best_value", [], spent=10349)[1]
+    assert result["items"] and all(p <= 7999 for p in prices(result))
+    assert "spent" not in result["message"]
 
 
-def test_route_counts_spent_budget_and_server_refuses_overspend(tmp_path, monkeypatch):
+def test_route_enforces_the_per_order_budget(tmp_path, monkeypatch):
     import sqlite3
     from fastapi.testclient import TestClient
     from backend import main
 
-    class NoModel:
-        def __init__(self, *args, **kwargs):
-            raise AssertionError("no model call expected")
-
-    path = tmp_path / "spent.sqlite3"
+    path = tmp_path / "per_order.sqlite3"
     monkeypatch.setattr(main, "CHECKOUT_DB", path)
-    monkeypatch.setattr(main, "AsyncOpenAI", NoModel)
     client = TestClient(main.app, base_url="http://localhost")
     headers = {"x-accenove-demo": "1"}
-    client.post("/api/demo/sign-in", headers=headers, json={"username": "spent_shopper", "password": "synthetic-test-password", "create_account": True})
-    version = client.post("/api/demo/session", headers=headers).json()["cart_version"]
+    client.post("/api/demo/sign-in", headers=headers, json={"username": "order_shopper", "password": "synthetic-test-password", "create_account": True})
+    session = client.post("/api/demo/session", headers=headers).json()
+    assert session["budget_paise"] == 2_500_000 and session["auto_add"] is True   # new accounts: ₹25,000, auto-add on
     with sqlite3.connect(path) as db:
         db.execute("UPDATE customers SET budget_paise = 1500000, spent_paise = 1034820")
-    # The server rule the browser must follow: earlier spending counts against the budget.
-    refused = client.put("/api/demo/cart", headers=headers, json={"version": version, "items": [{"product_id": "GHI-01-011", "quantity": 1}]})
+    # ₹10,348.20 spent earlier does not matter: a ₹7,999 phone fits the ₹15,000 per-order budget.
+    allowed = client.put("/api/demo/cart", headers=headers, json={"version": session["cart_version"], "items": [{"product_id": "GHI-01-011", "quantity": 1}]})
+    assert allowed.status_code == 200
+    # One order above ₹15,000 is refused by the server, whatever the browser says.
+    refused = client.put("/api/demo/cart", headers=headers, json={"version": allowed.json()["version"], "items": [{"product_id": "GHI-01-011", "quantity": 3}]})
     assert refused.status_code == 409 and refused.json()["detail"] == "EXCEEDS_BUDGET"
-    # A budget fully used by earlier orders gets a friendly reply and a raise button, without a model call.
-    body = client.post("/api/agent/recommend", headers=headers, json={
-        "message": "phone", "budget_inr": 15000, "spent_inr": 15000, "preference": "best_value", "categories": [], "cart": []}).json()
-    assert body["status"] == "over_limit" and body["choices"][0]["budget"] == 25000 and "fully used" in body["message"]
+
+
+def test_auto_add_choice_is_remembered_per_account(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend import main
+
+    monkeypatch.setattr(main, "CHECKOUT_DB", tmp_path / "prefs.sqlite3")
+    headers = {"x-accenove-demo": "1"}
+    first = TestClient(main.app, base_url="http://localhost")
+    login = {"username": "prefs_shopper", "password": "synthetic-test-password"}
+    first.post("/api/demo/sign-in", headers=headers, json={**login, "create_account": True})
+    assert first.put("/api/demo/preferences", headers=headers, json={"auto_add": False}).status_code == 200
+    first.post("/api/demo/sign-out", headers=headers)
+    again = TestClient(main.app, base_url="http://localhost")
+    again.post("/api/demo/sign-in", headers=headers, json={**login, "create_account": False})
+    assert again.post("/api/demo/session", headers=headers).json()["auto_add"] is False
+    other = TestClient(main.app, base_url="http://localhost")
+    other.post("/api/demo/sign-in", headers=headers, json={"username": "prefs_other", "password": "synthetic-test-password", "create_account": True})
+    assert other.post("/api/demo/session", headers=headers).json()["auto_add"] is True
+    assert TestClient(main.app, base_url="http://localhost").put("/api/demo/preferences", headers=headers, json={"auto_add": False}).status_code == 401

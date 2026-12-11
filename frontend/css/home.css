@@ -1,5 +1,6 @@
 /* Home page: purple, glassy and calm. Light and dark themes share one set of variables. */
 :root{
+  --font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   --violet:#a100ff; --purple:#7500c8; --deep:#460073; --ink:#1d0f2b; --muted:#6f6479;
   --bg:#f7f4fb; --surface:rgba(255,255,255,.72); --surface-solid:#fff; --line:rgba(70,0,115,.12);
   --glow-a:#c58bff; --glow-b:#7c3aed; --glow-c:#ff7ad9; --text:#1d0f2b; --field:#fff;
@@ -41,7 +42,7 @@ a{color:inherit}
 .toplinks{display:flex;gap:22px;font-size:14px}
 .toplinks a{text-decoration:none;color:var(--muted);transition:color .2s}.toplinks a:hover{color:var(--text)}
 .theme-switch{display:flex;padding:4px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
-.theme-switch button{border:0;background:none;color:var(--muted);font:600 12px/1 inherit;padding:8px 12px;border-radius:999px;cursor:pointer;transition:all .25s}
+.theme-switch button{border:0;background:none;color:var(--muted);font:600 12px/1 var(--font);padding:8px 12px;border-radius:999px;cursor:pointer;transition:all .25s}
 .theme-switch button[aria-checked="true"]{background:linear-gradient(135deg,var(--violet),var(--purple));color:#fff;box-shadow:0 6px 18px -6px var(--violet)}
 
 /* Hero */
@@ -86,7 +87,7 @@ h1{font-size:clamp(40px,5.6vw,78px);line-height:1.02;letter-spacing:-.045em;marg
   transform-origin:5px 110px;animation:orbit 5s linear infinite}
 @keyframes orbit{to{transform:rotate(360deg)}}
 .tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:5px;border-radius:16px;background:color-mix(in srgb,var(--text) 6%,transparent);margin-bottom:24px}
-.tabs button{position:relative;z-index:1;border:0;background:none;color:var(--muted);font:700 14px/1 inherit;padding:12px;border-radius:12px;cursor:pointer;transition:color .25s}
+.tabs button{position:relative;z-index:1;border:0;background:none;color:var(--muted);font:700 14px/1 var(--font);padding:12px;border-radius:12px;cursor:pointer;transition:color .25s}
 .tabs button[aria-selected="true"]{color:var(--text)}
 .tab-ink{position:absolute;top:5px;bottom:5px;left:5px;width:calc(50% - 5px);border-radius:12px;background:var(--surface-solid);
   box-shadow:0 6px 20px -8px rgba(70,0,115,.45);transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
@@ -96,23 +97,23 @@ h1{font-size:clamp(40px,5.6vw,78px);line-height:1.02;letter-spacing:-.045em;marg
 .same-step strong{color:var(--text)}
 .field{position:relative;display:block;margin-bottom:14px}
 .field span{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}
-.field input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--field);color:var(--text);font:500 16px/1.2 inherit;transition:border-color .2s,box-shadow .2s}
+.field input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--field);color:var(--text);font:500 16px/1.2 var(--font);transition:border-color .2s,box-shadow .2s}
 .field input:focus{outline:none;border-color:var(--violet);box-shadow:0 0 0 4px color-mix(in srgb,var(--violet) 22%,transparent)}
-.peek{position:absolute;right:8px;bottom:8px;border:0;background:none;color:var(--violet);font:700 12px inherit;padding:8px;cursor:pointer}
+.peek{position:absolute;right:8px;bottom:8px;border:0;background:none;color:var(--violet);font:700 12px var(--font);padding:8px;cursor:pointer}
 .strength{height:4px;border-radius:4px;background:var(--line);overflow:hidden;margin:-4px 0 10px}
 .strength i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e0466b,#f5a524,#22a06b);transition:width .3s}
 .hint{font-size:12px;color:var(--muted);margin:0 0 6px}
 .error{min-height:18px;font-size:13px;color:#d1284b;margin:0 0 10px}
 [data-theme="dark"] .error{color:#ff7a95}
 .continue{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:15px;border:0;border-radius:16px;cursor:pointer;text-decoration:none;
-  font:700 16px/1 inherit;color:#fff;background:linear-gradient(135deg,var(--violet),var(--purple));box-shadow:0 16px 34px -14px var(--violet);transition:transform .2s,filter .2s}
+  font:700 16px/1 var(--font);color:#fff;background:linear-gradient(135deg,var(--violet),var(--purple));box-shadow:0 16px 34px -14px var(--violet);transition:transform .2s,filter .2s}
 .continue:hover{transform:translateY(-1px);filter:brightness(1.06)}
 .continue i{font-style:normal;transition:transform .2s}.continue:hover i{transform:translateX(4px)}
 .continue[aria-busy="true"]{filter:saturate(.6);cursor:progress}
 .continue[aria-busy="true"] span::after{content:"…"}
 .fine{font-size:11px;color:var(--muted);margin:14px 0 0;text-align:center}
 .signed-in .continue{margin:18px 0 10px}
-.link{border:0;background:none;color:var(--violet);font:600 13px inherit;cursor:pointer;padding:6px 0}
+.link{border:0;background:none;color:var(--violet);font:600 13px var(--font);cursor:pointer;padding:6px 0}
 
 /* How it works and trust */
 .how,.trust{padding:90px 0 20px}
@@ -144,3 +145,16 @@ h1{font-size:clamp(40px,5.6vw,78px);line-height:1.02;letter-spacing:-.045em;marg
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .reveal{opacity:1;transform:none}
 }
+
+/* Holiday touches: a festive ribbon, hanging ornaments and light snowfall (festive.js). */
+.festive-bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 16px;background:linear-gradient(90deg,#2a0645,#460073 50%,#5a0b3a);color:#f3e4ff;font-size:13px;font-weight:550}
+.spark-dot{width:7px;height:7px;border-radius:50%;background:#ffd36b;box-shadow:0 0 10px #ffd36b;animation:twinkle-dot 2.4s ease-in-out infinite}
+@keyframes twinkle-dot{50%{opacity:.35;transform:scale(.7)}}
+.garland{position:absolute;inset:108px 0 auto 0;height:0;z-index:4;pointer-events:none}
+.garland i{position:absolute;left:var(--x);top:0;width:1px;height:var(--l);background:linear-gradient(var(--line),color-mix(in srgb,var(--c) 60%,transparent));transform-origin:top center;animation:sway 6s ease-in-out infinite alternate}
+.garland i:nth-child(odd){animation-delay:-3s}
+.garland i::after{content:"";position:absolute;left:-11px;bottom:-22px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff 0 8%,color-mix(in srgb,var(--c) 55%,#fff) 16%,var(--c) 58%,color-mix(in srgb,var(--c) 50%,#000));box-shadow:0 8px 20px color-mix(in srgb,var(--c) 45%,transparent)}
+@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.snowfall{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+@media (max-width:640px){.garland i:nth-child(n+3):nth-child(-n+4){display:none}}
+@media (prefers-reduced-motion:reduce){.garland i,.spark-dot{animation:none!important}}
