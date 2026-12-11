@@ -1,6 +1,6 @@
 # Current architecture and file map
 
-Checkpoint 2 follow-up: one local demo customer persists across new browser cookies, and the storefront synchronizes cart and budget edits with the server. This is a shared local identity, not multi-user authentication. Checkout, durable settlement spend updates and payment security remain unimplemented; browser behavior still needs verification.
+Checkpoint 2 follow-up: local reviewers have separate demo accounts, and the storefront synchronizes cart and budget edits with the server. Account controls need further hardening. Checkout, durable settlement spend updates and payment security remain unimplemented; browser behavior still needs verification.
 
 The local FastAPI application serves the HTML, CSS, JavaScript and synthetic V3 catalog. The browser maintains the storefront cart, preferences and approval preview in memory. The backend interprets shopping requests through OpenAI and uses local catalog search, ranking and recommendation services. Sessions and usage counts are held in the server process and reset on restart. The offline browser smoke fixture uses mock responses.
 

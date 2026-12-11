@@ -126,4 +126,10 @@ Verification: the offline Python suite passed 39 tests with one dependency depre
 
 # P1 checkpoint 2 follow-up
 
+Reviewer account work in progress: added separate local reviewer credentials and wallets, hashed passwords, expiring server-side session records and a database-backed local attempt limit. Preserved the earlier shared customer data without automatic migration. Chrome launched with an isolated temporary profile but returned no output for a blank page; browser sign-in and cart behavior remain unverified. There is no account recovery, and this local identity is not ready for payment authorization. No payment is implemented. See the current delivery for test outcomes.
+
+Verification: the full offline suite passed 44 tests with one dependency warning before the final sign-in timing change. The final focused reviewer/cart suite passed 10 tests with one warning in 117.08 seconds. JavaScript syntax and `git diff --check` passed; browser interaction was not verified.
+
+Additional verification: an isolated API test confirmed that a second session using a stale cart version cannot overwrite a previously saved cart. The targeted checkout foundation suite passed 7 tests with one dependency deprecation warning in 14.52 seconds. Separate reviewer accounts and interactive browser verification remain outstanding; the current local identity is shared.
+
 The local demo now reattaches fresh browser sessions to one persisted customer and synchronizes the shared cart and confirmed budget to server state. The server rejects stale cart versions and checks stored cumulative spend. Multiple existing customer rows are rejected for manual review rather than silently merged. Restored source labels default to manual. This single local identity is shared among local users and is not authentication; no payment or spend recording exists yet. The offline suite passed 40 tests with one dependency deprecation warning in 6.50 seconds. Browser integration, end-to-end settlement budget enforcement and multi-user identity remain unverified; all official KPIs remain not measured.

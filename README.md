@@ -1,6 +1,8 @@
 # GHI Retail and Accenove workspace
 
-Checkpoint 2 update: the local demo reuses one persistent customer when a browser cookie is cleared, and the shared shopping cart and confirmed budget are synchronized to the server. The browser uses optimistic updates and reloads the saved cart when the server rejects a change. Restored cart source labels default to manual. This is a single local customer shared by local users, not a multi-user login. Payment and settlement are still unavailable; cumulative spending cannot yet be tested through a payment.
+Local reviewers can create separate demo accounts at the sign-in dialog. Choose a reviewer name and a password of at least 12 characters; do not share it in chat. The original shared demo data is retained separately and is not automatically assigned to a reviewer. Local sign-in attempts are limited, but there is no account recovery. This local sign-in has not yet been browser-tested and is not ready to authorize payment.
+
+Checkpoint 2 update: each reviewer signs in to a separate local account, and the shopping cart and confirmed budget are synchronized to the server. The browser uses optimistic updates and reloads the saved cart when the server rejects a change. Restored cart source labels default to manual. Payment and settlement are still unavailable; cumulative spending cannot yet be tested through a payment.
 
 The local wallet foundation stores simulated data in `accenove-demo.sqlite3` (ignored by Git). Start the server on `127.0.0.1` as described below; the header displays the server balance when available. Cart and budget controls do not authorize payments. The local demo cookie is not customer authentication; do not expose the server to a network. No payment or wallet debit is implemented. Run offline tests with `.\.venv\Scripts\python.exe -m pytest -q`; tests use temporary databases.
 

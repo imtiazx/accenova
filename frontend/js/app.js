@@ -16,6 +16,26 @@ const couponDiscount = subtotal => Math.min(1000, Math.round(subtotal * 10) / 10
 // The display is informational; no payment is available in this checkpoint.
 let canonicalVersion = null, canonicalQueue = Promise.resolve(), restoringCart = false, canonicalGeneration = 0;
 const demoHeaders = {'X-Accenove-Demo':'1', 'Content-Type':'application/json'};
+$('reviewer-sign-out').addEventListener('click', async () => {
+  await canonicalQueue;
+  const response = await fetch('/api/demo/sign-out', {method:'POST', headers:demoHeaders});
+  if (response.ok) location.reload();
+  else alert('Could not sign out. Please try again.');
+});
+$('reviewer-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const password = $('reviewer-password');
+  try {
+    const response = await fetch('/api/demo/sign-in', {method:'POST', headers:demoHeaders,
+      body:JSON.stringify({username:$('reviewer-name').value, password:password.value,
+        create_account:event.submitter.value === 'register'})});
+    password.value = '';
+    if (!response.ok) throw new Error('Unable to sign in or create this reviewer.');
+    await loadDemoCart();
+    $('reviewer-dialog').close();
+    $('reviewer-error').textContent = '';
+  } catch (error) { password.value = ''; $('reviewer-error').textContent = error.message; }
+});
 async function loadDemoCart() {
   const response = await fetch('/api/demo/session', {method:'POST', headers:demoHeaders});
   if (!response.ok) throw new Error('Local cart unavailable');
@@ -118,4 +138,4 @@ $('preferences').addEventListener('click',e=>{const button=e.target.closest('but
 // Reject an empty category selection; saving preferences does not alter the cart.
 $('save-agent').addEventListener('click',()=>{budget($('budget-number').value);if(!$('all-categories').checked && !document.querySelector('#agent-categories input:checked')){alert('Choose at least one category or select all categories.');return;}$('agent-dialog').close();});
 // Load the supplied catalog from the local server and surface a helpful error if it cannot load.
-fetch('/data/Accenove_products_v3.json').then(response=>{if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json();}).then(async data=>{if(!Array.isArray(data.products))throw new Error('Invalid catalog format');products=data.products;categories=[...new Set(products.map(p=>p.category))];renderCategories();renderProducts();renderFeatured();renderCart();budget(10000);try { await loadDemoCart(); } catch (_) { $('wallet-balance').textContent='Unavailable'; }}).catch(error=>{console.error('Catalog failed to load:',error);$('result-count').textContent='Catalog could not load. Start the local server as described in the README.';});
+fetch('/data/Accenove_products_v3.json').then(response=>{if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json();}).then(async data=>{if(!Array.isArray(data.products))throw new Error('Invalid catalog format');products=data.products;categories=[...new Set(products.map(p=>p.category))];renderCategories();renderProducts();renderFeatured();renderCart();budget(10000);try { await loadDemoCart(); } catch (_) { $('wallet-balance').textContent='Unavailable'; $('reviewer-dialog').showModal(); }}).catch(error=>{console.error('Catalog failed to load:',error);$('result-count').textContent='Catalog could not load. Start the local server as described in the README.';});

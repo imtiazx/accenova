@@ -2,6 +2,9 @@
 import hashlib
 import json
 import secrets
+import hmac
+import re
+import time
 import sqlite3
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -32,6 +35,15 @@ def connect(path):
         CREATE TABLE IF NOT EXISTS demo_sessions (
             digest TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id)
         );
+        CREATE TABLE IF NOT EXISTS reviewers (
+            username TEXT PRIMARY KEY, salt BLOB NOT NULL, password_hash BLOB NOT NULL,
+            customer_id TEXT UNIQUE NOT NULL REFERENCES customers(id)
+        );
+        CREATE TABLE IF NOT EXISTS reviewer_sessions (
+            digest TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id),
+            expires_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS reviewer_attempts (attempted_at INTEGER NOT NULL);
     """)
     return db
 
@@ -53,8 +65,58 @@ def customer(db, token):
     if not token or len(token) > 128:
         return None
     digest = session_digest(token)
-    return db.execute('SELECT c.* FROM customers c LEFT JOIN demo_sessions s ON s.customer_id = c.id '
-                      'WHERE s.digest = ? OR c.session_digest = ? LIMIT 1', (digest, digest)).fetchone()
+    return db.execute('SELECT c.* FROM customers c JOIN reviewer_sessions s ON s.customer_id = c.id '
+                      'JOIN reviewers r ON r.customer_id = c.id WHERE s.digest = ? AND s.expires_at > ?',
+                      (digest, int(time.time()))).fetchone()
+
+
+def reviewer_login(db, username, password, register=False):
+    """Create or authenticate one local reviewer; never reuse the legacy demo wallet."""
+    username = username.strip().lower()
+    if not re.fullmatch(r'[a-z0-9_]{3,32}', username) or not 12 <= len(password) <= 128:
+        raise CartError('Invalid reviewer credentials')
+    row = db.execute('SELECT * FROM reviewers WHERE username = ?', (username,)).fetchone()
+    if register:
+        if row is not None:
+            raise CartError('Reviewer unavailable')
+        salt = secrets.token_bytes(16)
+        derived = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 600_000)
+        customer_id = secrets.token_urlsafe(24)
+        token = secrets.token_urlsafe(32)
+        with db:
+            db.execute('INSERT INTO customers (id, session_digest, balance_paise, budget_paise) VALUES (?, ?, ?, ?)',
+                       (customer_id, session_digest(secrets.token_urlsafe(32)), INITIAL_BALANCE, 1_000_000))
+            db.execute('INSERT INTO reviewers VALUES (?, ?, ?, ?)', (username, salt, derived, customer_id))
+            db.execute('INSERT INTO reviewer_sessions VALUES (?, ?, ?)', (session_digest(token), customer_id, int(time.time()) + 28800))
+        return token
+    if row is None:
+        hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), bytes(16), 600_000)
+        raise CartError('Invalid reviewer credentials')
+    derived = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), row['salt'], 600_000)
+    if not hmac.compare_digest(derived, row['password_hash']):
+        raise CartError('Invalid reviewer credentials')
+    token = secrets.token_urlsafe(32)
+    with db:
+        db.execute('INSERT INTO reviewer_sessions VALUES (?, ?, ?)', (session_digest(token), row['customer_id'], int(time.time()) + 28800))
+    return token
+
+
+def reserve_reviewer_attempt(db, now=None):
+    """Bound local sign-in and registration attempts across processes and restarts."""
+    current = int(time.time()) if now is None else now
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        db.execute('DELETE FROM reviewer_attempts WHERE attempted_at <= ?', (current - 60,))
+        count = db.execute('SELECT COUNT(*) FROM reviewer_attempts').fetchone()[0]
+        if count >= 10:
+            db.rollback()
+            return False
+        db.execute('INSERT INTO reviewer_attempts VALUES (?)', (current,))
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise
 
 
 def local_session(db, token):

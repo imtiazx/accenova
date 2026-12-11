@@ -12,21 +12,53 @@ from backend.services import checkout_foundation as store
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr('backend.main.CHECKOUT_DB', tmp_path / 'isolated.sqlite3')
-    return TestClient(app, base_url='http://localhost')
+    client = TestClient(app, base_url='http://localhost')
+    assert client.post('/api/demo/sign-in', headers={'x-accenove-demo': '1'}, json={
+        'username': 'reviewer_one', 'password': 'synthetic-test-password', 'create_account': True}).status_code == 200
+    return client
 
 
-def test_new_browser_session_preserves_local_customer_budget(client):
+def test_new_browser_session_requires_sign_in_and_isolates_customer(client):
     headers = {'x-accenove-demo': '1'}
     first = client.post('/api/demo/session', headers=headers).json()
     assert first['balance_paise'] == 50_000_000
     assert client.post('/api/demo/session', headers=headers).json() == first
     other = TestClient(app, base_url='http://localhost')
-    assert other.post('/api/demo/session', headers=headers).json() == first
+    assert other.post('/api/demo/session', headers=headers).status_code == 401
+    assert other.post('/api/demo/sign-in', headers=headers, json={'username': 'reviewer_two',
+        'password': 'another-test-password', 'create_account': True}).status_code == 200
     assert client.put('/api/demo/budget', headers=headers, json={'budget_paise': 200_000}).status_code == 200
-    assert other.post('/api/demo/session', headers=headers).json()['budget_paise'] == 200_000
+    assert other.post('/api/demo/session', headers=headers).json()['budget_paise'] == 1_000_000
 
 
-def test_missing_cookie_keeps_existing_spend_and_cart(client, monkeypatch):
+def test_wrong_password_and_expired_session_are_rejected(client):
+    headers = {'x-accenove-demo': '1'}
+    other = TestClient(app, base_url='http://localhost')
+    assert other.post('/api/demo/sign-in', headers=headers, json={'username': 'reviewer_one',
+        'password': 'incorrect-test-password'}).status_code == 401
+    with closing(store.connect(__import__('backend.main', fromlist=['CHECKOUT_DB']).CHECKOUT_DB)) as db:
+        with db:
+            db.execute('UPDATE reviewer_sessions SET expires_at = 0')
+    assert client.post('/api/demo/session', headers=headers).status_code == 401
+
+
+def test_signin_attempt_limit_is_shared_and_expires(tmp_path):
+    with closing(store.connect(tmp_path / 'isolated.sqlite3')) as db:
+        assert all(store.reserve_reviewer_attempt(db, now=1000) for _ in range(10))
+    with closing(store.connect(tmp_path / 'isolated.sqlite3')) as db:
+        assert not store.reserve_reviewer_attempt(db, now=1001)
+        assert store.reserve_reviewer_attempt(db, now=1060)
+
+
+def test_signout_revokes_session(client):
+    headers = {'x-accenove-demo': '1'}
+    token = client.cookies.get('accenove_demo')
+    assert client.post('/api/demo/sign-out', headers=headers).status_code == 200
+    client.cookies.set('accenove_demo', token)
+    assert client.post('/api/demo/session', headers=headers).status_code == 401
+
+
+def test_sign_in_restores_existing_spend_and_cart(client, monkeypatch):
     headers = {'x-accenove-demo': '1'}
     client.post('/api/demo/session', headers=headers)
     assert client.put('/api/demo/cart', headers=headers, json={'version': 0, 'items': [
@@ -35,6 +67,9 @@ def test_missing_cookie_keeps_existing_spend_and_cart(client, monkeypatch):
         with db:
             db.execute('UPDATE customers SET spent_paise = 123')
     client.cookies.clear()
+    assert client.post('/api/demo/session', headers=headers).status_code == 401
+    assert client.post('/api/demo/sign-in', headers=headers, json={'username': 'reviewer_one',
+        'password': 'synthetic-test-password'}).status_code == 200
     result = client.post('/api/demo/session', headers=headers).json()
     assert result['spent_paise'] == 123
     assert result['cart']['items'][0]['product_id'] == 'GHI-01-001'
@@ -68,6 +103,22 @@ def test_request_protection_and_invalid_products(client):
         assert client.put('/api/demo/cart', headers=headers, json={'version': 0, 'items': lines}).status_code in (409, 422)
 
 
+def test_concurrent_browser_cart_edits_reject_stale_version(client):
+    headers = {'x-accenove-demo': '1'}
+    first = client.post('/api/demo/session', headers=headers).json()
+    second_client = TestClient(app, base_url='http://localhost')
+    assert second_client.post('/api/demo/sign-in', headers=headers, json={'username': 'reviewer_one',
+        'password': 'synthetic-test-password'}).status_code == 200
+    second = second_client.post('/api/demo/session', headers=headers).json()
+    assert first['cart_version'] == second['cart_version']
+    first_cart = {'version': first['cart_version'], 'items': [{'product_id': 'GHI-01-001', 'quantity': 1}]}
+    assert client.put('/api/demo/cart', headers=headers, json=first_cart).status_code == 200
+    second_cart = {'version': second['cart_version'], 'items': [{'product_id': 'GHI-01-001', 'quantity': 2}]}
+    assert second_client.put('/api/demo/cart', headers=headers, json=second_cart).status_code == 409
+    saved = second_client.post('/api/demo/session', headers=headers).json()
+    assert saved['cart']['items'][0]['quantity'] == 1
+
+
 def test_cumulative_budget_and_prices_use_integer_paise(tmp_path):
     catalog = tmp_path / 'catalog.json'
     catalog.write_text(json.dumps({'currency': 'INR', 'products': [
@@ -81,7 +132,7 @@ def test_cumulative_budget_and_prices_use_integer_paise(tmp_path):
 def test_database_reopens_without_resetting_balance_or_cart(tmp_path):
     path = tmp_path / 'isolated.sqlite3'
     with closing(store.connect(path)) as db:
-        token = store.create_customer(db)
+        token = store.reviewer_login(db, 'reviewer_one', 'synthetic-test-password', register=True)
         store.replace_cart(db, token, [{'product_id': 'GHI-01-001', 'quantity': 1}], 0)
     with closing(store.connect(path)) as db:
         row = store.customer(db, token)

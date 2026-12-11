@@ -69,6 +69,13 @@ class ConfirmBudgetRequest(BaseModel):
     budget_paise: int = Field(ge=100, le=foundation.MAX_BUDGET, strict=True)
 
 
+class ReviewerRequest(BaseModel):
+    model_config = {'extra': 'forbid'}
+    username: str = Field(min_length=3, max_length=32)
+    password: str = Field(min_length=12, max_length=128)
+    create_account: bool = False
+
+
 def checkout_guard(request: Request):
     """Allow only same-origin local demo requests with an explicit custom header."""
     if request.headers.get('x-accenove-demo') != '1':
@@ -86,17 +93,43 @@ def checkout_guard(request: Request):
 def demo_session(request: Request, response: Response, accenove_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
     with closing(foundation.connect(CHECKOUT_DB)) as db:
-        try:
-            accenove_demo, row = foundation.local_session(db, accenove_demo)
-        except foundation.CartError:
-            raise HTTPException(503, 'Local demo data requires review') from None
+        row = foundation.customer(db, accenove_demo)
+        if not row:
+            raise HTTPException(401, 'Reviewer sign-in required')
         try:
             cart = foundation.validate_cart(json.loads(row['cart_json']), row['budget_paise'], row['spent_paise'])
         except foundation.CartError:
             raise HTTPException(409, 'Stored cart requires review') from None
-    response.set_cookie('accenove_demo', accenove_demo, httponly=True, samesite='strict', max_age=31536000)
     return {'simulated': True, 'balance_paise': row['balance_paise'], 'budget_paise': row['budget_paise'],
             'spent_paise': row['spent_paise'], 'cart_version': row['cart_version'], 'cart': cart}
+
+
+@app.post('/api/demo/sign-in')
+def demo_sign_in(body: ReviewerRequest, request: Request, response: Response, accenove_demo: str | None = Cookie(default=None)):
+    checkout_guard(request)
+    with closing(foundation.connect(CHECKOUT_DB)) as db:
+        if not foundation.reserve_reviewer_attempt(db):
+            raise HTTPException(429, 'Too many attempts; try again later')
+        try:
+            token = foundation.reviewer_login(db, body.username, body.password, body.create_account)
+        except (foundation.CartError, foundation.sqlite3.IntegrityError):
+            raise HTTPException(401, 'Unable to sign in or create reviewer') from None
+        if accenove_demo:
+            with db:
+                db.execute('DELETE FROM reviewer_sessions WHERE digest = ?', (foundation.session_digest(accenove_demo),))
+    response.set_cookie('accenove_demo', token, httponly=True, samesite='strict', max_age=28800)
+    return {'signed_in': True}
+
+
+@app.post('/api/demo/sign-out')
+def demo_sign_out(request: Request, response: Response, accenove_demo: str | None = Cookie(default=None)):
+    checkout_guard(request)
+    with closing(foundation.connect(CHECKOUT_DB)) as db:
+        with db:
+            if accenove_demo:
+                db.execute('DELETE FROM reviewer_sessions WHERE digest = ?', (foundation.session_digest(accenove_demo),))
+    response.delete_cookie('accenove_demo')
+    return {'signed_out': True}
 
 
 @app.put('/api/demo/cart')
