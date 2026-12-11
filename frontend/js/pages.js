@@ -38,7 +38,8 @@ function orderCard(order) {
   return `<article class="order-card reveal"><header><div><span class="eyebrow">${escapeHTML(when(order.paid_at))}</span><h3>${money(order.amount_paise / 100)}</h3></div>
     <span class="status"><i aria-hidden="true"></i>Paid · simulated</span></header>
     <ul class="order-lines">${items}</ul>
-    <footer><span>${count} item${count === 1 ? '' : 's'}</span><span class="fine">Receipt ${escapeHTML(order.payment_id)}</span></footer></article>`;
+    <footer><span>${count} item${count === 1 ? '' : 's'} · <span class="fine">Receipt ${escapeHTML(order.payment_id.slice(0, 12))}</span></span>
+      <a class="button secondary small" href="/api/demo/orders/${encodeURIComponent(order.payment_id)}/invoice.pdf" target="_blank" rel="noopener">Invoice (PDF)</a></footer></article>`;
 }
 async function loadOrders() {
   const response = await fetch('/api/demo/orders', {headers});
@@ -61,7 +62,7 @@ async function loadAccount() {
   const name = data.username || 'Shopper';
   const budget = session.budget_paise / 100;
   $('content').innerHTML = `
-    <section class="account-card profile reveal"><span class="profile-avatar large" aria-hidden="true">${escapeHTML(name.slice(0, 1).toUpperCase())}</span><div><h2>${escapeHTML(name)}</h2><p class="muted">Demo account · simulated wallet</p></div><button class="button ghost" id="sign-out" type="button">Sign out</button></section>
+    <section class="account-card profile reveal"><span class="profile-avatar large" aria-hidden="true">${escapeHTML(name.slice(0, 1).toUpperCase())}</span><div><h2>${escapeHTML(name)}</h2><p class="muted">Demo account · simulated wallet</p></div><button class="button secondary" id="sign-out" type="button">Sign out</button></section>
     <section class="account-grid">
       <div class="account-card stat reveal"><span>Wallet</span><b>${money(data.balance_paise / 100)}</b></div>
       <div class="account-card stat reveal"><span>Spent so far</span><b>${money(data.spent_paise / 100)}</b></div>
@@ -71,6 +72,10 @@ async function loadAccount() {
       <div class="budget-presets">${[10000, 25000, 50000, 100000, 200000].map(v => `<button type="button" data-budget="${v}" class="${v === budget ? 'selected' : ''}">${v >= 100000 ? `₹${v / 100000}L` : `₹${v / 1000}k`}</button>`).join('')}</div>
       <form id="budget-form" class="inline-form"><label>₹ <input id="budget-input" type="number" min="1000" max="200000" step="1000" value="${budget}"></label><button class="button primary" type="submit">Save</button></form>
       <p id="budget-note" class="fine" role="status"></p></section>
+    <section class="account-card reveal"><h3>Delivery address</h3><p class="muted">Used at checkout and printed on your invoices.</p>
+      <form id="delivery-form" class="stack-form"><label>Full name <input id="delivery-name" maxlength="60" autocomplete="name" value="${escapeHTML(session.delivery?.name || '')}" required></label>
+      <label>Address <textarea id="delivery-address" maxlength="200" rows="2" autocomplete="street-address" required placeholder="House, street, city and PIN code">${escapeHTML(session.delivery?.address || '')}</textarea></label>
+      <button class="button primary" type="submit">Save address</button></form><p id="delivery-note" class="fine" role="status"></p></section>
     <section class="account-card reveal"><h3>Shopping with Accenove</h3>
       <label class="switch"><input id="auto-add" type="checkbox" role="switch" ${session.auto_add !== false ? 'checked' : ''}><span aria-hidden="true"></span> Add my exact requests straight to the cart</label>
       <p class="fine">When you name a brand or model. Broader requests always show picks to choose from. Checkout still needs your approval.</p><p id="auto-note" class="fine" role="status"></p></section>`;
@@ -87,6 +92,11 @@ async function loadAccount() {
   $('auto-add').addEventListener('change', async event => {
     const response = await fetch('/api/demo/preferences', {method: 'PUT', headers, body: JSON.stringify({auto_add: event.target.checked})});
     $('auto-note').textContent = response.ok ? (event.target.checked ? 'Auto-add is on for your account.' : 'Auto-add is off for your account. It stays off when you sign in again.') : 'Could not save. Please try again.';
+  });
+  $('delivery-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const response = await fetch('/api/demo/delivery', {method: 'PUT', headers, body: JSON.stringify({name: $('delivery-name').value.trim(), address: $('delivery-address').value.trim()})});
+    $('delivery-note').textContent = response.ok ? 'Saved. Checkout and invoices will use this address.' : 'Enter a name and a full address (at least 5 characters).';
   });
   $('sign-out').addEventListener('click', async () => { await fetch('/api/demo/sign-out', {method: 'POST', headers}); location.href = '/'; });
 }

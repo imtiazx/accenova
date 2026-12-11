@@ -52,7 +52,31 @@ def connect(path):
     if 'auto_add' not in columns:
         db.execute('ALTER TABLE customers ADD COLUMN auto_add INTEGER NOT NULL DEFAULT 1 CHECK(auto_add IN (0, 1))')
         db.commit()
+    # Delivery details belong to the account, so they follow the customer across sign-ins.
+    for column in ('delivery_name', 'delivery_address'):
+        if column not in columns:
+            db.execute(f"ALTER TABLE customers ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+            db.commit()
     return db
+
+
+def clean_text(value, limit):
+    """One line of plain text: control characters removed, spaces collapsed, length capped."""
+    text = re.sub(r'[\x00-\x1f\x7f]+', ' ', str(value or ''))
+    return re.sub(r'\s+', ' ', text).strip()[:limit]
+
+
+def set_delivery(db, token, name, address):
+    """Save the account's delivery name and address. Display data only; never used for authorisation."""
+    row = customer(db, token)
+    if row is None:
+        raise CartError('Demo session required')
+    name, address = clean_text(name, 60), clean_text(address, 200)
+    if not name or len(address) < 5:
+        raise CartError('Name and address required')
+    with db:
+        db.execute('UPDATE customers SET delivery_name = ?, delivery_address = ? WHERE id = ?', (name, address, row['id']))
+    return {'name': name, 'address': address}
 
 
 def set_auto_add(db, token, enabled):

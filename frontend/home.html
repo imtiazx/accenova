@@ -8,8 +8,10 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script src="/frontend/js/theme.js"></script>
 <link rel="stylesheet" href="/frontend/css/home.css">
+<script src="/frontend/js/visuals.js" defer></script>
 <script src="/frontend/js/home.js" defer></script>
 <script src="/frontend/js/festive.js" defer></script>
+<script src="/frontend/js/effects.js" defer></script>
 </head>
 <body>
 <!-- Animated backdrop: soft purple light fields and a faint grid. Purely decorative. -->
@@ -28,10 +30,12 @@
   </div>
 </header>
 
+<div class="side-gallery left" aria-hidden="true"></div><div class="side-gallery right" aria-hidden="true"></div>
 <main>
   <section class="hero" id="top">
     <div class="hero-copy reveal">
-      <p class="kicker"><span class="pulse" aria-hidden="true"></span> The holiday edit · with Accenove</p>
+      <p class="event-pill"><b>Accenture</b> × OpenAI Hackathon <span aria-hidden="true">·</span> Secure Agentic Checkout</p>
+      <p class="kicker"><img class="mark" src="/frontend/img/accenove-mark.svg" alt="" width="22" height="22"> The holiday edit · with Accenove</p>
       <h1>Holiday shopping that thinks ahead,<br><span class="shine">and waits for your yes.</span></h1>
       <p class="lede">Tell Accenove what you need in your own words. It searches the GHI catalog, explains every pick with real numbers, and builds a cart inside your budget. Nothing is paid until you approve it.</p>
       <div class="prompt-demo" aria-live="off">
@@ -105,6 +109,7 @@
 </main>
 
 <footer class="foot">
+  <p class="credit"><img class="mark" src="/frontend/img/accenove-mark.svg" alt="" width="18" height="18"><b>Accenove</b><span class="sep" aria-hidden="true"></span>Built for the Accenture × OpenAI Hackathon<span class="sep" aria-hidden="true"></span>AI by OpenAI</p>
   <p>GHI Retail is a fictional store for a hackathon demonstration. Prices, stock, ratings and the wallet are synthetic; payments are simulated in Indian rupees.</p>
 </footer>
 </body>

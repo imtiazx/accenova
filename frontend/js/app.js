@@ -9,7 +9,7 @@ const art = p => window.GHIVisuals ? GHIVisuals.productArt(p, escapeHTML) : '';
 const thumb = p => `<span class="ws-thumb art-thumb">${art(p)}</span>`;
 const icons = {};
 // In-memory catalog and the single shared cart. Refreshing the page resets this state.
-let products = [], categories = [], cart = new Map(), featuredOffset = 0;
+let products = [], categories = [], cart = new Map();
 // Track how many units came from each source, including mixed-source products.
 const cartSources = new Map();
 // Workspace preferences and preview data share a state object with workspace.js.
@@ -122,15 +122,20 @@ function syncConfirmedBudget(amount) {
 // Resolve an ID against the loaded catalog; prices and stock always come from that record.
 const byId = id => products.find(p => p.product_id === id);
 // Product visual: the drawn illustration, a discount badge, and a stock badge when sold out.
-function visual(p){return `<div class="product-visual">${art(p)}${p.discount_pct >= 1 ? `<span class="discount">${Math.round(p.discount_pct)}% off</span>` : ''}${p.stock_quantity > 0 ? '' : '<span class="sold-out">Out of stock</span>'}</div>`;}
+// Hover (or keyboard focus) reveals a quick summary on the picture: the old store feature, restyled.
+function hoverDetails(p){const features=String(p.features||'').split(/[;|]/).map(f=>f.trim()).filter(Boolean).slice(0,3);
+  return `<div class="hover-details" aria-hidden="true"><span class="hd-brand">${escapeHTML(p.brand)}</span><strong>${escapeHTML(p.title)}</strong>${features.length?`<ul>${features.map(f=>`<li>${escapeHTML(f)}</li>`).join('')}</ul>`:''}<div class="hd-scores"><span>Value ${Math.round(p.value_score)}</span><span>Premium ${Math.round(p.premium_score)}</span><span>${p.stock_quantity>0?`${p.stock_quantity} in stock`:'Out of stock'}</span></div><span class="hd-cta">View details</span></div>`;}
+function visual(p,withDetails=false){return `<div class="product-visual">${art(p)}${withDetails?hoverDetails(p):''}${p.discount_pct >= 1 ? `<span class="discount">${Math.round(p.discount_pct)}% off</span>` : ''}${p.stock_quantity > 0 ? '' : '<span class="sold-out">Out of stock</span>'}</div>`;}
 // Storefront card: the whole card opens details; Add to cart is the one action.
-function card(p){const id=escapeHTML(p.product_id);return `<article class="product-card tilt"><button class="card-hit" data-detail="${id}" aria-label="View ${escapeHTML(p.title)}"></button>${visual(p)}<div class="product-info"><div class="brand">${escapeHTML(p.brand)}</div><h3>${escapeHTML(p.title)}</h3><div class="rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8z"/></svg>${escapeHTML(p.rating)} <span>(${Number(p.verified_rating_count).toLocaleString('en-IN')})</span></div><div class="price">${money(p.sale_price_inr)}${p.mrp_inr > p.sale_price_inr ? ` <del>${money(p.mrp_inr)}</del>` : ''}</div><button class="add" data-add="${id}" ${p.stock_quantity <= 0 ? 'disabled' : ''}>${p.stock_quantity > 0 ? 'Add to cart' : 'Out of stock'}</button></div></article>`;}
+function card(p){const id=escapeHTML(p.product_id);return `<article class="product-card tilt"><button class="card-hit" data-detail="${id}" aria-label="View ${escapeHTML(p.title)}"></button>${visual(p,true)}<div class="product-info"><div class="brand">${escapeHTML(p.brand)}</div><h3>${escapeHTML(p.title)}</h3><div class="rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8z"/></svg>${escapeHTML(p.rating)} <span>(${Number(p.verified_rating_count).toLocaleString('en-IN')})</span></div><div class="price">${money(p.sale_price_inr)}${p.mrp_inr > p.sale_price_inr ? ` <del>${money(p.mrp_inr)}</del>` : ''}</div><button class="add" data-add="${id}" ${p.stock_quantity <= 0 ? 'disabled' : ''}>${p.stock_quantity > 0 ? 'Add to cart' : 'Out of stock'}</button></div></article>`;}
 // Populate category navigation, product filters and the assistant preference choices.
 function renderCategories(){ $('category-list').innerHTML=categories.map(c=>{const count=products.filter(p=>p.category===c).length;return `<button class="category-tile" data-category="${escapeHTML(c)}"><span class="category-art">${art({category:c,title:'',keywords:'',brand:''})}</span><span class="category-name">${escapeHTML(c)}</span><span class="category-count">${count} products</span></button>`;}).join(''); $('category-filter').innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join(''); $('agent-categories').innerHTML=categories.map(c=>`<label class="check"><input type="checkbox" value="${escapeHTML(c)}" disabled> ${escapeHTML(c)}</label>`).join('');}
 // Filter catalog records by text, category and numeric sale-price bounds.
 function renderProducts(){const q=$('search').value.trim().toLowerCase(), category=$('category-filter').value, min=$('min-price').value, max=$('max-price').value; const list=products.filter(p=>(!q || [p.title,p.brand,p.category,p.search_text,p.product_id].some(v=>String(v || '').toLowerCase().includes(q))) && (!category || p.category===category) && (min==='' || p.sale_price_inr>=Number(min)) && (max==='' || p.sale_price_inr<=Number(max))); $('product-list').innerHTML=list.map(card).join(''); $('result-count').textContent=`${list.length} of ${products.length} products`; $('empty').hidden=list.length>0;}
 // Show a rotating selection of in-stock gifting products without changing the catalog.
-function renderFeatured(){if(!products.length)return; const choices=products.filter(p=>p.category==='Christmas & gifting' && p.stock_quantity>0); const pool=choices.length?choices:products; $('featured-list').innerHTML=Array.from({length:Math.min(4,pool.length)},(_,i)=>card(pool[(featuredOffset+i)%pool.length])).join('');}
+// The gift edit glides right to left on a loop (the list is drawn twice so the seam never shows).
+// It pauses under the pointer or keyboard focus; with reduced motion it becomes a plain scroller.
+function renderFeatured(){if(!products.length)return; const choices=products.filter(p=>p.category==='Christmas & gifting' && p.stock_quantity>0).sort((a,b)=>b.premium_score-a.premium_score).slice(0,12); const pool=choices.length?choices:products.slice(0,12); const cards=pool.map(card).join(''); $('featured-list').innerHTML=`<div class="marquee-track" style="--items:${pool.length}">${cards}<div class="marquee-copy" aria-hidden="true" inert>${cards}</div></div>`;}
 // Hero: three festive picks float in a stack; each opens its details.
 function renderHero(){const picks=products.filter(p=>p.category==='Christmas & gifting'&&p.stock_quantity>0).sort((a,b)=>b.premium_score-a.premium_score).slice(0,3);$('hero-stack').innerHTML=picks.map((p,i)=>`<button class="hero-card h${i}" data-detail="${escapeHTML(p.product_id)}" tabindex="-1">${art(p)}<span><b>${escapeHTML(p.title)}</b>${money(p.sale_price_inr)}</span></button>`).join('');}
 // Recalculate every bag view from the same cart, including coupon, savings and floating summary.
@@ -183,8 +188,13 @@ $('header-search').addEventListener('click',()=>{$('shop').scrollIntoView({behav
 ['search','category-filter','min-price','max-price'].forEach(id=>$(id).addEventListener('input',renderProducts));
 $('clear-filters').addEventListener('click',()=>{['search','category-filter','min-price','max-price'].forEach(id=>$(id).value='');renderProducts();});
 // Featured products rotate manually and automatically, respecting reduced-motion settings.
-$('feature-prev').addEventListener('click',()=>{featuredOffset=(featuredOffset-1+25)%25;renderFeatured();});$('feature-next').addEventListener('click',()=>{featuredOffset++;renderFeatured();});
-const featured=$('featured-list');const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');setInterval(()=>{if(!reducedMotion.matches && !featured.matches(':hover') && !featured.contains(document.activeElement) && !document.hidden){featuredOffset++;renderFeatured();}},5000);
+// Arrow buttons nudge the moving row; it keeps gliding from there.
+const featuredRow=$('featured-list');
+function nudgeFeatured(direction){const track=featuredRow.querySelector('.marquee-track');if(!track)return;const step=track.firstElementChild?.getBoundingClientRect().width||240;
+  const now=getComputedStyle(track).transform;const x=now&&now!=='none'?new DOMMatrix(now).m41:0;const half=track.scrollWidth/2;
+  const duration=parseFloat(getComputedStyle(track).animationDuration)||60;let next=x-direction*(step+20);next=((next%half)-half)%half;
+  track.style.animation='none';void track.offsetWidth;track.style.animation='';track.style.animationDelay=`${(next/half)*duration}s`;}
+$('feature-prev').addEventListener('click',()=>nudgeFeatured(-1));$('feature-next').addEventListener('click',()=>nudgeFeatured(1));
 // Preference controls coordinate category selection, budget input and the selected ranking preference.
 $('all-categories').addEventListener('change',e=>{document.querySelectorAll('#agent-categories input').forEach(input=>{input.disabled=e.target.checked;if(e.target.checked)input.checked=false;});});
 $('budget-range').addEventListener('input',e=>budget(e.target.value));$('budget-number').addEventListener('input',e=>{if(e.target.value!=='')budget(e.target.value);});$('budget-number').addEventListener('change',e=>budget(e.target.value));

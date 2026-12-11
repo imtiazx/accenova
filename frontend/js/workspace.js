@@ -14,24 +14,31 @@ document.body.append(root);
 root.querySelectorAll('.prompts button')[0].textContent='Christmas gifts under ₹10,000';
 root.querySelectorAll('.prompts button')[1].textContent='Wireless earbuds and a smartwatch under ₹5,000';
 root.querySelectorAll('.prompts button')[2].textContent='A keyboard and mouse for work';
-// Auto-add is remembered per account on the server (on for new accounts); the address list is local.
+// Auto-add and the delivery address are both remembered per account on the server.
+// Until an account saves its own address, checkout shows a clearly labelled sample one.
+const SAMPLE_ADDRESS={name:'Demo customer',address:'221 Example Lane, Kolkata 700001 (sample address)'};
 if (ws.autoAdd === undefined) ws.autoAdd = true;
-ws.addresses = [{name:'Demo Customer (synthetic)', address:'221 Example Lane, Kolkata - 700001'}];
+ws.addresses = [SAMPLE_ADDRESS];
 ws.addressIndex = 0;
 configSetup();
 function configSetup(){
   const section=document.createElement('fieldset');section.className='delivery-settings';
-  section.innerHTML=`<legend>Cart and delivery</legend><label class="switch"><input id="auto-add" type="checkbox" checked role="switch"><span aria-hidden="true"></span> Add my exact requests straight to the cart</label><p class="fine">Applies when you name a brand or a model. Broader requests always show picks to choose from. Remembered for your account.</p><label>Delivery address <select id="delivery-address"></select></label><p><label>Name <input id="address-name" maxlength="100" placeholder="Name for new address"></label></p><p><label>New address <textarea id="address-text" maxlength="300" placeholder="Enter a new delivery address"></textarea></label></p><button id="add-address" type="button">Add address</button>`;
+  section.innerHTML=`<legend>Cart and delivery</legend><label class="switch"><input id="auto-add" type="checkbox" checked role="switch"><span aria-hidden="true"></span> Add my exact requests straight to the cart</label><p class="fine">Applies when you name a brand or a model. Broader requests always show picks to choose from. Remembered for your account.</p>
+    <div class="address-form"><label>Deliver to <input id="address-name" maxlength="60" autocomplete="name" placeholder="Full name"></label><label>Address <textarea id="address-text" maxlength="200" rows="2" autocomplete="street-address" placeholder="House, street, city and PIN code"></textarea></label><button id="add-address" type="button" class="button secondary">Save address</button><p class="fine" id="address-note" role="status"></p></div>`;
   $('save-agent').before(section);
-  function refresh(){ $('delivery-address').innerHTML=ws.addresses.map((a,i)=>`<option value="${i}">${escapeHTML(a.name)} - ${escapeHTML(a.address)}</option>`).join('');$('delivery-address').value=String(ws.addressIndex); }
-  refresh();
-  $('add-address').addEventListener('click',()=>{const name=$('address-name').value.trim(),address=$('address-text').value.trim();if(!name||!address){alert('Enter both a name and an address.');return;}ws.addresses.push({name,address});ws.addressIndex=ws.addresses.length-1;refresh();$('address-name').value='';$('address-text').value='';});
+  function fill(){const a=ws.addresses[0];$('address-name').value=a===SAMPLE_ADDRESS?'':a.name;$('address-text').value=a===SAMPLE_ADDRESS?'':a.address;}
+  $('add-address').addEventListener('click',async()=>{
+    const name=$('address-name').value.trim(),address=$('address-text').value.trim();
+    if(!name||address.length<5){$('address-note').textContent='Enter a name and a full address.';return;}
+    const response=await fetch('/api/demo/delivery',{method:'PUT',headers:demoHeaders,body:JSON.stringify({name,address})}).catch(()=>null);
+    if(!response||!response.ok){$('address-note').textContent='Could not save the address. Please try again.';return;}
+    ws.addresses=[await response.json()];ws.addressIndex=0;fill();$('address-note').textContent='Saved for your account.';renderWorkspace();});
   $('save-agent').addEventListener('click',()=>{if(!$('all-categories').checked&&!document.querySelector('#agent-categories input:checked'))return;
     const wanted=$('auto-add').checked;
-    if(wanted!==ws.autoAdd){ws.autoAdd=wanted;fetch('/api/demo/preferences',{method:'PUT',headers:demoHeaders,body:JSON.stringify({auto_add:wanted})}).catch(()=>{});}
-    ws.addressIndex=Number($('delivery-address').value);});
-  // The saved choice for this account arrives with the session.
-  document.addEventListener('accenove:session',e=>{ws.autoAdd=e.detail.auto_add!==false;$('auto-add').checked=ws.autoAdd;});
+    if(wanted!==ws.autoAdd){ws.autoAdd=wanted;fetch('/api/demo/preferences',{method:'PUT',headers:demoHeaders,body:JSON.stringify({auto_add:wanted})}).catch(()=>{});}});
+  // The saved choices for this account arrive with the session.
+  document.addEventListener('accenove:session',e=>{ws.autoAdd=e.detail.auto_add!==false;$('auto-add').checked=ws.autoAdd;
+    const d=e.detail.delivery;ws.addresses=[d&&d.address?d:SAMPLE_ADDRESS];ws.addressIndex=0;fill();});
 }
 // One microphone control streams to OpenAI; audio and credentials are never saved here.
 const oldVoice=root.querySelectorAll('#ws-form button[disabled]');
@@ -114,16 +121,27 @@ function totals(){let count=0,subtotal=0,mrp=0;const categoriesTotal={};for(cons
 // Selected recommendations are a separate preview and do not enter the cart automatically.
 function projected(){if(ws.recommendationsLocked)return 0;return ws.recommendations.reduce((sum,r)=>sum+(r.selected ? byId(r.id).sale_price_inr*r.qty : 0),0);}
 // Refresh budget, bag, coupon and breakdown displays from the current shared state.
-function renderWorkspace(){const t=totals(), percent=t.total/ws.budget*100, pending=projected(); $('ws-summary').textContent=`${money(ws.budget)} per order · ${ws.preference}`; $('ws-bag').innerHTML=`<div class="spend"><div class="ring" style="--p:${Math.min(100,percent)}" aria-hidden="true"></div><div><span>This order</span><h3>${money(t.total)}</h3><p class="${percent>100?'warning':''}">${percent>100?`${money(t.total-ws.budget)} over your ${money(ws.budget)} budget`:`${money(ws.budget-t.total)} left of ${money(ws.budget)}`}</p></div></div>${pending?`<p class="pending">Selected in chat, not added yet: <b>${money(pending)}</b></p>`:''}${[...cart].map(([id,qty])=>{const p=byId(id);return `<div class="ws-item">${thumb(p)}<div><strong>${productLink(p)}</strong><p>${money(p.sale_price_inr)} each${sourceLabel(id).trim()?` · ${sourceLabel(id).trim()}`:''}</p><div class="stepper"><button data-minus="${escapeHTML(id)}" aria-label="One less">−</button><span>${qty}</span><button data-plus="${escapeHTML(id)}" aria-label="One more" ${qty>=p.stock_quantity?'disabled':''}>+</button><button class="link" data-remove="${escapeHTML(id)}">Remove</button></div></div></div>`;}).join('')||'<div class="empty-state"><p>Your cart is empty.</p><p class="muted">Ask for something, or add from the store.</p></div>'}${t.count?`<details class="breakdown"><summary>Price breakdown</summary><div><span>MRP</span><b>${money(t.mrp)}</b></div><div><span>Product discounts</span><b>− ${money(t.mrp-t.subtotal)}</b></div><div><span>Sale subtotal</span><b>${money(t.subtotal)}</b></div><div><span>ACCENOVA coupon</span><b>− ${money(t.discount)}</b></div><div class="total"><span>To pay</span><b>${money(t.total)}</b></div><div><span>You save</span><b>${money(t.mrp-t.total)}</b></div></details>`:''}<button id="ws-review" class="primary-wide">Review and check out</button>`; renderRecommendations(); renderActivity();}
+function renderWorkspace(){const t=totals(), percent=t.total/ws.budget*100, pending=projected(); $('ws-summary').textContent=`${money(ws.budget)} per order · ${ws.preference}`; $('ws-bag').innerHTML=`<div class="spend"><div class="ring" style="--p:${Math.min(100,percent)}" aria-hidden="true"></div><div><span>This order</span><h3>${money(t.total)}</h3><p class="${percent>100?'warning':''}">${percent>100?`${money(t.total-ws.budget)} over your ${money(ws.budget)} budget`:`${money(ws.budget-t.total)} left of ${money(ws.budget)}`}</p></div></div>${pending?`<p class="pending">Selected in chat, not added yet: <b>${money(pending)}</b></p>`:''}${[...cart].map(([id,qty])=>{const p=byId(id);return `<div class="ws-item">${thumb(p)}<div><strong>${productLink(p)}</strong><p>${money(p.sale_price_inr)} each${sourceLabel(id).trim()?` · ${sourceLabel(id).trim()}`:''}</p><div class="stepper"><button data-minus="${escapeHTML(id)}" aria-label="One less">−</button><span>${qty}</span><button data-plus="${escapeHTML(id)}" aria-label="One more" ${qty>=p.stock_quantity?'disabled':''}>+</button><button class="link" data-remove="${escapeHTML(id)}">Remove</button></div></div></div>`;}).join('')||'<div class="empty-state"><p>Your cart is empty.</p><p class="muted">Ask for something, or add from the store.</p></div>'}${t.count?`<details class="breakdown"><summary>Price breakdown</summary><div><span>MRP</span><b>${money(t.mrp)}</b></div><div class="save"><span>Product discounts</span><b>− ${money(t.mrp-t.subtotal)}</b></div><div><span>Sale subtotal</span><b>${money(t.subtotal)}</b></div><div class="save"><span>ACCENOVA coupon</span><b>− ${money(t.discount)}</b></div><div class="total"><span>To pay</span><b>${money(t.total)}</b></div><div class="save saved-total"><span>You save</span><b>${money(t.mrp-t.total)}</b></div></details>`:''}<button id="ws-review" class="primary-wide">Review and check out</button>`; renderRecommendations(); renderActivity();}
 // Render fixed catalog examples with selection and stock-limited quantity controls.
 function productLink(p){return `<a class="product-link" href="/product/${encodeURIComponent(p.product_id)}" target="_blank" rel="noopener">${escapeHTML(p.title)}</a>`;}
 const MATCH_LABELS={EXACT_MATCH:'Matches your request',NEAR_MATCH:'Close match',ALTERNATIVE:'Different brand'};
 const fmt=(n,d=1)=>n==null?'–':Number(n).toFixed(d);
-// The ? icon: the ranking rule used and how the top three candidates compare on it.
+// The ? icon: the ranking rule used, the formulas behind each number (checked against all 250
+// catalog rows) and how the top three candidates compare. The card is shown in one layer on top
+// of the page (see showRankTip), so no panel can clip it.
+const frac=(top,bottom)=>`<span class="frac"><span>${top}</span><span>${bottom}</span></span>`;
+const RANK_FORMULAS=`<div class="formulas">
+  <div><b>Adjusted rating</b><span class="math"><var>R̃</var> = ${frac('<var>R</var>·<var>n</var> + 4.0·100','<var>n</var> + 100')}</span><small><var>R</var> star rating, <var>n</var> verified reviews</small></div>
+  <div><b>Discount</b><span class="math"><var>d</var> = ${frac('MRP − <var>P</var>','MRP')} × 100%</span><small><var>P</var> sale price</small></div>
+  <div><b>Savings</b><span class="math"><var>S</var> = MRP − <var>P</var></span></div>
+  <div><b>Value and premium</b><span class="math"><var>V</var>, <var>Q</var> ∈ [0, 100]</span><small>Catalog scores (synthetic heuristic, not lab testing)</small></div>
+</div>`;
+const RANK_ORDER={'best value':'<var>V</var> ↓, then <var>P</var> ↑','premium quality':'<var>Q</var> ↓','highest rated':'<var>R̃</var> ↓','maximum savings':'<var>d</var> ↓, then <var>S</var> ↓'};
 function rankingHelp(ranking){
   if(!ranking||!ranking.top||!ranking.top.length)return '';
   const rows=ranking.top.map((t,i)=>`<tr><td>${i+1}. ${escapeHTML(t.title)}</td><td>${money(t.price_inr)}</td><td>${fmt(t.value_score)}</td><td>${fmt(t.premium_score)}</td><td>${fmt(t.adjusted_rating,2)}</td><td>${fmt(t.discount_pct,0)}%</td><td>${money(t.savings_inr||0)}</td></tr>`).join('');
-  return `<span class="rank-help" tabindex="0" aria-label="How these were ranked">?<span class="rank-tip" role="tooltip"><strong>Ranked for ${escapeHTML(ranking.label)}</strong><span>${escapeHTML(ranking.rule)}</span><table><thead><tr><th>Top 3</th><th>Price</th><th>Value</th><th>Premium</th><th>Rating</th><th>Off</th><th>Save</th></tr></thead><tbody>${rows}</tbody></table><span class="fine">Scores come from the synthetic catalog (0 to 100). Rating is weighted by verified reviews.</span></span></span>`;
+  const order=RANK_ORDER[String(ranking.label||'').toLowerCase()];
+  return `<button type="button" class="rank-help" aria-label="How these were ranked" aria-haspopup="dialog">?</button><template class="rank-tip-source"><strong>Ranked for ${escapeHTML(ranking.label)}</strong><span>${escapeHTML(ranking.rule)}</span>${order?`<p class="math order">Sort: ${order}</p>`:''}${RANK_FORMULAS}<table><thead><tr><th>Top 3</th><th>Price</th><th><var>V</var></th><th><var>Q</var></th><th><var>R̃</var></th><th><var>d</var></th><th><var>S</var></th></tr></thead><tbody>${rows}</tbody></table></template>`;
 }
 const LOCKED_HINT='Auto-add is on, so I added these for you. To pick different items, turn off "Add recommended products directly to cart" in preferences, then send your request again.';
 // Step-by-step budget maths for the current selection, using the same coupon rule as the cart.
@@ -138,7 +156,7 @@ function budgetSteps(){
 }
 // Score chips: the catalog's own numbers, shown only where they mean something for this pick.
 function scoreChips(p){return `<div class="chips"><span title="Rating weighted by verified reviews">★ ${Number(p.adjusted_rating||p.rating).toFixed(1)}</span><span title="Value score from the catalog, 0 to 100">Value ${Math.round(p.value_score)}</span><span title="Premium score from the catalog, 0 to 100">Premium ${Math.round(p.premium_score)}</span>${p.discount_pct>=1?`<span class="save" title="Saving against MRP">${Math.round(p.discount_pct)}% off</span>`:''}</div>`;}
-function renderRecommendations(){const area=$('ws-recommendations');if(!ws.recommendations.length){area.innerHTML='';return;}const locked=!!ws.recommendationsLocked;const count=ws.recommendations.filter(r=>r.selected).length;area.innerHTML=`<div class="recommendations${locked?' locked':''}"><div class="rec-head"><strong>${locked?'Added to your cart':ws.recommendations.length>1?'Choose what to add':'Ready to add'}</strong>${rankingHelp(ws.ranking)}${locked||ws.recommendations.length<2?'':`<button type="button" class="link" data-select="${count===ws.recommendations.length?'none':'all'}">${count===ws.recommendations.length?'Clear all':'Select all'}</button>`}</div>${locked?`<p class="locked-hint">${escapeHTML(LOCKED_HINT)}</p>`:''}<div class="rec-list">${ws.recommendations.map((r,index)=>{const p=byId(r.id);return `<label class="recommendation${r.selected?' selected':''}"><input type="checkbox" data-rec-check="${escapeHTML(r.id)}" ${r.selected?'checked':''} ${locked?'disabled':''} aria-label="Select ${escapeHTML(p.title)}"><span class="check-ui" aria-hidden="true"></span>${thumb(p)}<span class="rec-body"><span class="rec-top">${index===0&&!r.alternative?'<em class="top-pick">Top pick</em>':''}${r.alternative&&MATCH_LABELS[r.matchType]&&r.matchType!=='EXACT_MATCH'?`<em class="alt">${escapeHTML(MATCH_LABELS[r.matchType])}</em>`:''}</span><strong>${productLink(p)}</strong><span class="rec-price">${money(p.sale_price_inr)}${p.mrp_inr>p.sale_price_inr?` <del>${money(p.mrp_inr)}</del>`:''}</span>${scoreChips(p)}${r.relaxed.length?`<span class="rec-match">${escapeHTML(r.relaxed.map(x=>x.explanation).join('; '))}</span>`:''}</span><span class="qty"><span class="sr-only">Quantity</span><input type="number" min="1" max="${p.stock_quantity}" value="${r.qty}" data-rec-qty="${escapeHTML(r.id)}" ${locked?'disabled':''} aria-label="Quantity of ${escapeHTML(p.title)}"></span></label>`;}).join('')}</div>${budgetSteps()}${locked?'':`<div class="rec-actions"><button id="ws-add-selected" class="primary-wide" ${count?'':'disabled'}>Add ${count} to cart · ${money(projected())}</button><button id="ws-cancel-selected" type="button" class="link">Not now</button></div>`}</div>`;}
+function renderRecommendations(){const area=$('ws-recommendations');if(!ws.recommendations.length){area.innerHTML='';return;}const locked=!!ws.recommendationsLocked;const count=ws.recommendations.filter(r=>r.selected).length;area.innerHTML=`<div class="recommendations${locked?' locked':''}"><div class="rec-head"><strong>${locked?'Added to your cart':ws.recommendations.length>1?'Choose what to add':'Ready to add'}</strong>${rankingHelp(ws.ranking)}${locked||ws.recommendations.length<2?'':`<button type="button" class="link" data-select="${count===ws.recommendations.length?'none':'all'}">${count===ws.recommendations.length?'Clear all':'Select all'}</button>`}</div>${locked?`<p class="locked-hint">${escapeHTML(LOCKED_HINT)}</p>`:''}<div class="rec-list">${ws.recommendations.map((r,index)=>{const p=byId(r.id);return `<label class="recommendation${r.selected?' selected':''}"><input type="checkbox" data-rec-check="${escapeHTML(r.id)}" ${r.selected?'checked':''} ${locked?'disabled':''} aria-label="Select ${escapeHTML(p.title)}"><span class="check-ui" aria-hidden="true"></span>${thumb(p)}<span class="rec-body"><span class="rec-top">${index===0&&!r.alternative?'<em class="top-pick">Top pick</em>':''}${r.alternative&&MATCH_LABELS[r.matchType]&&r.matchType!=='EXACT_MATCH'?`<em class="alt">${escapeHTML(MATCH_LABELS[r.matchType])}</em>`:''}</span><strong>${productLink(p)}</strong><span class="rec-price">${money(p.sale_price_inr)}${p.mrp_inr>p.sale_price_inr?` <del>${money(p.mrp_inr)}</del>`:''}</span>${scoreChips(p)}${r.relaxed.length?`<span class="rec-match">${escapeHTML(r.relaxed.map(x=>x.explanation).join('; '))}</span>`:''}</span><span class="qty"><span class="sr-only">Quantity</span><input type="number" min="1" max="${p.stock_quantity}" value="${r.qty}" data-rec-qty="${escapeHTML(r.id)}" ${locked?'disabled':''} aria-label="Quantity of ${escapeHTML(p.title)}"></span></label>`;}).join('')}</div>${budgetSteps()}${locked?'':`<div class="rec-actions"><button id="ws-add-selected" class="primary-wide" ${count?'':'disabled'}>Add ${count} to cart · ${money(projected())}</button><button id="ws-cancel-selected" type="button" class="button secondary">Not now</button></div>`}</div>`;}
 
 function archiveRecommendations(status){
   if(!ws.recommendations.length)return;
@@ -283,7 +301,7 @@ renderWorkspace = function(){
   const review=$('ws-review');
   const reviewPanel=document.createElement('div');reviewPanel.className='workspace-review';
   if(ws.checkoutStage==='empty')reviewPanel.innerHTML='<p>Add an item before reviewing your cart.</p>';
-  if(['address','amount','acknowledged'].includes(ws.checkoutStage)){const address=ws.addresses[ws.addressIndex];reviewPanel.innerHTML=`<span class="eyebrow">DELIVERY DETAILS</span><p><strong>${escapeHTML(address.name)}</strong><br>${escapeHTML(address.address)}</p><p class="fine">Selected in your preferences. No separate address approval is required.</p>`;if(ws.checkoutStage==='address')reviewPanel.innerHTML+='<button id="ws-amount">Continue to amount approval</button>';if(ws.checkoutStage==='address')reviewPanel.innerHTML=reviewPanel.innerHTML.replace('Continue to amount approval','Continue to secure checkout');if(ws.checkoutStage==='amount'){const host=document.createElement('div');reviewPanel.append(host);SecureCheckout.render(host);}}
+  if(['address','amount','acknowledged'].includes(ws.checkoutStage)){const address=ws.addresses[ws.addressIndex];reviewPanel.innerHTML=`<span class="eyebrow">DELIVERY DETAILS</span><p><strong>${escapeHTML(address.name)}</strong><br>${escapeHTML(address.address)}</p><p class="fine">${address===SAMPLE_ADDRESS?'Sample address. Save your own in preferences or on the Account page.':'Saved on your account.'}</p>`;if(ws.checkoutStage==='address')reviewPanel.innerHTML+='<button id="ws-amount" class="button primary">Continue to amount approval</button>';if(ws.checkoutStage==='address')reviewPanel.innerHTML=reviewPanel.innerHTML.replace('Continue to amount approval','Continue to secure checkout');if(ws.checkoutStage==='amount'){const host=document.createElement('div');reviewPanel.append(host);SecureCheckout.render(host);}}
   review.after(reviewPanel);
   if(agentTotal>agentAvailable()){review.disabled=true;review.insertAdjacentHTML('beforebegin','<p class="warning">Agent picks are above your budget per order. Remove one or raise the budget.</p>');}
   else if(agent>0 && manual>0 && overall>agentAvailable()){
@@ -307,9 +325,27 @@ new MutationObserver(scrollChatToEnd).observe($('ws-messages'),{childList:true,s
 let shownRecommendationKey='';
 new MutationObserver(()=>{const key=ws.recommendations.map(r=>r.id).join(',');if(key&&key!==shownRecommendationKey){shownRecommendationKey=key;scrollChatToEnd();}if(!key)shownRecommendationKey='';}).observe($('ws-recommendations'),{childList:true});
 // The ranking tooltip is fixed-positioned so the scrolling chat panel never clips it.
-function placeRankTip(help){const tip=help.querySelector('.rank-tip');if(!tip)return;const box=help.getBoundingClientRect();const width=Math.min(460,innerWidth*0.9);tip.style.left=`${Math.max(8,Math.min(box.left-12,innerWidth-width-8))}px`;tip.style.top=`${Math.min(box.bottom+6,innerHeight-260)}px`;}
-root.addEventListener('mouseover',e=>{const help=e.target.closest('.rank-help');if(help)placeRankTip(help);});
-root.addEventListener('focusin',e=>{const help=e.target.closest('.rank-help');if(help)placeRankTip(help);});
+// One shared tooltip layer on <body>: above every panel, kept inside the window, flipped above
+// the icon when there is no room below. Hover, focus or tap opens it; leaving or Escape closes it.
+const rankLayer=document.createElement('div');rankLayer.id='rank-tip-layer';rankLayer.className='rank-tip';rankLayer.setAttribute('role','tooltip');rankLayer.hidden=true;document.body.append(rankLayer);
+let rankOwner=null,rankHide=0;
+function showRankTip(help){
+  const source=help.parentElement.querySelector('.rank-tip-source');if(!source)return;
+  clearTimeout(rankHide);rankOwner=help;rankLayer.innerHTML=source.innerHTML;rankLayer.hidden=false;
+  const box=help.getBoundingClientRect(),tip=rankLayer.getBoundingClientRect();
+  const left=Math.max(12,Math.min(box.right-tip.width,innerWidth-tip.width-12));
+  const below=box.bottom+10, above=box.top-tip.height-10;
+  rankLayer.style.left=`${left}px`;rankLayer.style.top=`${below+tip.height<innerHeight-12||above<12?Math.max(12,Math.min(below,innerHeight-tip.height-12)):above}px`;
+}
+function hideRankTip(){rankHide=setTimeout(()=>{rankLayer.hidden=true;rankOwner=null;},120);}
+root.addEventListener('mouseover',e=>{const help=e.target.closest('.rank-help');if(help)showRankTip(help);});
+root.addEventListener('mouseout',e=>{if(e.target.closest('.rank-help'))hideRankTip();});
+root.addEventListener('focusin',e=>{const help=e.target.closest('.rank-help');if(help)showRankTip(help);});
+root.addEventListener('focusout',e=>{if(e.target.closest('.rank-help'))hideRankTip();});
+root.addEventListener('click',e=>{const help=e.target.closest('.rank-help');if(help){rankOwner===help&&!rankLayer.hidden?(rankLayer.hidden=true,rankOwner=null):showRankTip(help);}});
+rankLayer.addEventListener('mouseenter',()=>clearTimeout(rankHide));rankLayer.addEventListener('mouseleave',hideRankTip);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')rankLayer.hidden=true;});
+root.addEventListener('scroll',()=>{rankLayer.hidden=true;},true);
 
 
 // Buttons and "shown for reference" products from the agent's reply. A button only sends a new

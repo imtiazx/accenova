@@ -105,7 +105,20 @@ fetch('/data/Accenove_products_v3.json').then(r => r.ok ? r.json() : null).then(
   const set = (key, value) => { const el = document.querySelector(`[data-fact="${key}"]`); if (el) countUp(el, value); };
   set('products', data.products.length);
   set('categories', new Set(data.products.map(p => p.category)).size);
+  sideGallery(data.products);
 }).catch(() => {});
+
+// Wide screens only (CSS shows it from 2000px): drawn product cards float in the side margins,
+// so a large monitor does not look empty. Decorative, hidden from assistive technology.
+function sideGallery(products) {
+  if (!window.GHIVisuals) return;
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const byCategory = new Map();
+  products.filter(p => p.stock_quantity > 0).sort((a, b) => b.premium_score - a.premium_score).forEach(p => { if (!byCategory.has(p.category)) byCategory.set(p.category, p); });
+  const picks = [...byCategory.values()].slice(0, 8);
+  const tile = (p, i) => `<figure style="--i:${i}">${GHIVisuals.productArt(p, escape)}<figcaption>${escape(p.title)}</figcaption></figure>`;
+  document.querySelectorAll('.side-gallery').forEach((host, side) => { host.innerHTML = picks.filter((_, i) => i % 2 === side).map(tile).join(''); });
+}
 function countUp(el, target) {
   if (reducedMotion.matches) { el.textContent = target; return; }
   const start = performance.now();

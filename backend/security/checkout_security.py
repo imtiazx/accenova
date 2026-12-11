@@ -358,6 +358,7 @@ def recent_orders(db, session_token, limit=50):
                         'ORDER BY p.created_at DESC, p.id DESC LIMIT ?', (row['id'], limit)).fetchall()
     return {'username': reviewer['username'] if reviewer else None, 'balance_paise': row['balance_paise'],
             'spent_paise': row['spent_paise'], 'budget_paise': row['budget_paise'], 'auto_add': bool(row['auto_add']),
+            'delivery': {'name': row['delivery_name'], 'address': row['delivery_address']},
             'orders': [{'payment_id': o['id'], 'checkout_id': o['checkout_id'], 'amount_paise': o['amount_paise'],
                         'paid_at': o['created_at'], 'items': json.loads(o['cart_json'])['items']} for o in orders]}
 

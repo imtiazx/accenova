@@ -87,4 +87,5 @@ More detail: [architecture](docs/ARCHITECTURE.md), [security and KPI spec](docs/
 - The approval click is a browser request on the customer's own session; a production system would add step-up authentication (for example a device passkey) before signing the mandate.
 - Tax and shipping are zero in this prototype; the final payable total is still what is checked (attack A10 injects a fee to prove it).
 - Catalog stock is checked but not decremented on purchase.
+- Invoices are synthetic documents for the demo, not valid tax invoices. The rupee sign prints as "Rs." because the PDF uses built-in fonts.
 - Keyword search can miss synonyms. Voice input exists in code but is hidden because it was not tested end to end.

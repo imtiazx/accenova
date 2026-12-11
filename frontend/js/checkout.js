@@ -79,19 +79,23 @@ const SecureCheckout = (() => {
       case 'loading':
         return '<p role="status">Pricing your cart on the server…</p>';
       case 'review': {
-        const remaining = c.budget_paise - c.spent_paise - c.amount_paise;
+        // Savings are worked out from catalog MRPs and the server's own coupon line, shown in green.
+        const mrp = c.cart.items.reduce((sum, item) => { const p = byId(item.product_id); return sum + (p ? Math.max(p.mrp_inr * 100, item.unit_paise) : item.unit_paise) * item.quantity; }, 0);
+        const productSavings = mrp - c.cart.subtotal_paise, saved = productSavings + c.cart.discount_paise;
         return `<span class="eyebrow">APPROVAL REQUIRED</span>
           <ul class="sc-lines">${lines(c.cart)}</ul>
           <ul class="sc-lines sc-totals">
+            ${productSavings > 0 ? `<li><span>Total MRP</span><strong>${paise(mrp)}</strong></li><li class="save"><span>Product discounts</span><strong>−${paise(productSavings)}</strong></li>` : ''}
             <li><span>Subtotal</span><strong>${paise(c.cart.subtotal_paise)}</strong></li>
-            <li><span>Coupon</span><strong>−${paise(c.cart.discount_paise)}</strong></li>
+            <li class="save"><span>ACCENOVA coupon</span><strong>−${paise(c.cart.discount_paise)}</strong></li>
             <li><span>Tax and shipping</span><strong>${paise(c.cart.tax_paise + c.cart.shipping_paise)}</strong></li>
             <li class="sc-total"><span>You approve</span><strong>${paise(c.amount_paise)}</strong></li>
           </ul>
-          <p class="fine">Merchant ${escapeHTML(c.merchant_id)} · Budget left after this: ${paise(remaining)} · Cart fingerprint ${escapeHTML(c.cart_hash.slice(0, 12))} · Simulated INR</p>
+          ${saved > 0 ? `<p class="sc-saved">You save ${paise(saved)} on this order</p>` : ''}
+          <p class="fine">Merchant ${escapeHTML(c.merchant_id)} · Within your ${paise(c.budget_paise)} budget per order · Cart fingerprint ${escapeHTML(c.cart_hash.slice(0, 12))} · Simulated INR</p>
           <div class="sc-actions">
             <button type="button" class="button primary" data-sc="approve">Approve and pay ${paise(c.amount_paise)}</button>
-            <button type="button" class="button" data-sc="reject">Reject</button>
+            <button type="button" class="button secondary" data-sc="reject">Reject</button>
           </div>`;
       }
       case 'approving':
@@ -101,13 +105,16 @@ const SecureCheckout = (() => {
           <ol class="sc-steps">${state.steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol>
           <p><strong>${paise(state.receipt.amount_paise)}</strong> paid. Receipt ${escapeHTML(state.receipt.payment_id)}.
              Wallet balance ${paise(state.receipt.balance_paise)}.</p>
-          <button type="button" class="button" data-sc="reset">Done</button>`;
+          <div class="sc-actions">
+            <a class="button primary" href="/api/demo/orders/${encodeURIComponent(state.receipt.payment_id)}/invoice.pdf" target="_blank" rel="noopener">View invoice (PDF)</a>
+            <button type="button" class="button secondary" data-sc="reset">Done</button>
+          </div>`;
       case 'rejected':
         return `<p><strong>Checkout rejected.</strong> Nothing was charged. This approval can never be reused.</p>
-                <button type="button" class="button" data-sc="reset">Back</button>`;
+                <button type="button" class="button secondary" data-sc="reset">Back</button>`;
       default:
         return `<p class="warning" role="alert">${escapeHTML(explain(state.code))}</p>
-                <button type="button" class="button" data-sc="reset">Try again</button>`;
+                <button type="button" class="button secondary" data-sc="reset">Try again</button>`;
     }
   }
 
@@ -153,8 +160,17 @@ function reportAgentLatency(elapsedMs, status, backendMs) {
 document.addEventListener('accenove:paid', event => {
   const messages = document.getElementById('ws-messages');
   if (!messages) return;
-  const note = document.createElement('p');
-  note.className = 'assistant-message';
-  note.textContent = `Payment of ${money(event.detail.amount_paise / 100)} approved by you and settled (simulated INR). Receipt ${event.detail.payment_id}.`;
+  const note = document.createElement('div');
+  note.className = 'assistant-message paid-note';
+  const text = document.createElement('p');
+  text.textContent = `Payment of ${money(event.detail.amount_paise / 100)} approved by you and settled (simulated INR). Receipt ${event.detail.payment_id}.`;
+  // The invoice opens in a new tab, where the browser's own viewer offers Download and Print.
+  const invoice = document.createElement('a');
+  invoice.className = 'button primary small';
+  invoice.href = `/api/demo/orders/${encodeURIComponent(event.detail.payment_id)}/invoice.pdf`;
+  invoice.target = '_blank';
+  invoice.rel = 'noopener';
+  invoice.textContent = 'View invoice (PDF)';
+  note.append(text, invoice);
   messages.append(note);
 });

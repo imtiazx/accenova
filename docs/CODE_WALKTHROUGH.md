@@ -1,5 +1,23 @@
 # Backend walkthrough
 
+## Invoices, delivery address and display polish (11 Dec 2026)
+
+**backend/services/invoice_pdf.py (new).** Input: the database, the session token and a payment ID. `load_order` reads the payment, its line items and the customer in one query that also checks ownership (`payment id AND customer id`), so one shopper cannot read another's invoice. `invoice_for` raises the existing `CheckoutBlocked` errors (401 not signed in, 404 not found). `render_invoice` lays out the page with a small `Canvas` helper (text with alignment using Helvetica width tables, rectangles, lines, watermark), and `build_pdf` writes the PDF objects by hand. Output: PDF bytes. Why no library: keeps the dependency list unchanged. Security: read only; amounts come from the settled payment, never from the browser.
+
+**backend/main.py.** `PUT /api/demo/delivery` (same guard as other writes: local origin plus the demo header) and `GET /api/demo/orders/{payment_id}/invoice.pdf` (local origin checks only, because a new tab cannot add a custom header; the ID must match a short safe pattern). The invoice response is `inline` and `no-store`.
+
+**backend/services/checkout_foundation.py.** `clean_text` removes control characters and caps length; `set_delivery` stores the name and address on the customer row. `connect()` adds the two columns to older databases.
+
+**frontend/js/workspace.js.** The ranking `?` uses one tooltip element attached to the page body (`#rank-tip-layer`), placed next to the button and flipped above it when there is no room, so the chat's scroll area cannot clip it. Escape or scrolling closes it. The address form in preferences saves through the delivery route.
+
+**frontend/js/checkout.js.** The approval card computes Total MRP from the catalog for display; the amount approved still comes from the server's checkout. After payment the chat shows a "View invoice (PDF)" link.
+
+**frontend/js/effects.js (new).** A full-page canvas that ignores clicks. Three soft glow spots ease toward the pointer; a click on empty space (not a button, link, field or card) drops 10 to 15 snowflakes that fall, sway and fade. Colours follow the theme. It does nothing on touch-only screens or with reduced motion.
+
+**frontend/js/app.js.** `hoverDetails` adds the hover overlay to product cards; the gift edit is a CSS marquee (the card list is repeated once, hidden from screen readers, so the loop is seamless), with arrows that nudge it.
+
+**frontend/js/visuals.js.** Rules now match whole words (`phone` no longer matches `headphones`) and audio is checked first.
+
 ## Home page
 
 **home.html / home.css / home.js (new).** The landing page served at `/`. `applyTheme(choice)` stores 'system', 'light' or 'dark' in `ghi-theme` and sets `data-theme` on the page; the store reads the same setting. The access form's submit handler calls `/api/demo/sign-in` with `create_account: false`, and only on a 401 tries again with `create_account: true`, so returning and new customers take the same step. A wrong password for an existing name still fails (the server refuses to re-create a taken name). On success the page goes to `/shop`. If `/api/demo/orders` answers, the customer is already signed in and sees "Continue to the store".

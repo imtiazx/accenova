@@ -20,6 +20,7 @@ from backend.services.agent_replies import precheck
 from backend.services.recommendation_service import MAX_AGENT_BUDGET, plan_turn
 from backend.services import checkout_foundation as foundation
 from backend.security import checkout_security as security
+from backend.services import invoice_pdf
 import re
 import unicodedata
 from contextlib import closing
@@ -108,7 +109,30 @@ def demo_session(request: Request, response: Response, accenove_demo: str | None
             raise HTTPException(409, 'Stored cart requires review') from None
     return {'simulated': True, 'balance_paise': row['balance_paise'], 'budget_paise': row['budget_paise'],
             'spent_paise': row['spent_paise'], 'cart_version': row['cart_version'], 'cart': cart,
-            'auto_add': bool(row['auto_add'])}
+            'auto_add': bool(row['auto_add']), 'delivery': delivery_of(db_row=row)}
+
+
+def delivery_of(db_row):
+    """The account's saved delivery details, or an empty pair when none were saved yet."""
+    return {'name': db_row['delivery_name'], 'address': db_row['delivery_address']}
+
+
+class DeliveryRequest(BaseModel):
+    model_config = {'extra': 'forbid'}
+    name: str = Field(min_length=1, max_length=60)
+    address: str = Field(min_length=5, max_length=200)
+
+
+@app.put('/api/demo/delivery')
+def demo_delivery(body: DeliveryRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+    """Save the signed-in account's delivery name and address (shown at checkout and on invoices)."""
+    checkout_guard(request)
+    with closing(foundation.connect(CHECKOUT_DB)) as db:
+        try:
+            return foundation.set_delivery(db, accenove_demo, body.name, body.address)
+        except foundation.CartError as error:
+            status = 401 if str(error) == 'Demo session required' else 422
+            raise HTTPException(status, str(error)) from None
 
 
 class PreferencesRequest(BaseModel):
@@ -284,6 +308,27 @@ def demo_orders(request: Request, accenove_demo: str | None = Cookie(default=Non
     """Profile menu: the signed-in reviewer's name, simulated wallet and settled orders."""
     checkout_guard(request)
     return run_secure(lambda db: security.recent_orders(db, accenove_demo))
+
+
+@app.get('/api/demo/orders/{payment_id}/invoice.pdf')
+def demo_invoice(payment_id: str, request: Request, accenove_demo: str | None = Cookie(default=None)):
+    """Synthetic tax invoice for one of the signed-in customer's own orders, as a PDF.
+    It opens in a new tab, so it cannot carry the custom header: it is read-only, local-only,
+    and the strict same-site session cookie limits it to the customer's own orders."""
+    local_read_guard(request)
+    if not re.fullmatch(r'[A-Za-z0-9_-]{6,80}', payment_id):
+        raise HTTPException(404, 'Unknown order')
+    pdf = run_secure(lambda db: invoice_pdf.invoice_for(db, accenove_demo, payment_id))
+    return Response(pdf, media_type='application/pdf', headers={
+        **NO_STORE, 'Content-Disposition': f'inline; filename="GHI-invoice-{payment_id[:12]}.pdf"'})
+
+
+def local_read_guard(request: Request):
+    """Same local-only checks as checkout_guard, for read-only pages opened by a link."""
+    if request.url.hostname not in {'localhost', '127.0.0.1'}:
+        raise HTTPException(403, 'Local demo only')
+    if not request.client or request.client.host not in {'127.0.0.1', '::1', 'testclient'}:
+        raise HTTPException(403, 'Local demo only')
 
 
 @app.get("/product/{product_id}")
@@ -552,11 +597,13 @@ def frontend_file(folder: str, filename: str) -> FileResponse:
     allowed = {
         "css": {"styles.css", "workspace.css", "ops.css", "product.css", "home.css", "premium.css"},
         "js": {"app.js", "workspace.js", "checkout.js", "ops.js", "product.js", "profile.js", "home.js", "theme.js",
-               "visuals.js", "pages.js", "festive.js"},
+               "visuals.js", "pages.js", "festive.js", "effects.js"},
+        "img": {"accenove-mark.svg"},
     }
     if filename not in allowed.get(folder, set()):
         raise HTTPException(404, "Not found")
-    return FileResponse(ROOT / "frontend" / folder / filename, headers=NO_STORE)
+    media = "image/svg+xml" if filename.endswith(".svg") else None
+    return FileResponse(ROOT / "frontend" / folder / filename, headers=NO_STORE, media_type=media)
 
 
 @app.get("/data/Accenove_products_v3.json")
