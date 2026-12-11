@@ -1,25 +1,96 @@
-"""Find in-stock products using catalog descriptions, not generated price text."""
+"""Find in-stock products using catalog text, not generated price text.
+
+Matching rules (why they look like this):
+- Words are normalised (lower case, simple plural folding, a few synonyms) so "gifts",
+  "mice" and "earphones" find "gift", "mouse" and "earbuds".
+- Filler words that customers and the model add ("ideas", "combo", "something") are ignored,
+  because requiring them made correct products disappear.
+- A product must contain every remaining word. If nothing does, products containing most of
+  the words are returned with a lower relevance, so the caller can still show options and
+  label them as near matches.
+"""
+import math
 import re
 
-STOP_WORDS = {"a", "an", "and", "for", "in", "the", "with", "under", "price", "rs", "inr", "rupees", "available", "stock"}
+STOP_WORDS = {"a", "an", "and", "for", "in", "the", "with", "under", "price", "rs", "inr", "rupees", "available", "stock",
+              "of", "to", "my", "me", "i", "on", "or", "at", "from", "by", "is", "it", "that", "this", "below", "above",
+              "around", "about", "upto", "up"}
+# Words that describe the shopping intent rather than the product; matching on them hides real products.
+FILLER_WORDS = {"gift", "idea", "combo", "set", "pair", "item", "something", "good", "best", "nice", "cheap", "budget",
+                "new", "buy", "find", "want", "need", "some", "product", "stuff", "thing", "one", "latest", "option",
+                "recommend", "suggest", "show", "get", "please", "great", "quality", "affordable", "top", "popular",
+                "someone", "person", "family", "friend", "kid", "child", "children", "boy", "girl", "men", "women",
+                "him", "her", "mom", "mother", "dad", "father", "wife", "husband", "brother", "sister", "home", "use",
+                "daily", "everyday", "piece", "unit", "worth", "within", "rupee", "lakh", "k"}
+SYNONYMS = {
+    "mice": "mouse", "earphone": "earbuds", "earbud": "earbuds", "bud": "buds", "tws": "earbuds", "headset": "headphones",
+    "headphone": "headphones", "smartwatches": "smartwatch", "television": "tv", "mobile": "phone", "smartphone": "phone",
+    "refrigerator": "fridge", "sneaker": "shoe", "sneakers": "shoe", "shoes": "shoe", "notebook": "laptop",
+    "xmas": "christmas", "chocolates": "chocolate", "powerbank": "power", "charging": "charger",
+}
+
+
+def normalise(word):
+    """Fold a word to a comparable form: synonyms first, then simple English plurals."""
+    word = SYNONYMS.get(word, word)
+    if len(word) > 4 and word.endswith("ies"):
+        word = word[:-3] + "y"
+    elif len(word) > 4 and word.endswith(("ches", "shes", "xes", "sses")):
+        word = word[:-2]
+    elif len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "buds")):
+        word = word[:-1]
+    return SYNONYMS.get(word, word)
 
 
 def tokens(text):
-    return {word for word in re.findall(r"[a-z0-9]+", str(text).lower()) if word not in STOP_WORDS and not word.isdigit()}
+    """Meaningful, normalised words. Pure numbers are dropped so prices never act as search terms."""
+    words = re.findall(r"[a-z0-9]+", str(text).lower())
+    return {normalise(w) for w in words if w not in STOP_WORDS and not w.isdigit()} - STOP_WORDS
+
+
+def query_tokens(text):
+    """Product-describing words of a query (filler words removed)."""
+    return tokens(text) - FILLER_WORDS
+
+
+SEARCH_FIELDS = ("title", "description", "features", "brand", "keywords", "category")
+
+
+def product_tokens(product):
+    return set().union(*(tokens(product.get(field, "")) for field in SEARCH_FIELDS))
 
 
 def search_products(products, query, category=None):
-    """Return (product, relevance) pairs; all meaningful query words must match."""
-    query_words = tokens(query)
-    if not query_words:
+    """Return (product, relevance) pairs for in-stock products.
+
+    Relevance: 2 + title overlap for products containing every query word; 1 for near matches
+    containing at least 60% of the words (only used when no product contains all of them).
+    """
+    words = query_tokens(query)
+    if not words:
         return []
-    matches = []
+    exact, near = [], []
+    need = max(1, math.ceil(len(words) * 0.6))
     for product in products:
         if product.get("stock_quantity", 0) <= 0 or (category and product.get("category") != category):
             continue
-        title_words = tokens(product.get("title", ""))
-        fields = ("title", "description", "features", "brand", "keywords")
-        searchable = set().union(*(tokens(product.get(field, "")) for field in fields))
-        if query_words <= searchable:
-            matches.append((product, len(query_words & title_words)))
-    return matches
+        searchable = product_tokens(product)
+        hits = words & searchable
+        if hits == words:
+            exact.append((product, 2 + len(words & tokens(product.get("title", "")))))
+        elif len(words) >= 2 and len(hits) >= need:
+            near.append((product, 1))
+    return exact or near
+
+
+def infer_category(text, categories):
+    """Map a query or the model's category hint to one catalog category, or None."""
+    words = tokens(text)
+    if not words:
+        return None
+    best, best_score = None, 0
+    for category in categories:
+        score = len(words & tokens(category))
+        if score > best_score:
+            best, best_score = category, score
+    return best

@@ -124,6 +124,7 @@ def test_bundle_never_exceeds_hard_budget_or_combined_stock(monkeypatch):
     products = [{"product_id": "x", "title": "wireless earbuds", "keywords": "earbuds", "brand": "Test", "stock_quantity": 1, "sale_price_inr": 1000, "value_score": 10}]
     monkeypatch.setattr(shopping, "load_catalog", lambda: products)
     monkeypatch.setattr(service, "load_catalog", lambda: products)
+    products_by_id = {p["product_id"]: p for p in products}
     request = intent("earbuds")
     request["requested_items"].append(request["requested_items"][0].copy())
     assert recommend_bundle(request, {}, 5000, "best_value", [])["status"] == "insufficient_budget"
@@ -170,6 +171,7 @@ def test_bundle_relaxes_soft_brand_only_if_exact_combination_does_not_fit(monkey
     ]
     monkeypatch.setattr(shopping, "load_catalog", lambda: products)
     monkeypatch.setattr(service, "load_catalog", lambda: products)
+    products_by_id = {p["product_id"]: p for p in products}
     request = intent("earbuds")
     request["requested_items"][0]["brand_preference"] = "Apple"
     request["requested_items"].append({"query": "smartwatch", "quantity": 1, "brand_preference": None, "category_hint": None})
@@ -182,5 +184,7 @@ def test_bundle_relaxes_soft_brand_only_if_exact_combination_does_not_fit(monkey
     assert relaxed["confirmation_required"] and relaxed["total_inr"] <= 5000
     hard = recommend_bundle(request, {"brand_hard": True}, 5000, "best_value", [])
     assert hard["status"] == "insufficient_budget"
+    # An excluded brand is never offered; the item it blocks is reported as missing instead of failing the bundle.
     excluded = recommend_bundle(request, {"excluded_brands": ["other"]}, 5000, "best_value", [])
-    assert not excluded["items"]
+    assert all(products_by_id[line["product_id"]]["brand"] != "Other" for line in excluded["items"])
+    assert excluded["missing_items"] == ["smartwatch"]

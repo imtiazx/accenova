@@ -2,16 +2,16 @@
 import re
 
 from backend.catalog.repository import load_catalog
-from backend.catalog.search import tokens
+from backend.catalog.search import product_tokens, query_tokens, tokens
 
 FAMILIES = {
     "earbuds": ("earbud", "earbuds", "buds", "tws", "earphone", "earphones"),
     "headphones": ("headphone", "headphones", "headset"),
     "speaker": ("speaker", "speakers"),
-    "watch": ("smartwatch", "watch"),
+    "watch": ("smartwatch", "watch", "wristwatch"),
     "phone": ("phone", "smartphone", "mobile"),
     "laptop": ("laptop", "notebook"),
-    "shoes": ("shoe", "shoes", "sneaker", "sneakers"),
+    "shoes": ("shoe", "shoes", "sneaker", "sneakers", "footwear", "clog", "clogs"),
     "tv": ("tv", "television"),
     "fridge": ("fridge", "refrigerator"),
 }
@@ -23,9 +23,52 @@ def family(text):
     return next((name for name, synonyms in FAMILIES.items() if words.intersection(synonyms)), None)
 
 
+def item_family(query):
+    """Family of a product query, judged by its last product word (the head noun).
+
+    "laptop backpack" is a backpack and "phone case" is a case, not a laptop or a phone.
+    """
+    words = [w for w in re.findall(r"[a-z0-9]+", str(query).lower()) if query_tokens(w)]
+    return family(words[-1]) if words else None
+
+
+def catalog_family(product):
+    """Family of a catalog product, from its primary type and its title.
+
+    The catalog keywords list the product's own type just before its category
+    ("usb-c charging cable", "android smartphone"). Matching on descriptions instead made a
+    cable that mentions "phone charging" count as a phone.
+    """
+    segments = [x.strip() for x in str(product.get("keywords", "")).split("|")]
+    category = str(product.get("category", "")).casefold()
+    primary = segments[segments.index(category) - 1] if category in segments and segments.index(category) > 0 else ""
+    return item_family(primary) or item_family(product.get("title", ""))
+
+
+def starts_new_topic(previous, intent):
+    """True when the customer asks for a different product rather than refining the last one.
+
+    Without this, constraints from an earlier request (a brand, "wireless", a price cap, the
+    product family) silently filtered unrelated later requests, e.g. "keyboard" returned earbuds.
+    """
+    if not previous:
+        return False
+    update = intent.get("update") or {}
+    items = intent.get("requested_items") or []
+    if not items or update.get("cart_reference", "none") != "none":
+        return False
+    if len(items) > 1:
+        return True
+    query = items[0]["query"]
+    new_family = item_family(query)
+    if new_family or previous.get("family"):
+        return new_family != previous.get("family")
+    return query_tokens(query) != query_tokens(previous.get("query", ""))
+
+
 def update_session(previous, intent, message, cart):
     """Merge explicit changes and resolve cart lines using catalog prices only."""
-    state = dict(previous or {})
+    state = {} if starts_new_topic(previous, intent) else dict(previous or {})
     text = message.casefold()
     products = {p["product_id"]: p for p in load_catalog()}
     update = intent.get("update") or {}
@@ -36,7 +79,11 @@ def update_session(previous, intent, message, cart):
         if brand_name and re.search(r"\b(?:not|no|exclude|except|without)\s+" + re.escape(brand_name.casefold()) + r"\b", text):
             excluded.add(brand_name.casefold())
     state["excluded_brands"] = sorted(excluded)
-    attributes = [x.strip().casefold() for x in update.get("hard_attributes", []) if x.strip() and x.casefold() in text]
+    # Keep only real attributes: the model sometimes repeats product names ("keyboard", "mouse")
+    # as hard attributes, which then required every product to contain every name.
+    product_words = set().union(*(query_tokens(i["query"]) for i in intent.get("requested_items") or [])) if intent.get("requested_items") else set()
+    attributes = [x.strip().casefold() for x in update.get("hard_attributes", [])
+                  if x.strip() and x.casefold() in text and not query_tokens(x) <= product_words]
     if attributes:
         state["hard_attributes"] = attributes
     state["cart"] = [{"product_id": line["product_id"], "quantity": line["quantity"],
@@ -64,11 +111,13 @@ def update_session(previous, intent, message, cart):
     items = intent.get("requested_items", [])
     if items:
         item = items[0]
-        new_family = family(message) or family(item["query"])
+        # The item's own query decides the family; the full message may mention other products.
+        new_family = item_family(item["query"])
         if new_family:
             state["family"] = new_family
             state["query"] = item["query"]
-        elif not state.get("query"):
+        elif update.get("cart_reference", "none") == "none":
+            state.pop("family", None)
             state["query"] = item["query"]
         if item.get("brand_preference") and (item["brand_preference"].casefold() in text or not state.get("brand")):
             state["brand"] = item["brand_preference"]
@@ -118,9 +167,8 @@ def recommend_session(state, configured_budget, preference, categories, candidat
     if state.get("remaining_budget"):
         hard_max = max(0, hard_max - sum(x["unit_price_inr"] * x["quantity"] for x in state.get("cart", [])))
     products = load_catalog()
-    def matches(p, product_family):
-        words = tokens(" ".join(str(p.get(k, "")) for k in ("title", "description", "features", "keywords")))
-        return bool(words.intersection(FAMILIES[product_family]))
+    def matches(p, wanted_family):
+        return catalog_family(p) == wanted_family
     def candidates(product_family, check_brand):
         return [p for p in products if p["stock_quantity"] >= quantity and p["sale_price_inr"] * quantity <= hard_max
                 and (not state.get("cheaper_than") or p["sale_price_inr"] < state["cheaper_than"])
@@ -128,13 +176,25 @@ def recommend_session(state, configured_budget, preference, categories, candidat
                 and p.get("brand", "").casefold() not in state.get("excluded_brands", [])
                 and all(tokens(attribute) <= tokens(" ".join(str(p.get(k, "")) for k in ("title", "description", "features", "keywords"))) for attribute in state.get("hard_attributes", []))
                 and matches(p, product_family) and (not check_brand or not brand or p["brand"].casefold() == brand.casefold())]
+
+    # Words in the request beyond the product family ("noise cancelling", "case") narrow the
+    # results when some product has them; otherwise the family match alone is used.
+    # "smartwatch" must stay a smartwatch even though the family also covers analog watches.
+    extra_words = query_tokens(query) - {requested_family}
+
+    def refined(product_family, check_brand):
+        found = candidates(product_family, check_brand)
+        if extra_words:
+            narrowed = [p for p in found if extra_words <= product_tokens(p)]
+            return narrowed or found
+        return found
     target = state.get("target_price")
     stages = [(requested_family, True), (RELATED.get(requested_family), True), (requested_family, False)]
     selected = []
     for index, (product_family, check_brand) in enumerate(stages):
         if not product_family or (not check_brand and (not brand or state.get("brand_hard"))):
             continue
-        stage_matches = candidates(product_family, check_brand)
+        stage_matches = refined(product_family, check_brand)
         events.append({"event": "CATALOG_SEARCH", "stage": index, "candidate_count": len(stage_matches)})
         if stage_matches:
             seen = {p["product_id"] for p, _ in selected}

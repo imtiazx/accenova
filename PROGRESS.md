@@ -1,5 +1,13 @@
 # Progress
 
+## Recommendation engine stabilization (11 Dec 2026)
+
+- Root causes found by replaying the failing requests against the real catalog: (1) the session kept the earlier product family and attributes, so "keyboard" after "wireless earbuds" still searched for wireless earbuds; (2) the model sometimes returned product names ("keyboard", "mouse") as hard attributes, so every product had to contain both words; (3) search required every word literally, so "christmas gifts" and plurals found nothing; (4) one missing item failed the whole bundle; (5) the workspace listed every suggestion under "Added to cart" although only the first was selected; (6) family matching read descriptions, so a cable that mentions phone charging counted as a phone.
+- Fixes: a new product topic starts a fresh session context (refinements such as "cheaper" keep it); product names are dropped from attributes; search folds plurals, maps synonyms, ignores filler words ("gift", "combo", "for my mom"), falls back to near matches and then to the closest category; product family comes from the catalog's own product type and the query's head noun ("laptop backpack" is a backpack, "smartwatch" is never an analog watch); "keyboard and mouse combo" is split into two items only when the whole phrase finds nothing and each part does; bundles return what they found and say which items are not sold here and which are only above the price limit; two different requests never collapse into one product; the workspace shows other options separately from what was added.
+- Unchanged: the model still only proposes; prices, stock, budget and checkout stay in deterministic code.
+- Verification: 92 offline tests pass (new `tests/test_recommendation_invariants.py`: 13 real-catalog scenarios plus invariants for catalog price, stock, limit, excluded brands, duplicates, topic reset and partial bundles). Attack suite regenerated: 25 of 25. Live OpenAI extraction and the browser flow were not re-run for this change.
+- Known limits: open-ended requests such as "a gift for my mom" fall back to the closest category and can be weak; Hinglish phrasing is not specifically handled.
+
 ## Secure checkout, attack evidence and operations view (11 Dec 2026)
 
 - Added `backend/security/checkout_security.py`: server-frozen checkout with SHA-256 cart hash, explicit approve/reject, HMAC-SHA256 mandate, scoped single-use payment token (hash stored), and atomic settlement that debits the simulated wallet and records a receipt. Every allow or block writes an `audit_events` row with a reason code.

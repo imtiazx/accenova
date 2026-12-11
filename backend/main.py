@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from backend.config import settings
 from backend.agent.shopping_agent import INSTRUCTIONS, CHAT_INSTRUCTIONS, response_format, validate_intent
-from backend.services.recommendation_service import recommend, recommend_bundle
+from backend.services.recommendation_service import recommend, recommend_bundle, split_compound_items
 from backend.services.shopping_session import update_session, recommend_session
 from backend.services import checkout_foundation as foundation
 from backend.security import checkout_security as security
@@ -351,6 +351,7 @@ async def recommend_turn(body, response, session_id, session):
     """Keep model context and the resulting state update in the same session turn."""
     response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
     result = await call_model(body, response, session_id, intent=True)
+    result["intent"] = split_compound_items(result["intent"])
     state = update_session(session.get("shopping"), result["intent"], body.message, [line.model_dump() for line in body.cart])
     if session:
         session["shopping"] = state
@@ -359,7 +360,8 @@ async def recommend_turn(body, response, session_id, session):
     elif state.get("family"):
         recommendation = recommend_session(state, body.budget_inr, body.preference, body.categories)
     else:
-        recommendation = recommend(result["intent"], body.budget_inr, body.preference, body.categories, _allow_alternative=False)
+        recommendation = recommend(result["intent"], body.budget_inr, body.preference, body.categories, _allow_alternative=False,
+                                   excluded_brands=state.get("excluded_brands", []))
     for item in recommendation.get("items", []):
         item.setdefault("relaxed_constraints", [])
     state["last_recommendations"] = [item["product_id"] for item in recommendation.get("items", [])]

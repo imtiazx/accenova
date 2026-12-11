@@ -1,5 +1,19 @@
 # Backend walkthrough
 
+## Recommendation stabilization
+
+**What changed and where**
+- `backend/catalog/search.py`: `normalise` folds plurals ("mice" to "mouse"), `SYNONYMS` maps words like "earphones" to "earbuds", `FILLER_WORDS` drops words that describe the occasion rather than the product. `search_products` returns exact matches (every word) first, then near matches (most words). `infer_category` picks the closest catalog category when no product matches.
+- `backend/services/shopping_session.py`: `starts_new_topic` decides whether a message refines the last request or asks for something new; a new topic clears old filters. `item_family` reads the last product word of a query (the head noun). `catalog_family` reads a product's own type from its catalog keywords, so accessories are not offered as the product.
+- `backend/services/recommendation_service.py`: `find_candidates` (text search, then category), `split_compound_items` ("keyboard and mouse combo" becomes two items when needed), `recommend_bundle` (partial bundles with `missing_items` and `over_limit_items`, distinct products per request), `recommend` (single requests return one pick plus up to four `alternatives`).
+- `frontend/js/workspace.js`: alternatives are shown as "other option" and are not listed as added.
+
+**Inputs and outputs**: the model's structured intent and the message go in; catalog-priced lines, a status and a plain explanation come out. No price ever comes from the model.
+
+**Tests**: `tests/test_recommendation_invariants.py` replays the reported failures and checks invariants on every result: the product exists, the price is the catalog price, stock covers the quantity, the total stays within the limit, excluded brands never appear and no product is offered twice.
+
+**Security**: none of this code can add to the cart or pay. The customer still selects, approves and pays through the checkout gate.
+
 ## Secure checkout and enforcement gate
 
 `backend/security/checkout_security.py` is the only code that can move simulated money. Beginner terms: a **hash** is a fixed-length fingerprint of data (any change gives a different fingerprint); an **HMAC signature** is a fingerprint made with a secret key, so only the server can produce a valid one; a **nonce** is a random value used once; a **transaction** is a group of database changes that all happen or none do.
