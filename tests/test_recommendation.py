@@ -65,13 +65,25 @@ def test_over_budget_alternatives_are_not_silent(monkeypatch):
     assert result["required_budget"] == 2700
 
 
-def test_recommendation_route_uses_extracted_intent(monkeypatch):
+def signed_in_client(monkeypatch, tmp_path):
+    """The agent route now requires a signed-in local reviewer."""
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    monkeypatch.setattr("backend.main.CHECKOUT_DB", tmp_path / "agent.sqlite3")
+    client = TestClient(app, base_url="http://localhost")
+    assert client.post("/api/demo/sign-in", headers={"x-accenove-demo": "1"}, json={
+        "username": "agent_tester", "password": "synthetic-test-password", "create_account": True}).status_code == 200
+    client.headers["x-accenove-demo"] = "1"
+    return client
+
+
+def test_recommendation_route_uses_extracted_intent(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
     from backend.main import app
     async def fake_model(*args, **kwargs):
         return {"intent": intent(), "usage": {"total_tokens": 1}}
     monkeypatch.setattr("backend.main.call_model", fake_model)
-    response = TestClient(app).post('/api/agent/recommend', json={"message": "power bank", "budget_inr": 10000, "preference": "best_value"})
+    response = signed_in_client(monkeypatch, tmp_path).post('/api/agent/recommend', json={"message": "power bank", "budget_inr": 10000, "preference": "best_value"})
     assert response.status_code == 200
     assert response.json()["status"] == "ready"
     assert response.json()["total_inr"] <= 10000
@@ -132,7 +144,7 @@ def test_bundle_approximate_target_explained():
         assert all(any(x["field"] == "target_price" for x in line["relaxed_constraints"]) for line in result["items"])
 
 
-def test_bundle_route_returns_all_items_for_review(monkeypatch):
+def test_bundle_route_returns_all_items_for_review(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
     from backend.main import app
     request = intent("earbuds")
@@ -140,7 +152,7 @@ def test_bundle_route_returns_all_items_for_review(monkeypatch):
     async def fake_model(*args, **kwargs):
         return {"intent": request, "usage": {"total_tokens": 1}}
     monkeypatch.setattr("backend.main.call_model", fake_model)
-    response = TestClient(app).post('/api/agent/recommend', json={"message": "earbuds and a smartwatch under 5000", "budget_inr": 5000})
+    response = signed_in_client(monkeypatch, tmp_path).post('/api/agent/recommend', json={"message": "earbuds and a smartwatch under 5000", "budget_inr": 5000})
     result = response.json()
     assert response.status_code == 200
     assert result["status"] == "ready" and result["is_bundle"] and result["confirmation_required"]

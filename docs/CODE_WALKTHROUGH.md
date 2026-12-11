@@ -1,5 +1,20 @@
 # Backend walkthrough
 
+## Secure checkout and enforcement gate
+
+`backend/security/checkout_security.py` is the only code that can move simulated money. Beginner terms: a **hash** is a fixed-length fingerprint of data (any change gives a different fingerprint); an **HMAC signature** is a fingerprint made with a secret key, so only the server can produce a valid one; a **nonce** is a random value used once; a **transaction** is a group of database changes that all happen or none do.
+
+- `create_checkout(db, session)`: re-prices the server cart from the catalog (`validate_cart`), checks the final total against the remaining budget, stores a pending `checkout_requests` row with the cart hash and a 10-minute expiry. Output: the frozen cart, amount, hash.
+- `approve(db, session, checkout_id, cart_hash, amount)`: the customer must send back exactly the hash and amount they saw. The function checks ownership, status (rejected is final), expiry, that the live cart still matches, and budget; then signs a mandate (`sign`) and issues a random token, storing only `token_digest`. Output: mandate, signature, raw token (returned once).
+- `reject(...)`: marks a pending checkout rejected.
+- `pay(...)`: inside `BEGIN IMMEDIATE` it checks, in order: token and mandate present and well formed, signature, mandate stored, identity, token known, unused, unexpired, mandate unused and unexpired, merchant and amount scope, checkout approved, current cart hash, budget, balance. It then consumes the token with `UPDATE ... WHERE consumed_at IS NULL` and requires exactly one changed row, so two simultaneous requests cannot both pay.
+- `_block(...)`: rolls back, writes an audit row, raises `CheckoutBlocked(code)`; `backend/main.py:run_secure` turns it into an HTTP error whose `detail` is the reason code.
+- `kpi_snapshot`, `latency_summary`, `all_events`, `recent_events`: read-only queries for the operations page.
+
+Security notes: the signing secret is `ACCENOVE_MANDATE_SECRET` or a random per-process value; it never leaves the server. Tokens, sessions and passwords are stored only as hashes. Tests: `tests/test_attacks.py` (A1 to A15) and `tests/test_ops.py`. Evidence: `python scripts/run_attack_suite.py`.
+
+Frontend: `frontend/js/checkout.js` (`SecureCheckout.render(host)`) draws the review, approval steps and receipt, and `reportAgentLatency` posts browser-measured request-to-review times. `frontend/js/ops.js` polls `/api/ops/*` every 2 seconds.
+
 ## P1 wallet and cart foundation
 
 Reviewer update: `reviewer_login` in `backend/services/checkout_foundation.py` creates a separate synthetic wallet per reviewer and hashes passwords with a random salt. Sign-in creates a random session; only its digest and expiration are stored. `reserve_reviewer_attempt` limits sign-in and account-creation attempts across processes using the local database. The local sign-in routes in `backend/main.py` require the local request guard, and the storefront dialog submits credentials to those routes. Existing anonymous demo data is preserved but is not migrated automatically. There is no account recovery; this local-only identity is not suitable for hosting or payment authorization. Test with `tests/test_checkout_foundation.py`; browser verification is still outstanding.

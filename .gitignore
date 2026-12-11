@@ -1,6 +1,7 @@
 # Credentials and private configuration
 .env
 .env.*
+!.env.example
 *.env
 # Keep local examples untracked until their contents have been reviewed.
 .npmrc
@@ -30,3 +31,5 @@ reference/
 docs/*.docx
 docs/*.pptx
 data/*.xlsx
+# Local pytest temp folder
+.pytest-tmp/

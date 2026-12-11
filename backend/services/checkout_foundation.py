@@ -52,15 +52,6 @@ def session_digest(token):
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
 
-def create_customer(db):
-    token = secrets.token_urlsafe(32)
-    customer_id = secrets.token_urlsafe(24)
-    with db:
-        db.execute('INSERT INTO customers (id, session_digest, balance_paise, budget_paise) VALUES (?, ?, ?, ?)',
-                   (customer_id, session_digest(token), INITIAL_BALANCE, 1_000_000))
-    return token
-
-
 def customer(db, token):
     if not token or len(token) > 128:
         return None
@@ -114,31 +105,6 @@ def reserve_reviewer_attempt(db, now=None):
         db.execute('INSERT INTO reviewer_attempts VALUES (?)', (current,))
         db.commit()
         return True
-    except Exception:
-        db.rollback()
-        raise
-
-
-def local_session(db, token):
-    """Reattach new browser sessions to the single persistent local demo customer."""
-    db.execute('BEGIN IMMEDIATE')
-    try:
-        row = customer(db, token)
-        if row is None:
-            rows = db.execute('SELECT * FROM customers LIMIT 2').fetchall()
-            if len(rows) > 1:
-                raise CartError('Multiple demo customers require migration')
-            if not rows:
-                token = secrets.token_urlsafe(32)
-                db.execute('INSERT INTO customers (id, session_digest, balance_paise, budget_paise) VALUES (?, ?, ?, ?)',
-                           (secrets.token_urlsafe(24), session_digest(token), INITIAL_BALANCE, 1_000_000))
-            else:
-                token = secrets.token_urlsafe(32)
-                db.execute('INSERT INTO demo_sessions (digest, customer_id) VALUES (?, ?)',
-                           (session_digest(token), rows[0]['id']))
-            row = customer(db, token)
-        db.commit()
-        return token, row
     except Exception:
         db.rollback()
         raise

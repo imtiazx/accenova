@@ -1,22 +1,48 @@
-# Current architecture and file map
+# Architecture
 
-Checkpoint 2 follow-up: local reviewers have separate demo accounts, and the storefront synchronizes cart and budget edits with the server. Account controls need further hardening. Checkout, durable settlement spend updates and payment security remain unimplemented; browser behavior still needs verification.
+![Accenove architecture](architecture.svg)
 
-The local FastAPI application serves the HTML, CSS, JavaScript and synthetic V3 catalog. The browser maintains the storefront cart, preferences and approval preview in memory. The backend interprets shopping requests through OpenAI and uses local catalog search, ranking and recommendation services. Sessions and usage counts are held in the server process and reset on restart. The offline browser smoke fixture uses mock responses.
+## Principle
 
-The wallet and server cart foundation use a local SQLite database. Local browser sessions share one demo customer; this is not customer authentication or payment-grade budget enforcement. There is no payment authorization, signed mandate, single-use token or settlement. Activity events are not a trustworthy payment audit. The demo is not suitable for public hosting. The application currently lacks local request, token and voice caps; live services may incur charges. Apply authentication, request protection, HTTPS and usage limits before shared deployment.
+The OpenAI model proposes; deterministic backend code authorizes. The model sees only the customer's words and returns validated intent. It never sees prices, never builds the final cart and has no route to approval or payment. Browser input is also untrusted: the server re-prices and re-checks everything.
 
-## File map
+## Components
 
-- `frontend/index.html`, `frontend/css/` and `frontend/js/`: storefront, workspace, themes, local cart and customer controls. `app.js` loads the catalog and `workspace.js` connects the agent experience.
-- `data/Accenove_products_v3.json`: trusted synthetic catalog; product IDs, prices and stock originate here. The spreadsheet is its editable reference.
-- `backend/main.py` and `backend/config.py`: FastAPI routes and server configuration.
-- `backend/agent/`: structured model intent and validation; model output is untrusted.
-- `backend/catalog/`: catalog loading, search and ranking. `backend/services/`: shopping-session and recommendation logic.
-- `tests/`: offline Python tests and a mock browser smoke server. Test data must not affect a future demo wallet.
-- `docs/CODE_WALKTHROUGH.md`, `README.md`, `PROGRESS.md` and `AGENTS.md`: implementation explanation, setup, verified status and permanent rules. Organizer and security documents are retained in `docs/`; `reference/` holds earlier reference material.
-- Empty `.gitkeep` directories reserve possible backend modules; their existence does not mean those features are implemented.
+| Component | File | Responsibility |
+|---|---|---|
+| Storefront | `frontend/index.html`, `js/app.js` | Catalog browsing, manual cart, reviewer sign-in, wallet display |
+| Agent workspace | `frontend/js/workspace.js` | Chat, recommendations for review, preferences, activity |
+| Secure checkout panel | `frontend/js/checkout.js` | Shows the server-frozen cart, sends approve/reject, shows receipt; reports measured latency |
+| Operations control room | `frontend/ops.html`, `js/ops.js` | Read-only KPIs, agent feed, payments feed, exception queue |
+| API and orchestration | `backend/main.py` | Routes, local request guard, agent turn, audit logging of agent steps |
+| OpenAI intent | `backend/agent/` | Responses API call with a strict JSON schema; Pydantic validation |
+| Catalog tools | `backend/catalog/`, `backend/services/recommendation_service.py`, `shopping_session.py` | Search, rank, budget-fit combinations, follow-up context |
+| Wallet and server cart | `backend/services/checkout_foundation.py` | Reviewer accounts, sessions, versioned cart, budget, catalog pricing in paise |
+| Enforcement gate | `backend/security/checkout_security.py` | Checkout freeze, approval, HMAC mandate, single-use token, atomic settlement, audit events, KPI queries |
 
-## Proposed payment direction
+## Data (SQLite, `accenove-demo.sqlite3`, ignored by Git)
 
-Keep the existing stack. A future checkpoint should introduce a persistent backend-owned wallet and canonical cart, authenticated or securely identified demo sessions, customer-confirmed budgets, signed mandates and scoped single-use tokens. Settlement must revalidate the approved cart and perform the debit, token consumption and receipt in one database transaction. Use integer paise, the trusted catalog and simulated payments only. The treatment of the existing demo discount and stock persistence needs review before implementation. Do not deploy without an approved environment.
+- `customers`: simulated balance, budget, cumulative spend, server cart and version.
+- `checkout_requests`: frozen cart, SHA-256 hash, amount, merchant, budget, status (pending, approved, rejected, paid), expiry.
+- `mandates`: signed payload, signature, unique nonce, expiry, used time.
+- `payment_tokens`: SHA-256 of the token (never the token), scope, expiry, consumed time.
+- `payments`: receipt per checkout (unique), balance and spend after.
+- `audit_events`: every decision with actor, stage, decision, reason code and non-sensitive detail.
+
+## Security controls mapped to the challenge
+
+| Requirement | Control |
+|---|---|
+| LLM proposes only | Intent schema has no approval or payment fields; agent routes cannot reach checkout routes |
+| Budget enforcement | Cart edits, checkout request, approval and settlement all check `spent + total <= budget` on the final payable total |
+| Explicit approval | Approval must match the exact cart hash and amount; rejection is final for that checkout |
+| Signed mandate | HMAC-SHA256 over canonical JSON with a server-only secret; nonce and expiry |
+| Scoped single-use token | Random token, only its hash stored; bound to mandate, customer, merchant and amount; 5-minute expiry; consumed with a conditional update inside the settlement transaction |
+| Replay and race | Unique constraints, `BEGIN IMMEDIATE` transactions, token consumption checked by affected-row count |
+| Tampering | Settlement recomputes the cart from the catalog and compares hashes |
+
+Evidence: `evidence/ATTACK_RESULTS.md` (A1 to A15), generated by `scripts/run_attack_suite.py`.
+
+## Scaling path (not built)
+
+Replace SQLite with Postgres (same transactions and constraints), the local reviewer login with the retailer's identity provider plus step-up authentication on approval, the HMAC secret with a managed key service, and the local catalog with the retailer's product API. The enforcement gate is a separate module so it can become its own service.

@@ -1,5 +1,7 @@
 """Local-only API and explicit static storefront routes."""
 import asyncio
+import os
+import time
 import secrets
 import json
 import httpx
@@ -17,6 +19,7 @@ from backend.agent.shopping_agent import INSTRUCTIONS, CHAT_INSTRUCTIONS, respon
 from backend.services.recommendation_service import recommend, recommend_bundle
 from backend.services.shopping_session import update_session, recommend_session
 from backend.services import checkout_foundation as foundation
+from backend.security import checkout_security as security
 import re
 import unicodedata
 from contextlib import closing
@@ -24,7 +27,8 @@ from contextlib import closing
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI()
 sessions: dict[str, dict] = {}
-CHECKOUT_DB = ROOT / 'accenove-demo.sqlite3'
+# ACCENOVE_DB_PATH lets a rehearsal or test run use its own database instead of the demo one.
+CHECKOUT_DB = Path(os.environ.get('ACCENOVE_DB_PATH') or ROOT / 'accenove-demo.sqlite3')
 
 
 class ChatRequest(BaseModel):
@@ -157,6 +161,110 @@ def demo_budget(body: ConfirmBudgetRequest, request: Request, accenove_demo: str
         return {'budget_paise': body.budget_paise, 'cart_version': foundation.customer(db, accenove_demo)['cart_version']}
 
 
+class ApprovalRequest(BaseModel):
+    """What the customer saw and approved; the server compares it with what it stored."""
+    model_config = {'extra': 'forbid'}
+    cart_hash: str = Field(min_length=64, max_length=64)
+    amount_paise: int = Field(ge=1, strict=True)
+
+
+class PaymentRequest(BaseModel):
+    """Settlement input. Extra fields such as an agent's claim of approval are refused."""
+    model_config = {'extra': 'forbid'}
+    payment_token: str = Field(default='', max_length=128)
+    mandate: dict | None = None
+    signature: str = Field(default='', max_length=128)
+    merchant_id: str = Field(min_length=1, max_length=40)
+    amount_paise: int = Field(ge=1, strict=True)
+
+
+def run_secure(action):
+    """Open the checkout database, run one security operation and map refusals to HTTP errors."""
+    with closing(security.connect(CHECKOUT_DB)) as db:
+        try:
+            return action(db)
+        except security.CheckoutBlocked as blocked:
+            raise HTTPException(blocked.status, blocked.code) from None
+
+
+@app.post('/api/checkout/request')
+def checkout_request(request: Request, accenove_demo: str | None = Cookie(default=None)):
+    checkout_guard(request)
+    return run_secure(lambda db: security.create_checkout(db, accenove_demo))
+
+
+@app.post('/api/checkout/{checkout_id}/approve')
+def checkout_approve(checkout_id: str, body: ApprovalRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+    checkout_guard(request)
+    return run_secure(lambda db: security.approve(db, accenove_demo, checkout_id, body.cart_hash, body.amount_paise))
+
+
+@app.post('/api/checkout/{checkout_id}/reject')
+def checkout_reject(checkout_id: str, request: Request, accenove_demo: str | None = Cookie(default=None)):
+    checkout_guard(request)
+    return run_secure(lambda db: security.reject(db, accenove_demo, checkout_id))
+
+
+@app.post('/api/checkout/pay')
+def checkout_pay(body: PaymentRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+    checkout_guard(request)
+    return run_secure(lambda db: security.pay(db, accenove_demo, body.payment_token, body.mandate, body.signature,
+                                              body.merchant_id, body.amount_paise))
+
+
+class LatencyReport(BaseModel):
+    model_config = {'extra': 'forbid'}
+    elapsed_ms: int = Field(ge=0, le=600_000, strict=True)
+    status: str = Field(max_length=40)
+    backend_ms: int | None = Field(default=None, ge=0, le=600_000)
+
+
+@app.post('/api/metrics/agent-latency')
+def agent_latency(body: LatencyReport, request: Request, accenove_demo: str | None = Cookie(default=None)):
+    """Store one browser-measured request-to-review-ready time (KPI 2). Measured, never estimated."""
+    checkout_guard(request)
+    with closing(security.connect(CHECKOUT_DB)) as db, db:
+        row = foundation.customer(db, accenove_demo)
+        if row is None:
+            raise HTTPException(401, 'NOT_SIGNED_IN')
+        security.audit(db, 'latency', 'measured', 'REQUEST_TO_REVIEW_READY', row['id'], actor='customer_browser',
+                       elapsed_ms=body.elapsed_ms, backend_ms=body.backend_ms, status=body.status)
+    return {'recorded': True}
+
+
+@app.get('/api/ops/events')
+def ops_events(request: Request):
+    """Read-only operations feed across local customers: every allow, block and agent step."""
+    checkout_guard(request)
+    return {'events': run_secure(security.all_events)}
+
+
+@app.get('/api/ops/attack-suite')
+def ops_attack_suite(request: Request):
+    """Summarise the last recorded attack-suite run (evidence/attack_results.jsonl), if any."""
+    checkout_guard(request)
+    raw = ROOT / 'evidence' / 'attack_results.jsonl'
+    if not raw.exists():
+        return {'available': False}
+    rows = [json.loads(line) for line in raw.read_text(encoding='utf-8').splitlines() if line.strip()]
+    generated = datetime.fromtimestamp(raw.stat().st_mtime, timezone.utc).strftime('%d %b %H:%M UTC')
+    return {'available': True, 'total': len(rows), 'passed': sum(bool(r.get('passed')) for r in rows),
+            'attack_ids': len({r['id'] for r in rows if str(r.get('id', '')).startswith('A')}), 'generated': generated}
+
+
+@app.get('/api/observability/events')
+def observability_events(request: Request, accenove_demo: str | None = Cookie(default=None)):
+    checkout_guard(request)
+    return {'events': run_secure(lambda db: security.recent_events(db, accenove_demo))}
+
+
+@app.get('/api/ops/kpis')
+def ops_kpis(request: Request):
+    """Read-only KPI counters from stored evidence. Local demo only."""
+    checkout_guard(request)
+    return run_secure(security.kpi_snapshot)
+
+
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok", "mode": "local connectivity preview"}
@@ -190,9 +298,16 @@ async def extract_intent(body: ChatRequest, response: Response, accenove_session
 
 
 @app.post("/api/agent/recommend")
-async def recommend_route(body: RecommendationRequest, response: Response, accenove_session: str | None = Cookie(default=None)) -> dict:
+async def recommend_route(body: RecommendationRequest, request: Request, response: Response,
+                          accenove_session: str | None = Cookie(default=None), accenove_demo: str | None = Cookie(default=None)) -> dict:
     if body.preference not in {"best_value", "premium_quality", "highest_rated", "maximum_savings"}:
         raise HTTPException(422, "Unknown preference")
+    # The agent works only for a signed-in customer, so every proposal is attributable and bounded.
+    checkout_guard(request)
+    with closing(security.connect(CHECKOUT_DB)) as db:
+        customer_row = foundation.customer(db, accenove_demo)
+    if customer_row is None:
+        raise HTTPException(401, "Reviewer sign-in required")
     session_id = accenove_session if accenove_session in sessions else secrets.token_urlsafe(32)
     if session_id not in sessions:
         if len(sessions) >= 1000:
@@ -201,7 +316,35 @@ async def recommend_route(body: RecommendationRequest, response: Response, accen
     session = sessions[session_id]
     lock = session.setdefault("shopping_lock", asyncio.Lock())
     async with lock:
-        return await recommend_turn(body, response, session_id, session)
+        started = time.perf_counter()
+        try:
+            result = await recommend_turn(body, response, session_id, session)
+        except HTTPException as error:
+            log_agent_turn(customer_row["id"], None, started, error.detail)
+            raise
+        log_agent_turn(customer_row["id"], result, started)
+        result["backend_ms"] = round((time.perf_counter() - started) * 1000)
+        return result
+
+
+def log_agent_turn(customer_id, result, started, failure=None):
+    """Record what the agent observably did: model call, catalog tools, proposal. No prompts or reasoning."""
+    elapsed = round((time.perf_counter() - started) * 1000)
+    with closing(security.connect(CHECKOUT_DB)) as db, db:
+        if failure:
+            security.audit(db, "agent_model", "failed", "AGENT_REQUEST_FAILED", customer_id, actor="agent", error=str(failure), duration_ms=elapsed)
+            return
+        intent = result.get("intent", {})
+        security.audit(db, "agent_model", "completed", "INTENT_EXTRACTED", customer_id, actor="agent",
+                       items=[i.get("query") for i in intent.get("requested_items", [])],
+                       total_tokens=result.get("usage", {}).get("total_tokens"))
+        for event in result.get("events", []):
+            name = event.get("event", "EVENT")
+            detail = {("search_" + k if k == "stage" else k): v for k, v in event.items() if k != "event"}
+            security.audit(db, "agent_tool", "completed", name, customer_id, actor="agent", **detail)
+        security.audit(db, "agent_proposal", "proposed", "PROPOSAL_ONLY_NO_PAYMENT_AUTHORITY", customer_id, actor="agent",
+                       status=result.get("status"), product_ids=[i["product_id"] for i in result.get("items", [])],
+                       duration_ms=elapsed)
 
 
 async def recommend_turn(body, response, session_id, session):
@@ -309,21 +452,30 @@ async def voice_session(body: VoiceOffer, response: Response, accenove_session: 
             raise HTTPException(502, "Could not reach the OpenAI voice service.")
 
 
+# Local demo: always serve the current files so a restart or edit never shows stale scripts.
+NO_STORE = {"Cache-Control": "no-store"}
+
+
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "frontend" / "index.html")
+    return FileResponse(ROOT / "frontend" / "index.html", headers=NO_STORE)
+
+
+@app.get("/ops")
+def operations_page() -> FileResponse:
+    return FileResponse(ROOT / "frontend" / "ops.html", headers=NO_STORE)
 
 
 @app.get("/frontend/{folder}/{filename}")
 def frontend_file(folder: str, filename: str) -> FileResponse:
-    """Serve only the four public stylesheets and scripts used by the page."""
+    """Serve only the public stylesheets and scripts used by the page."""
     allowed = {
-        "css": {"styles.css", "workspace.css"},
-        "js": {"app.js", "workspace.js"},
+        "css": {"styles.css", "workspace.css", "ops.css"},
+        "js": {"app.js", "workspace.js", "checkout.js", "ops.js"},
     }
     if filename not in allowed.get(folder, set()):
         raise HTTPException(404, "Not found")
-    return FileResponse(ROOT / "frontend" / folder / filename)
+    return FileResponse(ROOT / "frontend" / folder / filename, headers=NO_STORE)
 
 
 @app.get("/data/Accenove_products_v3.json")

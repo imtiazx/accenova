@@ -1,5 +1,15 @@
 # Progress
 
+## Secure checkout, attack evidence and operations view (11 Dec 2026)
+
+- Added `backend/security/checkout_security.py`: server-frozen checkout with SHA-256 cart hash, explicit approve/reject, HMAC-SHA256 mandate, scoped single-use payment token (hash stored), and atomic settlement that debits the simulated wallet and records a receipt. Every allow or block writes an `audit_events` row with a reason code.
+- New routes in `backend/main.py`: `/api/checkout/request`, `/api/checkout/{id}/approve`, `/api/checkout/{id}/reject`, `/api/checkout/pay`, `/api/observability/events`, `/api/ops/kpis`, `/api/ops/events`, `/api/ops/attack-suite`, `/api/metrics/agent-latency`, and the `/ops` page. The agent route now requires a signed-in reviewer and logs its observable steps.
+- Frontend: `frontend/js/checkout.js` replaces the browser-only amount preview in the cart drawer and workspace; `frontend/ops.html` and `js/ops.js` add the read-only operations control room. Voice button hidden (untested). Demo address replaced with a synthetic one.
+- Cleanup: removed unused `create_customer` and `local_session`; `.env.example` tracked again with placeholders; `pytest.ini` uses a project-local temp folder; `ACCENOVE_DB_PATH` allows rehearsal databases. README and architecture rewritten; diagram in `docs/architecture.svg`; submission notes in `docs/submission/`.
+- Verification: 70 offline tests pass. `scripts/run_attack_suite.py` produced `evidence/ATTACK_RESULTS.md`: 25 of 25 checks across A1 to A15 and the valid path, wallet unchanged on every block, one settlement out of 8 concurrent attempts. Browser check on a rehearsal database: approve and pay settled ₹4,767.30 and cleared the cart; reject recorded and charged nothing; `/ops` showed matching counters.
+- Not yet verified: live OpenAI latency (needs the team's key: `scripts/measure_agent_latency.py`), live agent-to-checkout run in the browser, dark-mode and mobile layout of the new panels.
+- Next: live latency run, manual baseline timing, screenshots and recording, package ZIP.
+
 ## Chat and budget alternatives checkpoint
 
 - Moved prompt buttons into the introduction, enabled Enter to send, added conversation styling and read-only recommendation summaries after confirmation or cancellation. No cart item is added by cancelling.

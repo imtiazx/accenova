@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GHI Retail Operations | Accenove</title>
+  <link rel="stylesheet" href="/frontend/css/styles.css">
+  <link rel="stylesheet" href="/frontend/css/ops.css">
+  <script src="/frontend/js/ops.js" defer></script>
+</head>
+<!-- Human operations view: read-only. Support staff can see every decision but cannot approve, pay or override. -->
+<body class="ops">
+  <header class="ops-header">
+    <div>
+      <span class="eyebrow">GHI RETAIL · OPERATIONS</span>
+      <h1>Accenove control room<span>.</span></h1>
+      <p class="fine">Live from the local demo database. Simulated INR. Read-only: support cannot approve, pay or bypass a security control.</p>
+    </div>
+    <div class="ops-actions">
+      <span id="ops-updated" class="fine" role="status">Loading…</span>
+      <button id="ops-theme" class="icon-button" type="button" aria-label="Switch theme">◐</button>
+      <a class="button" href="/" target="_blank" rel="noopener">Open storefront</a>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="kpi-title">
+      <h2 id="kpi-title" class="ops-section-title">Official KPIs <small>measured, not estimated</small></h2>
+      <div class="kpi-grid" id="kpi-grid"></div>
+    </section>
+
+    <div class="ops-columns">
+      <section aria-labelledby="agent-title" class="ops-panel">
+        <h2 id="agent-title" class="ops-section-title">Agent observability <small>tool calls, checks and proposals; no private reasoning</small></h2>
+        <ol id="agent-feed" class="feed"></ol>
+      </section>
+      <section aria-labelledby="security-title" class="ops-panel">
+        <h2 id="security-title" class="ops-section-title">Approvals, mandates and payments</h2>
+        <ol id="security-feed" class="feed"></ol>
+      </section>
+      <section aria-labelledby="queue-title" class="ops-panel">
+        <h2 id="queue-title" class="ops-section-title">Exception queue <small>blocked or rejected, for human follow-up</small></h2>
+        <ol id="exception-feed" class="feed"></ol>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

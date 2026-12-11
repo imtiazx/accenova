@@ -75,7 +75,7 @@ def test_agent_text_removes_symbol_sequences():
     assert clean_agent_text(text) == "Hello,  "
 
 
-def test_concurrent_turns_see_preceding_state(monkeypatch):
+def test_concurrent_turns_see_preceding_state(monkeypatch, tmp_path):
     import asyncio
     from fastapi import Response
     from backend import main
@@ -92,9 +92,13 @@ def test_concurrent_turns_see_preceding_state(monkeypatch):
             return {"intent": {**globals()["intent"](), "clarification_needed": False, "clarification_question": None, "budget_inr": None}, "usage": {"total_tokens": 1}}
 
         monkeypatch.setattr(main, "call_model", fake_model)
+        # Stand in for a signed-in local reviewer; sign-in itself is covered in test_checkout_foundation.py.
+        monkeypatch.setattr(main, "checkout_guard", lambda request: None)
+        monkeypatch.setattr(main.foundation, "customer", lambda db, token: {"id": "test-customer"})
+        monkeypatch.setattr(main, "CHECKOUT_DB", tmp_path / "turns.sqlite3")
         first = main.RecommendationRequest(message="Apple earbuds around 10999", budget_inr=25000)
         second = main.RecommendationRequest(message="price doesn't matter", budget_inr=25000)
-        await asyncio.gather(main.recommend_route(first, Response(), session_id), main.recommend_route(second, Response(), session_id))
+        await asyncio.gather(main.recommend_route(first, None, Response(), session_id, "demo"), main.recommend_route(second, None, Response(), session_id, "demo"))
         assert seen == [False, True]
         assert "target_price" not in main.sessions[session_id]["shopping"]
 
