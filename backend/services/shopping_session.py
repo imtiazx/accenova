@@ -6,12 +6,12 @@ from backend.catalog.search import product_tokens, query_tokens, tokens
 from backend.services.request_parser import parse_message
 
 FAMILIES = {
-    "earbuds": ("earbud", "earbuds", "buds", "tws", "earphone", "earphones"),
+    "earbuds": ("earbud", "earbuds", "buds", "tws", "earphone", "earphones", "airpods"),
     "headphones": ("headphone", "headphones", "headset"),
     "speaker": ("speaker", "speakers"),
     "watch": ("smartwatch", "watch", "wristwatch"),
-    "phone": ("phone", "smartphone", "mobile"),
-    "laptop": ("laptop", "notebook"),
+    "phone": ("phone", "smartphone", "mobile", "iphone"),
+    "laptop": ("laptop", "notebook", "macbook"),
     "shoes": ("shoe", "shoes", "sneaker", "sneakers", "footwear", "clog", "clogs"),
     "tv": ("tv", "television"),
     "fridge": ("fridge", "refrigerator"),
@@ -102,7 +102,8 @@ def update_session(previous, intent, message, cart):
     # as hard attributes, which then required every product to contain every name.
     product_words = set().union(*(query_tokens(i["query"]) for i in intent.get("requested_items") or [])) if intent.get("requested_items") else set()
     attributes = [x.strip().casefold() for x in update.get("hard_attributes", [])
-                  if x.strip() and x.casefold() in text and not query_tokens(x) <= product_words]
+                  if x.strip() and x.casefold() in text and not query_tokens(x) <= product_words
+                  and not re.search(r"\d|₹|\b(?:rs|inr|rupees?|under|below|above|budget|price|lakh|cheap|premium)\b", x.casefold())]
     if attributes:
         state["hard_attributes"] = attributes
     state["cart"] = [{"product_id": line["product_id"], "quantity": line["quantity"],
@@ -279,7 +280,9 @@ def recommend_session(state, configured_budget, preference, categories, candidat
     brands = [b.casefold() for b in state.get("brands") or ([brand] if brand else [])]
     hard_max = min(configured_budget, state.get("budget_max", configured_budget))
     if state.get("remaining_budget"):
-        hard_max = max(0, hard_max - sum(x["unit_price_inr"] * x["quantity"] for x in state.get("cart", [])))
+        # What is left of the configured budget after the cart; a stated price can only lower it.
+        left = max(0, configured_budget - sum(x["unit_price_inr"] * x["quantity"] for x in state.get("cart", [])))
+        hard_max = min(left, state.get("budget_max", left))
     # A stated total for several units ("2 pairs under 8000 total") limits the line, not each unit.
     unit_count = quantity if not state.get("distinct") else 1
     products = load_catalog()
@@ -339,6 +342,31 @@ def recommend_session(state, configured_budget, preference, categories, candidat
         events.append({"event": "EXACT_MATCH_EMPTY", "stage": index})
     if not selected:
         message = "I could not find an in-stock match within your limits. Try a different product or adjust your preferences."
+        # Say what the catalog does have, so the customer knows which limit to change.
+        kind = [p for p in pool if p["stock_quantity"] >= quantity and p.get("brand", "").casefold() not in state.get("excluded_brands", [])
+                and (not brands or p["brand"].casefold() in brands)]
+        if extra_words and any(extra_words <= product_tokens(p) for p in kind):
+            kind = [p for p in kind if extra_words <= product_tokens(p)]
+        priced_out = kind and all(p["sale_price_inr"] * unit_count > hard_max for p in kind)
+        if priced_out and not state.get("comparative"):
+            cheapest = min(kind, key=lambda p: p["sale_price_inr"])
+            message = (f"Nothing matching \"{query}\" costs ₹{hard_max:,} or less. The cheapest here is {cheapest['title']} "
+                       f"at ₹{cheapest['sale_price_inr']:,}.")
+            if extra_words and requested_family and not state.get("_widened"):
+                # "MacBook under 20000": offer other products of the same type that do fit.
+                wider = recommend_session({**state, "query": requested_family, "_widened": True}, configured_budget, preference,
+                                          categories, candidate_limit, include_relaxed)
+                if wider.get("items"):
+                    for line in wider["items"]:
+                        line["relaxed_constraints"].append({"field": "product_match", "requested": query, "actual": line["title"],
+                                                            "explanation": f"Not {query}, but within your limit"})
+                        line["match_type"] = "NEAR_MATCH"
+                    wider["message"] = message + f" Here are other {requested_family} options within your limit to review."
+                    wider["confirmation_required"] = True
+                    return wider
+                message += f" No other {requested_family} fits that limit either."
+            else:
+                message += " Try a higher limit or a different product."
         if target:
             message = f"Nothing in this catalog is close to ₹{target:,}. Try a price range or a maximum instead."
         elif state.get("comparative") == "alternatives":

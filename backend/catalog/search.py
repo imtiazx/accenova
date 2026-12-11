@@ -51,7 +51,9 @@ def normalise(word):
 def tokens(text):
     """Meaningful, normalised words. Pure numbers are dropped so prices never act as search terms."""
     words = re.findall(r"[a-z0-9]+", str(text).lower())
-    return {normalise(w) for w in words if w not in STOP_WORDS and not w.isdigit()} - STOP_WORDS
+    # Amounts such as "20k" or "1lakh" are prices, not product words.
+    return {normalise(w) for w in words if w not in STOP_WORDS and not w.isdigit()
+            and not re.fullmatch(r"\d+(?:k|l|lakh|lakhs|lac|rs|inr)", w)} - STOP_WORDS
 
 
 def query_tokens(text):

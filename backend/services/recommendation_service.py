@@ -4,7 +4,7 @@ import re
 from backend.catalog.repository import load_catalog
 from backend.catalog.search import infer_category, query_tokens, search_products
 from backend.catalog.ranking import rank_products
-from backend.services.request_parser import parse_preference
+from backend.services.request_parser import parse_message, parse_preference
 from backend.services.shopping_session import item_family, recommend_session, update_session
 
 MAX_AGENT_BUDGET = 200000   # ₹2,00,000 demo ceiling, matching the wallet budget maximum
@@ -109,7 +109,8 @@ def recommend_bundle(intent, state, configured_budget, preference, categories, o
                 "missing_items": missing, "over_limit_items": over_limit}
     limit = min(configured_budget, state.get("budget_max", configured_budget))
     if state.get("remaining_budget"):
-        limit = max(0, limit - sum(x["unit_price_inr"] * x["quantity"] for x in state.get("cart", [])))
+        left = max(0, configured_budget - sum(x["unit_price_inr"] * x["quantity"] for x in state.get("cart", [])))
+        limit = min(left, state.get("budget_max", left))
     attempts = 0
     owners = {}   # product_id -> query words of the requests it currently fills
 
@@ -337,22 +338,60 @@ def recommend(intent, configured_budget, preference=None, categories=None, _allo
     return {"alternatives": alternatives, "status": "ready", "message": "These catalog items are ready for your review. No payment is made.", "items": lines, "total_inr": total, "budget_inr": limit, "remaining_inr": round(limit-total, 2)}
 
 
+PRICE_ERRORS = {
+    "other_currency": "I can only shop in Indian rupees, and I won't guess an exchange rate. What is your budget in ₹?",
+    "scientific": "That amount doesn't look like a real price. Please give your budget in rupees, for example ₹20,000.",
+    "negative": "A price limit can't be negative. Please give a budget above ₹0.",
+    "zero": "Nothing in the catalog is priced at ₹0 or less. Please give a budget above ₹0.",
+    "too_large": "That amount is far above anything in this catalog. Please give a realistic budget in rupees.",
+}
+
+
+def _price_problem(parsed):
+    error = parsed["price_error"]
+    if error == "conflicting_bounds":
+        return (f"You asked for under ₹{parsed['price_max'] + 1:,} but at least ₹{parsed['price_min']:,}, and no price fits both. "
+                "Which limit should I use?")
+    return PRICE_ERRORS.get(error)
+
+
 def plan_turn(previous_state, model_intent, message, cart, configured_budget, preference, categories):
     """One agent turn after the model has answered: returns (new session state, recommendation).
 
     The model's intent is cleaned up deterministically (themed sets, "X and Y" pairs), merged
     into the session, and the matching search runs. Nothing here can add to the cart or pay.
+    Requests the agent must not guess at (another currency, impossible prices, a brand both
+    wanted and refused) get a clear question instead of a search.
     """
+    products = load_catalog()
+    parsed = parse_message(message, {p.get("brand", "") for p in products})
+    question = _price_problem(parsed) if parsed["price_error"] else None
+    if not question and parsed["brand_conflicts"]:
+        names = ", ".join(parsed["brand_conflicts"])
+        question = f"You asked for {names} and also said no {names}. Should I show {names} products, or everything except {names}?"
+    if question:
+        return dict(previous_state or {}), {"status": "clarification", "message": question, "items": [],
+                                            "events": [{"event": "CLARIFICATION_REQUIRED", "reason": parsed["price_error"] or "brand_conflict"}],
+                                            "resolved_intent": model_intent}
     intent, optional_from = expand_theme(model_intent, message)
     intent = split_compound_items(intent)
-    state = update_session(previous_state, intent, message, cart)
+    intent = _brand_alternatives_as_one_item(intent, parsed)
+    brand_only = False
     items = intent.get("requested_items", [])
+    brand_words = {w for b in parsed["brands"] for w in query_tokens(b)}
+    if parsed["brands"] and (not items or all(query_tokens(i["query"]) <= brand_words for i in items)) and not parsed["refinement"]:
+        # "Samsung only, no Apple": no product type named, so show that brand's range and ask.
+        brand_only = True
+        intent = {**intent, "clarification_needed": False, "clarification_question": None,
+                  "requested_items": [{"query": parsed["brands"][0], "quantity": 1, "brand_preference": parsed["brands"][0], "category_hint": None}]}
+        items = intent["requested_items"]
+    state = update_session(previous_state, intent, message, cart)
+    note = ""
     if state.get("budget_max") and state["budget_max"] > configured_budget and not state.get("remaining_budget"):
-        # The request names more than the customer's configured budget: ask, never raise it silently.
-        recommendation = {"status": "increase_budget", "items": [], "required_budget": state["budget_max"],
-                          "message": f"Your request mentions ₹{state['budget_max']:,}, but your configured budget is ₹{configured_budget:,}. "
-                                     "Raise it in preferences to continue."}
-    elif not items and state.get("query") and state.get("turn_refines"):
+        # The configured budget is the hard cap; a bigger number in a message never raises it.
+        note = (f" Your budget setting is ₹{configured_budget:,}, so I only searched up to that. "
+                f"Raise it in preferences to see options up to ₹{state['budget_max']:,}.")
+    if not items and state.get("query") and state.get("turn_refines"):
         # "show me alternatives", "under 3000 please": the model may ask a question, but the
         # message is a clear change to the last search.
         recommendation = recommend_session(state, configured_budget, preference, categories)
@@ -365,6 +404,12 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
     else:
         recommendation = recommend(intent, configured_budget, preference, categories, _allow_alternative=False,
                                    excluded_brands=state.get("excluded_brands", []))
+    if brand_only and recommendation.get("items"):
+        recommendation["message"] = (f"Here is the {parsed['brands'][0]} range in this catalog. "
+                                     "Tell me the type of product you want and I'll narrow it down. ") + recommendation["message"]
+    if note:
+        recommendation["message"] = recommendation.get("message", "") + note
+        recommendation["capped_by_configured_budget"] = True
     shown = [item["product_id"] for item in recommendation.get("items", []) + recommendation.get("alternatives", [])]
     if shown and not recommendation.get("is_bundle"):
         # What "something cheaper / better rated / other options" is compared with next turn.
@@ -373,3 +418,16 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
         state["last_shown"] = sorted(set(earlier) | set(shown))
     recommendation["resolved_intent"] = intent
     return state, recommendation
+
+
+def _brand_alternatives_as_one_item(intent, parsed):
+    """"Nike or Adidas running shoes" is one item from either brand, never a two-item bundle."""
+    items = intent.get("requested_items") or []
+    if len(parsed["brands"]) < 2 or len(items) < 2:
+        return intent
+    brand_words = {w for b in parsed["brands"] for w in query_tokens(b)}
+    kinds = {frozenset(query_tokens(i["query"]) - brand_words) for i in items}
+    if len(kinds) != 1:
+        return intent
+    query = " ".join(w for w in re.findall(r"[a-z0-9]+", items[0]["query"].casefold()) if not query_tokens(w) <= brand_words or not query_tokens(w))
+    return {**intent, "requested_items": [{**items[0], "query": query or items[0]["query"], "brand_preference": None}]}

@@ -1,5 +1,15 @@
 # Progress
 
+## Budget and constraint fixes from the REC test sheet (11 Dec 2026)
+
+- Price words: "under/below/less than" now exclude the amount (REC-021) while "up to/within" include it (REC-020); spelled-out amounts ("twenty thousand", "one lakh fifty thousand") are understood (REC-026); "20k", "₹20,000", "1 lakh" and "1,00,000" are read the same way.
+- REC-024 root cause: the model sometimes copied "20k" into the product query or the required attributes, so no product matched. Amounts are now ignored as search words and as attributes.
+- A price in the message above the configured budget is capped at the configured budget, with a sentence saying so, instead of asking first (REC-022, REC-024, REC-027).
+- Clear questions instead of searches for another currency (REC-029), negative, zero, absurd and conflicting amounts (REC-030 to REC-033), and a brand both wanted and refused (REC-034). The checks are deterministic and run before the search.
+- "Samsung only, no Apple" with no product type shows that brand's range and asks for the type (REC-035). "Nike or Adidas" stays one request across both brands even if the model splits it (REC-036).
+- Requests priced out of the catalog say what the cheapest match costs; "MacBook under 30000" offers other laptops that fit, clearly labelled as not a MacBook (REC-039, REC-040). Remaining-budget requests use the configured budget minus the cart, further lowered by any stated price (REC-041).
+- Verification: 172 offline tests pass, including `tests/test_rec_budget_constraints.py`, which runs each REC row with a plain and a "messy" model stand-in. Attack suite 25 of 25. Not re-run against live OpenAI.
+
 ## Ranking, budget choices, profile and product pages (11 Dec 2026)
 
 - Root cause of the inverted results: the backend ranked by the preference saved in settings and ignored "cheap", "premium", "maximum discount" in the message. `backend/services/request_parser.py` now reads ranking words, prices (under, around, between, lakh/k), brands (including "X or Y", "except X", "same but X"), quantities and "different" from the customer's own message. The model still extracts the products; these words are applied by deterministic code.

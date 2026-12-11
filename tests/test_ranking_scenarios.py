@@ -288,6 +288,7 @@ def test_m10_without_named_items_asks_which_items():
     assert result["status"] == "clarification" and not result["items"]
 
 
-def test_request_above_configured_budget_asks_to_raise_it():
+def test_request_above_configured_budget_is_capped_and_says_so():
     result = Shopper(budget=10000).say("Laptop and wireless mouse under 40000 total", "laptop", "wireless mouse")
-    assert result["status"] == "increase_budget" and result["required_budget"] == 40000
+    assert result["items"] == [] or sum(l["unit_price_inr"] for l in result["items"]) <= 10000
+    assert "budget setting is ₹10,000" in result["message"]

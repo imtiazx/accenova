@@ -8,7 +8,6 @@ output, and keeps price limits from ever being invented: a number must appear in
 import re
 
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "a pair of": 2, "a couple of": 2}
-_AMOUNT = r"(?:rs\.?|inr|₹)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh)?\s*(?:rs\.?|inr|rupees)?"
 
 # Order matters: the more specific phrase wins ("best rated" before "best").
 PREFERENCE_PATTERNS = [
@@ -29,45 +28,105 @@ COMPARATIVES = [
 REFINEMENT_WORDS = r"\b(?:same|but|instead|cheaper|more|less|better|higher|another|alternatives?|other|else|similar|those|them|these|it|this|that|also|again|now)\b"
 
 
+MAX_PRICE = 10_000_000   # ₹1 crore: anything larger is treated as a typing mistake, not a budget
+SMALL = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+         "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+         "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+         "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
+SCALES = {"hundred": 100, "thousand": 1000, "k": 1000, "lakh": 100000, "lakhs": 100000, "lac": 100000, "crore": 10000000}
+_NUMBER_WORD = r"(?:%s)" % "|".join(sorted(list(SMALL) + list(SCALES) + ["and"], key=len, reverse=True))
+# Strict words exclude the amount itself ("below 7999" excludes a ₹7,999 product); "up to" includes it.
+STRICT_MAX = r"under|below|less than|cheaper than|lower than"
+INCLUSIVE_MAX = r"up ?to|within|at most|max(?:imum)?|no more than|not more than|not over|budget(?: of| is)?|for (?:rs\.?|inr|₹)"
+OTHER_CURRENCY = r"\$|\busd\b|\bdollars?\b|€|\beur\b|\beuros?\b|£|\bgbp\b|\bpounds?\b|\byen\b|¥|\bdirhams?\b|\baed\b"
+
+
+def words_to_numbers(text):
+    """Write spelled-out amounts as digits: "twenty thousand" -> "20000", "one lakh" -> "100000"."""
+    def convert(match):
+        words = [w for w in re.split(r"[\s-]+", match.group(0)) if w and w != "and"]
+        total, current = 0, 0
+        for word in words:
+            if word in SMALL:
+                current += SMALL[word]
+            elif word == "hundred":
+                current = max(current, 1) * 100
+            else:
+                total += max(current, 1) * SCALES[word]
+                current = 0
+        return str(total + current)
+    pattern = r"\b(?:%s)(?:[\s-]+(?:%s))*\b" % (_NUMBER_WORD, _NUMBER_WORD)
+    # Only spans that contain a real number word are converted; a lone "and" stays.
+    # Only spans with a counting word are converted: "1 lakh" keeps its digit, a lone "and" stays.
+    return re.sub(pattern, lambda m: convert(m) if set(re.split(r"[\s-]+", m.group(0))) & set(SMALL) else m.group(0), text)
+
+
 def _amount(number, unit):
     value = float(number.replace(",", ""))
-    if unit in {"k", "thousand"}:
-        value *= 1000
-    elif unit == "lakh":
-        value *= 100000
+    value *= SCALES.get(unit or "", 1)
     return int(round(value))
 
 
+_AMOUNT = r"(?:rs\.?|inr|₹)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakhs?|lac|crore)?\b\s*(?:rs\.?|inr|rupees)?"
+
+
 def parse_prices(text):
-    """Return (minimum, maximum, target) in rupees; None where the message gives no number."""
-    text = text.casefold()
-    between = re.search(r"\b(?:between|from)\s+" + _AMOUNT + r"\s+(?:and|to|-)\s+" + _AMOUNT, text)
+    """Return (minimum, maximum, target, error) in whole rupees; maxima are inclusive.
+
+    error is None, or a code for a request the agent must not guess at:
+    other_currency, scientific, negative, zero, too_large, conflicting_bounds.
+    """
+    raw = text.casefold()
+    if re.search(OTHER_CURRENCY, raw) and re.search(r"\d", raw):
+        return None, None, None, "other_currency"
+    if re.search(r"\d(?:\.\d+)?e[+-]?\d+", raw):
+        return None, None, None, "scientific"
+    if re.search(r"(?:%s|%s|above|over|more than|at least|around|about|between)\s*(?:rs\.?|inr|₹)?\s*(?:-|minus\s)\s*\d" % (STRICT_MAX, INCLUSIVE_MAX), raw):
+        return None, None, None, "negative"
+    text = words_to_numbers(raw)
+    between = re.search(r"\b(?:between|from)\s+" + _AMOUNT + r"\s*(?:and|to|-)\s*" + _AMOUNT, text)
+    minimum = maximum = target = None
     if between:
         low, high = _amount(between.group(1), between.group(2)), _amount(between.group(3), between.group(4))
-        return min(low, high), max(low, high), None
-    span = re.search(_AMOUNT + r"\s*(?:-|to)\s*" + _AMOUNT, text)
-    if span and (span.group(2) or span.group(4) or "₹" in text or "rs" in text or "inr" in text):
-        low, high = _amount(span.group(1), span.group(2)), _amount(span.group(3), span.group(4))
-        if low < high:
-            return low, high, None
-    maximum = re.search(r"\b(?:under|below|less than|upto|up to|within|at most|max(?:imum)?|no more than|not more than|budget(?: of| is)?)\s*" + _AMOUNT, text)
-    minimum = re.search(r"\b(?:above|over|more than|at least|minimum|starting from)\s*" + _AMOUNT, text)
-    target = re.search(r"\b(?:around|about|approximately|approx\.?|roughly|near|close to|nearly|for about)\s*" + _AMOUNT, text)
-    return (_amount(minimum.group(1), minimum.group(2)) if minimum else None,
-            _amount(maximum.group(1), maximum.group(2)) if maximum else None,
-            _amount(target.group(1), target.group(2)) if target and not maximum else None)
+        minimum, maximum = min(low, high), max(low, high)
+    else:
+        strict = re.search(r"\b(?:%s)\s*" % STRICT_MAX + _AMOUNT, text)
+        inclusive = re.search(r"\b(?:%s)\s*" % INCLUSIVE_MAX + _AMOUNT, text)
+        at_least = re.search(r"\b(?:above|over|more than|at least|minimum|starting from|starting at)\s*" + _AMOUNT, text)
+        near = re.search(r"\b(?:around|about|approximately|approx\.?|roughly|near|close to|nearly|for about)\s*" + _AMOUNT, text)
+        if strict:
+            maximum = _amount(strict.group(1), strict.group(2)) - 1
+        elif inclusive and not near:
+            maximum = _amount(inclusive.group(1), inclusive.group(2))
+        if at_least:
+            value = _amount(at_least.group(1), at_least.group(2))
+            minimum = value + 1 if re.match(r"(?:above|over|more than)", at_least.group(0)) else value
+        if near and maximum is None:
+            target = _amount(near.group(1), near.group(2))
+    amounts = [v for v in (minimum, maximum, target) if v is not None]
+    if any(v > MAX_PRICE for v in amounts):
+        return None, None, None, "too_large"
+    if maximum is not None and maximum < 1:
+        return None, None, None, "zero"
+    if minimum is not None and maximum is not None and minimum > maximum:
+        return minimum, maximum, None, "conflicting_bounds"
+    return minimum, maximum, target, None
 
 
 def parse_brands(text, brands):
-    """Return (wanted, excluded, replacement) from catalog brands only; excluded names are casefolded."""
+    """Return (wanted, excluded, replacement, conflicts) from catalog brands; excluded names are casefolded."""
     lowered = text.casefold()
-    wanted, excluded = [], []
+    wanted, excluded, conflicts = [], [], []
     for brand in sorted({b for b in brands if b}, key=len, reverse=True):
         name = brand.casefold()
         if not re.search(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", lowered):
             continue
-        if re.search(r"\b(?:not|no|except|excluding|without|other than|avoid|apart from|but not)\s+(?:any\s+)?" + re.escape(name) + r"(?![a-z0-9])", lowered):
+        mentions = [m.start() for m in re.finditer(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", lowered)]
+        negated = [i for i in mentions if re.search(r"\b(?:not|no|except|excluding|without|other than|avoid|apart from|but not|never)\s+(?:any\s+|a\s+)?$", lowered[:i])]
+        if negated:
             excluded.append(name)
+            if len(negated) < len(mentions):
+                conflicts.append(brand)   # "Nike shoes but no Nike": wanted and refused at once
         else:
             wanted.append(brand)
     replacement = None
@@ -75,7 +134,7 @@ def parse_brands(text, brands):
     if swap and len(wanted) == 1:
         replacement = wanted[0]
     wanted.sort(key=str.casefold)
-    return wanted, excluded, replacement
+    return wanted, excluded, replacement, conflicts
 
 
 UNIT_WORDS = {"k", "mah", "gb", "tb", "w", "ml", "l", "kg", "g", "cm", "inch", "mm", "ft", "piece", "pieces", "year", "years",
@@ -116,10 +175,11 @@ def is_refinement(text):
 
 
 def parse_message(text, brands):
-    minimum, maximum, target = parse_prices(text)
-    wanted, excluded, replacement = parse_brands(text, brands)
-    quantity, distinct = parse_quantity(text)
+    minimum, maximum, target, price_error = parse_prices(text)
+    wanted, excluded, replacement, conflicts = parse_brands(text, brands)
+    quantity, distinct = parse_quantity(words_to_numbers(text.casefold()))
     return {"preference": parse_preference(text), "price_min": minimum, "price_max": maximum, "price_target": target,
+            "price_error": price_error, "brand_conflicts": conflicts,
             "brands": wanted, "excluded_brands": excluded, "brand_replacement": replacement,
             "quantity": quantity, "distinct": distinct, "comparative": parse_comparative(text),
             "total": bool(re.search(r"\b(?:total|altogether|in all|combined|overall)\b", text.casefold())),
