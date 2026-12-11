@@ -8,7 +8,7 @@ const productId = decodeURIComponent(location.pathname.split('/').pop());
 
 // Keep the theme the shopper chose in the store tab.
 function applyTheme(dark){document.body.classList.toggle('dark', dark);$('theme').setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');}
-applyTheme(localStorage.getItem('ghi-theme') === 'dark');
+{const saved = localStorage.getItem('ghi-theme');applyTheme(saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches));}
 $('theme').addEventListener('click', () => {const dark = !document.body.classList.contains('dark');localStorage.setItem('ghi-theme', dark ? 'dark' : 'light');applyTheme(dark);});
 
 function tile(p, current){

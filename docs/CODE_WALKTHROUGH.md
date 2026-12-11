@@ -1,5 +1,11 @@
 # Backend walkthrough
 
+## Home page
+
+**home.html / home.css / home.js (new).** The landing page served at `/`. `applyTheme(choice)` stores 'system', 'light' or 'dark' in `ghi-theme` and sets `data-theme` on the page; the store reads the same setting. The access form's submit handler calls `/api/demo/sign-in` with `create_account: false`, and only on a 401 tries again with `create_account: true`, so returning and new customers take the same step. A wrong password for an existing name still fails (the server refuses to re-create a taken name). On success the page goes to `/shop`. If `/api/demo/orders` answers, the customer is already signed in and sees "Continue to the store".
+
+**theme.js (new).** Tiny script in the page head that applies the saved theme before the first paint.
+
 ## Catalog grounding and boundaries
 
 **catalog_grounding.py (new).** `named_out_of_stock(message)` finds a stock-0 product named by title, ID or a keyword no in-stock product shares; `out_of_stock_reply` returns it as a reference card with similar in-stock products. `ground_attributes(message, pool)` checks requested details against each product's own text (brand removed) and returns supported and unsupported phrases; `disclosure` and `claim_caveat` / `claim_reply` word the honest notes.

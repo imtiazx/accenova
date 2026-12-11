@@ -1,5 +1,13 @@
 # Progress
 
+## Home page (11 Dec 2026)
+
+- New landing page at `/` (`frontend/home.html`, `css/home.css`, `js/home.js`); the store moved to `/shop`, and the product and operations pages link there.
+- Theme: System (default, follows the device), Light or Dark, shared with the store and product pages through the `ghi-theme` setting. `js/theme.js` runs before paint, so there is no flash.
+- Sign in and "New here" are one form and one Continue button: it signs in, and if the name does not exist yet it creates the demo account with the same endpoint the store uses. No new account logic or security change.
+- Motion (drifting light, typing demo, scroll reveal, card light) turns off with the system's reduced-motion setting. Catalog counts are read from the catalog file, not hardcoded.
+- Checked in the browser: light, dark, mobile, new name to `/shop`, wrong password message, signed-in state. Two bugs found and fixed in that check (theme buttons reset by event bubbling; hidden tabs still shown).
+
 ## Out of stock, grounding and QA rows REC-119 to REC-206 (11 Dec 2026)
 
 - Critical price bug: "Google Pixel 9 Pro" was read as 9 phones, so the over-limit maths showed 9 × ₹34,999 = ₹3,14,991 (the ₹1,04,371 was the customer's budget setting). Digits after a product word ("Pixel 9", "iPhone 15", "PlayStation 5") are no longer counts, a count is never taken from the model alone, and the maths shows "n × price" whenever n > 1. Prices were always catalog prices; the multiplier was wrong.

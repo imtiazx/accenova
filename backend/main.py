@@ -501,6 +501,12 @@ NO_STORE = {"Cache-Control": "no-store"}
 
 
 @app.get("/")
+def home() -> FileResponse:
+    """Landing page: sign in (or start, which is the same step) before shopping."""
+    return FileResponse(ROOT / "frontend" / "home.html", headers=NO_STORE)
+
+
+@app.get("/shop")
 def index() -> FileResponse:
     return FileResponse(ROOT / "frontend" / "index.html", headers=NO_STORE)
 
@@ -514,8 +520,8 @@ def operations_page() -> FileResponse:
 def frontend_file(folder: str, filename: str) -> FileResponse:
     """Serve only the public stylesheets and scripts used by the page."""
     allowed = {
-        "css": {"styles.css", "workspace.css", "ops.css", "product.css"},
-        "js": {"app.js", "workspace.js", "checkout.js", "ops.js", "product.js", "profile.js"},
+        "css": {"styles.css", "workspace.css", "ops.css", "product.css", "home.css"},
+        "js": {"app.js", "workspace.js", "checkout.js", "ops.js", "product.js", "profile.js", "home.js", "theme.js"},
     }
     if filename not in allowed.get(folder, set()):
         raise HTTPException(404, "Not found")

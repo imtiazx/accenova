@@ -150,7 +150,8 @@ function budget(value){
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return; if(t.dataset.close)$(t.dataset.close).close(); if(t.dataset.category){$('category-filter').value=t.dataset.category;renderProducts();$('shop').scrollIntoView();} if(t.dataset.detail)details(t.dataset.detail);if(t.dataset.add){const added=changeCart(t.dataset.add,1);t.textContent=added?' Added to cart':'Stock limit reached';t.classList.toggle('added',added);clearTimeout(t.feedbackTimer);t.feedbackTimer=setTimeout(()=>{t.textContent='Add to cart';t.classList.remove('added');},2000);}if(t.dataset.minus)changeCart(t.dataset.minus,-1);if(t.dataset.plus)changeCart(t.dataset.plus,1);if(t.dataset.remove){cart.delete(t.dataset.remove);cartSources.delete(t.dataset.remove);renderCart();syncCanonicalCart();}if(t.classList.contains('agent-open'))$('agent-dialog').showModal();});
 // Storefront controls: switch theme, open the bag and focus search.
 // The theme choice is remembered so product pages opened in a new tab match it.
-if(localStorage.getItem('ghi-theme')==='dark'){document.body.classList.add('dark');$('theme').setAttribute('aria-label','Switch to light mode');}
+// 'ghi-theme' is shared with the home page: 'light', 'dark' or 'system' (the default, following the device).
+{const saved=localStorage.getItem('ghi-theme');const dark=saved==='dark'||(saved!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);if(dark){document.body.classList.add('dark');$('theme').setAttribute('aria-label','Switch to light mode');}}
 $('theme').addEventListener('click',()=>{const dark=document.body.classList.toggle('dark');localStorage.setItem('ghi-theme',dark?'dark':'light');$('theme').textContent=dark?'':'';$('theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');});
 $('cart-open').addEventListener('click',()=>$('cart-dialog').showModal());
 $('floating-bag').addEventListener('click',()=>$('cart-dialog').showModal());

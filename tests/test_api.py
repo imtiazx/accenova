@@ -14,7 +14,10 @@ def test_health_and_missing_credentials(monkeypatch):
     assert client.get("/api/health").json()["status"] == "ok"
     assert client.post("/api/chat", json={"message": "hello"}).status_code == 503
     assert client.get("/AGENTS.md").status_code == 404
-    assert client.get("/").status_code == 200
+    assert client.get("/").status_code == 200 and "access-form" in client.get("/").text
+    assert client.get("/shop").status_code == 200 and "reviewer-dialog" in client.get("/shop").text
+    for asset in ("/frontend/css/home.css", "/frontend/js/home.js", "/frontend/js/theme.js"):
+        assert client.get(asset).status_code == 200
     assert client.get("/frontend/css/styles.css").status_code == 200
     assert client.get("/frontend/js/app.js").status_code == 200
     assert client.get("/frontend/js/config.py").status_code == 404
