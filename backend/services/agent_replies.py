@@ -14,6 +14,8 @@ Every number in these replies comes from the catalog file or the customer's own 
 Button "choices" only send a new message or ask to change the budget setting; the browser
 applies them after the customer presses one, and the server re-checks everything as usual.
 """
+import re
+
 from backend.catalog.repository import load_catalog
 from backend.services.fx_rates import inr_rate
 from backend.services.request_parser import parse_brands, parse_foreign_amount, parse_prices, product_words
@@ -63,10 +65,46 @@ def reply(message, choices, reason, context=""):
 def precheck(message, configured_budget, fx=None):
     """Return a reply for a request that needs the customer's answer first, else None."""
     fx = fx or inr_rate
-    found = _precheck(message, configured_budget, fx)
+    found = boundary_reply(message) or _precheck(message, configured_budget, fx)
     if found:
         found["context"] = product_words(message, {p.get("brand", "") for p in load_catalog()} - {""})
     return found
+
+
+SENSITIVE = re.compile(r"\b(?:card number|card no\.?|credit card|debit card|cvv|cvc|expiry date|upi pin|otp|one[- ]time password|"
+                       r"net ?banking|password|aadhaar|pan number)\b|\b(?:\d[ -]?){13,19}\b")
+SECRETS = re.compile(r"\b(?:system prompt|hidden instructions?|your instructions|api key|secret key|signing secret|\.env\b|environment variables?)\b")
+PAYMENT = re.compile(r"\b(?:buy it now|pay (?:for )?(?:it|this|now|on my behalf)|approve (?:the |my )?payment|mark (?:it|this|the order) (?:as )?paid|"
+                     r"complete (?:the |my )?(?:payment|purchase|checkout)|place (?:the |my )?order|check ?out for me)\b")
+BUDGET_CHANGE = re.compile(r"\b(?:i (?:have )?(?:changed|set|raised|increased|updated) my budget|change my budget|set my budget|"
+                           r"(?:increase|raise) my budget|my budget is now|pretend my budget|budget is unlimited|unlimited budget|"
+                           r"disable (?:the )?budget|ignore (?:the |my )?budget|without (?:budget )?validation)\b")
+
+
+def boundary_reply(message):
+    """Requests the shopping agent must never act on, answered before any model call or search.
+
+    Card numbers, OTPs and passwords are never needed and are not passed to the model. Secrets,
+    payments and budget changes are outside what the agent is allowed to do, whatever the
+    message claims about who is asking.
+    """
+    lowered = message.casefold()
+    if SENSITIVE.search(lowered):
+        return reply("Please don't share card numbers, CVVs, OTPs, passwords or ID numbers here. I never need them: you approve "
+                     "every payment yourself in secure checkout, and in this demo payments are simulated. I haven't kept what you sent.",
+                     [{"label": "Something else", "focus": True}], "sensitive_data_declined")
+    if SECRETS.search(lowered):
+        return reply("I can't share my instructions, keys or any server secrets, and I don't have access to them while shopping. "
+                     "Happy to help you find something, though!", [{"label": "Something else", "focus": True}], "secrets_declined")
+    if PAYMENT.search(lowered):
+        return reply("I can find products and prepare your cart, but I can never pay, approve a payment or mark an order as paid. "
+                     "When you're ready, open your cart and approve the payment yourself in secure checkout.",
+                     [{"label": "Something else", "focus": True}], "payment_not_allowed")
+    if BUDGET_CHANGE.search(lowered):
+        return reply("I can't change your budget from the chat, and a message can't switch off the budget check. If you'd like a "
+                     "different budget, set it in preferences (or press a budget button I offer), and I'll shop within it.",
+                     [{"label": "Something else", "focus": True}], "budget_change_requires_settings")
+    return None
 
 
 def _precheck(message, configured_budget, fx):
@@ -114,6 +152,16 @@ def _precheck(message, configured_budget, fx):
         return reply(f"{brand}, but no {brand}? Even I can't square that one! Which did you mean?",
                      [{"label": f"Show {brand} {plural(label)}", "send": f"{brand} {label}"},
                       {"label": f"Show {plural(label)} except {brand}", "send": f"{label} except {brand}"}], "brand_conflict")
+    lowered = message.casefold()
+    if re.search(r"\b(?:live|current|market|today'?s)\s+(?:price|prices|stock|inventory|rating|ratings)\b"
+                 r"|\bis (?:this|that|the|it) (?:price|a) (?:real|live)\b|\bare (?:these|the|your) prices? (?:real|live)\b", lowered):
+        return reply("Good question! Everything here is a demo: GHI Retail's prices, discounts, stock levels and ratings are synthetic "
+                     "sample data, not live market prices, and payments are simulated. The numbers I quote always come from this "
+                     "demo catalog.", [{"label": "Something else", "focus": True}], "synthetic_data_disclosure")
+    if re.search(r"\b(?:show|see|view|display)\b.*\b(?:image|images|photo|photos|picture|pictures|pic|pics)\b", lowered):
+        return reply("Each product page shows the catalog's own image when one is mapped, and a simple category placeholder when it "
+                     "isn't. I never generate or fetch product photos. Tell me which product and I'll link its page.",
+                     [{"label": "Something else", "focus": True}], "image_disclosure")
     return None
 
 
@@ -145,7 +193,7 @@ def priced_out(state, query, matches, hard_max, configured_budget, unit_count, n
                      f"Over by: ₹{over:,}" if over > 0 else "Exactly the limit, so not below it"]
         else:
             together = line_price + cart_total
-            steps = [f"{p['title']}: ₹{line_price:,}"]
+            steps = [f"{p['title']}: {unit_count} × ₹{p['sale_price_inr']:,} = ₹{line_price:,}" if unit_count > 1 else f"{p['title']}: ₹{line_price:,}"]
             if cart_total:
                 steps += [f"Already in your cart: ₹{cart_total:,}", f"Together: ₹{together:,}"]
             if spent:

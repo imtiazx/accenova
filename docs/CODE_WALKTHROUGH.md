@@ -1,5 +1,15 @@
 # Backend walkthrough
 
+## Catalog grounding and boundaries
+
+**catalog_grounding.py (new).** `named_out_of_stock(message)` finds a stock-0 product named by title, ID or a keyword no in-stock product shares; `out_of_stock_reply` returns it as a reference card with similar in-stock products. `ground_attributes(message, pool)` checks requested details against each product's own text (brand removed) and returns supported and unsupported phrases; `disclosure` and `claim_caveat` / `claim_reply` word the honest notes.
+
+**agent_replies.boundary_reply.** Card details, secrets, payment and budget-change requests are answered by fixed rules before the model is called.
+
+**repository.valid_record.** Records with an impossible price, stock, score or rating are left out of the catalog the agent sees.
+
+**Quantity.** `request_parser.parse_quantity` only accepts a digit as a count at the start of a request or after words such as "buy", "need" or "of"; `update_session` never takes a count from the model alone.
+
 ## Friendly replies and over-budget display
 
 **agent_replies.py (new).** `precheck(message, budget)` runs in the route before the model: another currency, negative, zero, absurd or conflicting amounts, and a brand both wanted and refused get a fixed, friendly question with `choices` (buttons that send a new message). `priced_out(...)` is used by `recommend_session` when matching products exist but none fits: it returns `over_limit_items` with a `calculation` list and buttons, including an optional budget raise the customer must press.

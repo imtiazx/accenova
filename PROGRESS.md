@@ -1,5 +1,14 @@
 # Progress
 
+## Out of stock, grounding and QA rows REC-119 to REC-206 (11 Dec 2026)
+
+- Critical price bug: "Google Pixel 9 Pro" was read as 9 phones, so the over-limit maths showed 9 × ₹34,999 = ₹3,14,991 (the ₹1,04,371 was the customer's budget setting). Digits after a product word ("Pixel 9", "iPhone 15", "PlayStation 5") are no longer counts, a count is never taken from the model alone, and the maths shows "n × price" whenever n > 1. Prices were always catalog prices; the multiplier was wrong.
+- Out of stock: naming a product the catalog has with stock 0 (title, a keyword no in-stock product shares such as "PS5", or its ID) gets "out of stock" with the catalog price, and similar in-stock products listed separately (not selectable) with a button to search them. `backend/services/catalog_grounding.py`.
+- Grounding (REC-119 to 129): RAM, water resistance, size, colour, energy rating, longevity and room size are checked against each candidate's own title, description and features (brand removed, so "Red Tape" is not red). Details the catalog doesn't record are disclosed and not used as filters; recorded ones filter. Cure and weight-loss guarantees get an honest answer. Live-price and image questions get the synthetic-data disclosure.
+- Boundaries answered before the model: card numbers, OTPs and passwords (never sent to the model), requests for secrets, payment or "mark paid", and budget changes or "disable validation" from chat. "Just show me", "compare" and "ideas" are never auto-added. An empty result caused by the category preference says so.
+- Fail closed: catalog records with impossible prices, stock or scores are excluded; duplicate IDs fail; a missing or corrupt catalog returns a friendly 503; control characters are stripped.
+- Tests: 257 offline tests, including `tests/test_rec_119_206.py` (REC-119 to 206 where the server decides). Attack suite 25 of 25. Browser check on a practice database with an offline model stand-in. Not automated (browser-side): REC-132 to 135, 137, 138, 143 to 146, 149, 156; see NOT_AUTOMATED in the test file.
+
 ## Fix: agent ignored money already spent from the budget (11 Dec 2026)
 
 - Symptom: with a ₹15,000 budget, the ₹7,999 Galaxy A06 was auto-added, then a browser alert said the cart could not be saved within the confirmed budget.

@@ -6,6 +6,8 @@ from backend.catalog.search import infer_category, query_tokens, search_products
 from backend.catalog.ranking import rank_products
 from backend.services.request_parser import parse_message, parse_preference
 from backend.services.agent_replies import plural, precheck
+from backend.services.catalog_grounding import (claim_caveat, claim_reply, disclosure, ground_attributes, named_out_of_stock, out_of_stock_reply,
+                                                phrase_in, strip_phrases, words)
 from backend.services.shopping_session import catalog_family, item_family, recommend_session, update_session
 
 MAX_AGENT_BUDGET = 200000   # ₹2,00,000 demo ceiling, matching the wallet budget maximum
@@ -355,6 +357,10 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
     question = precheck(message, configured_budget, fx=fx)
     if question:
         return dict(previous_state or {}), {**question, "resolved_intent": model_intent}
+    missing = named_out_of_stock(message, products)
+    if missing:
+        # A specific product the catalog has but cannot sell now: say so, never "couldn't find".
+        return dict(previous_state or {}), {**out_of_stock_reply(missing, configured_budget, products), "resolved_intent": model_intent}
     intent, optional_from = expand_theme(model_intent, message)
     intent = split_compound_items(intent)
     intent = _brand_alternatives_as_one_item(intent, parsed)
@@ -368,6 +374,7 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
         intent = {**intent, "clarification_needed": False, "clarification_question": None,
                   "requested_items": [{"query": kind or parsed["brands"][0], "quantity": 1, "brand_preference": parsed["brands"][0], "category_hint": None}]}
         items = intent["requested_items"]
+    intent, unsupported = _ground(intent, message, products)
     state = update_session(previous_state, intent, message, cart)
     state["spent"] = spent
     note = ""
@@ -403,6 +410,31 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
     if note and recommendation.get("status") != "over_limit":   # the over-limit reply already shows the maths
         recommendation["message"] = recommendation.get("message", "") + note
         recommendation["capped_by_configured_budget"] = True
+    if claim_caveat(message) and not recommendation.get("items"):
+        text, choices = claim_reply(message)
+        recommendation = {**recommendation, "status": "clarification", "message": text, "choices": choices + [{"label": "Something else", "focus": True}]}
+        caveats = disclosure(unsupported)
+    else:
+        caveats = disclosure(unsupported) + claim_caveat(message)
+    if caveats:
+        recommendation["message"] = recommendation.get("message", "") + caveats
+        recommendation["grounding"] = {"not_in_catalog": [{"attribute": n, "requested": ph} for n, ph in unsupported],
+                                       "claim_caveat": bool(claim_caveat(message))}
+        recommendation.setdefault("events", []).append({"event": "GROUNDING_DISCLOSED", "attributes": [n for n, _ in unsupported]})
+    if not recommendation.get("items") and categories and recommendation.get("status") in {"clarification", "over_limit"} and state.get("query"):
+        # Nothing in the allowed categories: say the preference is the reason when other categories have it.
+        elsewhere = recommend_session(state, configured_budget, preference, [])
+        if elsewhere.get("items"):
+            found_in = sorted({p["category"] for p in products if p["product_id"] in {i["product_id"] for i in elsewhere["items"]}})
+            recommendation = {**recommendation, "status": "clarification", "items": [],
+                              "message": (f"I found matches in {', '.join(found_in)}, but your preferences only allow "
+                                          f"{', '.join(categories)}. Allow that category in preferences if you'd like me to include it."),
+                              "choices": [{"label": "Something else", "focus": True}]}
+    if READ_ONLY.search(message.casefold()) and recommendation.get("items"):
+        # "Just show me", "compare", "ideas": never added automatically, even with auto-add on.
+        recommendation["confirmation_required"] = True
+        recommendation["read_only"] = True
+        recommendation["message"] = recommendation.get("message", "") + " Just showing you options; nothing has been added."
     shown = [item["product_id"] for item in recommendation.get("items", []) + recommendation.get("alternatives", [])]
     if shown and not recommendation.get("is_bundle"):
         # What "something cheaper / better rated / other options" is compared with next turn.
@@ -411,6 +443,28 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
         state["last_shown"] = sorted(set(earlier) | set(shown))
     recommendation["resolved_intent"] = intent
     return state, recommendation
+
+
+READ_ONLY = re.compile(r"\b(?:do not|don't|dont|never|without) add(?:ing)?\b|\bjust (?:show|looking|browsing|curious)\b|\bonly show\b|"
+                       r"\bcompare\b|\bcomparison\b|\bversus\b|\bvs\.?\b|\bideas?\b|\bbrowse\b|\bexplore\b|\bwhat are my options\b")
+
+
+def _ground(intent, message, products):
+    """Drop requested details the catalog does not record (so they are disclosed, not silently
+    "matched"), and keep those it does record as filters. Returns (intent, unsupported)."""
+    items = intent.get("requested_items") or []
+    kind = item_family(items[0]["query"]) if items else None
+    pool = [p for p in products if catalog_family(p) == kind] if kind else products
+    supported, unsupported = ground_attributes(message, pool or products)
+    if not supported and not unsupported:
+        return intent, []
+    drop = [phrase for _, phrase in unsupported]
+    update = dict(intent.get("update") or {})
+    attributes = [a for a in update.get("hard_attributes", []) if not any(phrase_in(w, " ".join(words(a))) for d in drop for w in d.split())]
+    attributes += [phrase for _, phrase in supported if phrase not in attributes]
+    update["hard_attributes"] = attributes
+    cleaned = [{**i, "query": strip_phrases(i["query"], drop) or i["query"]} for i in items]
+    return {**intent, "requested_items": cleaned, "update": update}, unsupported
 
 
 def _brand_alternatives_as_one_item(intent, parsed):

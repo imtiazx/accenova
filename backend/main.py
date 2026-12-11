@@ -372,6 +372,21 @@ async def recommend_turn(body, response, session_id, session):
     response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
     # Prices that cannot be a budget and self-contradicting brands are answered by fixed rules
     # before any model call: no tokens are spent and the model cannot reinterpret them.
+    # Control characters are never meaningful in a shopping request; drop them before anything reads it.
+    body.message = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", body.message).strip()
+    if not body.message:
+        return {"status": "clarification", "items": [], "events": [{"event": "EMPTY_REQUEST"}], "intent": {}, "usage": {}, "source": "rules",
+                "message": "I didn't catch a shopping request there. What are you looking for?", "choices": []}
+    try:
+        return await _recommend_turn(body, response, session_id, session)
+    except (OSError, ValueError, KeyError) as error:
+        # Fail closed if the catalog file is missing or corrupt: no products, no prices, no cart change.
+        if isinstance(error, HTTPException):
+            raise
+        raise HTTPException(503, "The product catalog is unavailable right now, so I can't recommend anything. Please try again shortly.") from None
+
+
+async def _recommend_turn(body, response, session_id, session):
     available = body.budget_inr - body.spent_inr
     if available < 1:
         return {"status": "over_limit", "items": [], "events": [{"event": "BUDGET_FULLY_USED"}], "intent": {}, "usage": {}, "source": "rules",

@@ -210,7 +210,7 @@ async function submitShopping(message){
       requestAnimationFrame(()=>requestAnimationFrame(()=>reportAgentLatency(performance.now()-requestStarted,result.status,result.backend_ms)));
     }else if(result.status==='increase_budget'||result.status==='alternative_needs_budget'){
       ws.requiredBudget=Math.ceil(result.required_budget);$('ws-settings').classList.add('needs-attention');eventLog('Budget change needed',result.message,'budget_change_needed','agent');
-    }else if(result.status==='over_limit'){ws.lastRequest=null;ws.clarificationContext=null;eventLog('Over the limit',result.message,'budget_change_needed','agent');
+    }else if(result.status==='over_limit'||result.status==='out_of_stock'){ws.lastRequest=null;ws.clarificationContext=null;eventLog('Over the limit',result.message,'budget_change_needed','agent');
     }else {ws.lastRequest=null;
       // A rule-answered question carries only the product words, so a typed answer such as "under 9000"
       // is read with "phone" rather than with the impossible amount again.
@@ -276,14 +276,16 @@ root.addEventListener('focusin',e=>{const help=e.target.closest('.rank-help');if
 // Buttons and "shown for reference" products from the agent's reply. A button only sends a new
 // message or, when the customer presses it, raises the budget setting; the server re-checks all.
 function showAgentReply(result){
-  const items=result.over_limit_items||[], choices=result.choices||[];
+  const items=result.over_limit_items||[], choices=result.choices||[], similar=result.alternatives_reference||[];
   if(!items.length&&!choices.length)return;
   const card=document.createElement('div');card.className='recommendation-history agent-choices';
   let html='';
   if(items.length){
-    html+=`<strong> Accenove · shown for reference, not added</strong>`;
+    html+=`<strong> Accenove · ${escapeHTML(result.reference_title||'shown for reference, not added')}</strong>`;
     html+=items.map(item=>{const p=byId(item.product_id);return `<div class="over-limit-item"><p>${p?productLink(p):escapeHTML(item.title)} · ${money(item.unit_price_inr*item.quantity)}</p><ol class="calc">${item.calculation.map(step=>`<li>${escapeHTML(step)}</li>`).join('')}</ol></div>`;}).join('');
-    if(ws.autoAdd&&result.limit_source!=='message')html+='<p class="muted">Auto-add is on, but I only add products that fit your agent budget.</p>';
+    // Similar in-stock products are listed separately and are not selectable from here.
+    if(similar.length)html+=`<p class="muted">Similar, in stock:</p>`+similar.map(x=>{const p=byId(x.product_id);return `<p>○ ${p?productLink(p):escapeHTML(x.title)} · ${money(x.unit_price_inr)}${x.within_budget?'':' <span class="muted">(above your budget)</span>'}</p>`;}).join('');
+    if(ws.autoAdd&&['configured','remaining'].includes(result.limit_source))html+='<p class="muted">Auto-add is on, but I only add products that fit your agent budget.</p>';
   }
   if(choices.length)html+=`<div class="choice-buttons">${choices.map((c,i)=>`<button type="button" data-agent-choice="${i}">${escapeHTML(c.label)}</button>`).join('')}</div>`;
   card.innerHTML=html;card.agentChoices=choices;

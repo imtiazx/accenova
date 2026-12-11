@@ -141,16 +141,27 @@ UNIT_WORDS = {"k", "mah", "gb", "tb", "w", "ml", "l", "kg", "g", "cm", "inch", "
               "people", "persons", "kids", "days", "star", "stars", "percent", "seater", "door", "litre", "liter", "lakh", "thousand", "rupees", "inr", "rs"}
 
 
+# A digit counts as a quantity only at the start of the request or after one of these words.
+# "Pixel 9 Pro", "iPhone 15", "Galaxy S24" and "PlayStation 5" are model names, not "9 Pros".
+QUANTITY_LEAD = {"buy", "get", "need", "want", "add", "find", "show", "me", "recommend", "order", "of", "with", "and", "for",
+                 "please", "i", "us", "give", "suggest", "pick", "choose", "only", "just", "total", "also", "another", "like", "send"}
+
+
 def parse_quantity(text):
     """Return (quantity, distinct) when the message states how many products it wants."""
     lowered = text.casefold()
     distinct = bool(re.search(r"\b(?:different|distinct|separate|varied)\b", lowered))
-    match = re.search(r"(?<![\d,.])\b(\d{1,2}|one|two|three|four|five|a pair of|a couple of)\s+(?:different\s+|distinct\s+)?([a-z]+)", lowered)
-    if not match or match.group(2) in UNIT_WORDS:
-        return None, distinct
-    word = match.group(1)
-    quantity = int(word) if word.isdigit() else NUMBER_WORDS[word]
-    return (quantity if 1 <= quantity <= 10 else None), distinct
+    pattern = r"(?<![\d,.])\b(\d{1,2}|one|two|three|four|five|a pair of|a couple of)\s+(?:different\s+|distinct\s+)?([a-z]+)"
+    for match in re.finditer(pattern, lowered):
+        word = match.group(1)
+        if match.group(2) in UNIT_WORDS:
+            continue
+        before = re.findall(r"[a-z0-9]+", lowered[:match.start()])
+        if word.isdigit() and before and before[-1] not in QUANTITY_LEAD:
+            continue
+        quantity = int(word) if word.isdigit() else NUMBER_WORDS[word]
+        return (quantity if 1 <= quantity <= 10 else None), distinct
+    return None, distinct
 
 
 def parse_preference(text):

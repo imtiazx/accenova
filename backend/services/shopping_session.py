@@ -154,7 +154,9 @@ def update_session(previous, intent, message, cart):
             state["brand"] = item["brand_preference"]
             state["brand_hard"] = bool(update.get("brand_is_hard") or re.search(r"\b(must|only|exclusively)\b", text))
         if "quantity" not in state or re.search(r"\b\d+\s+(?:items?|pieces?|pairs?|units?)\b|\b(?:one|two|three|another)\b", text):
-            state["quantity"] = item.get("quantity", 1)
+            # A count is taken from the customer's own words (parsed below), never from the model
+            # alone: "Pixel 9 Pro" once became 9 phones at 9 × the price.
+            state["quantity"] = 1
     # Brands named in the message decide the brand filter; "Nike or Adidas" accepts either.
     if parsed["brands"]:
         state["brands"] = parsed["brands"]
@@ -266,6 +268,11 @@ def target_window(target):
     return max(500, round(target * 0.25))
 
 
+def own_text(product):
+    from backend.services.catalog_grounding import own_text as text_without_brand   # avoids a circular import
+    return text_without_brand(product)
+
+
 def recommend_session(state, configured_budget, preference, categories, candidate_limit=5, include_relaxed=False):
     """Return ranked, in-stock products and explain each relaxed preference."""
     from backend.services.recommendation_service import find_candidates  # avoids a circular import
@@ -314,7 +321,7 @@ def recommend_session(state, configured_budget, preference, categories, candidat
                 and p["product_id"] not in state.get("exclude_ids", [])
                 and (not categories or p["category"] in categories)
                 and p.get("brand", "").casefold() not in state.get("excluded_brands", [])
-                and all(tokens(attribute) <= tokens(text) for attribute in state.get("hard_attributes", []))
+                and all(tokens(attribute) <= tokens(own_text(p)) for attribute in state.get("hard_attributes", []))
                 and (not check_brand or not brands or p["brand"].casefold() in brands))
 
     # Words in the request beyond the product family ("running", "noise cancelling") narrow
