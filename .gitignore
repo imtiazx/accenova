@@ -2,7 +2,7 @@
 .env
 .env.*
 *.env
-!.env.example
+# Keep local examples untracked until their contents have been reviewed.
 .npmrc
 *.pem
 *.key
