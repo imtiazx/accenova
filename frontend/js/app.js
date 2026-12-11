@@ -106,7 +106,7 @@ function details(id){const p=byId(id);if(!p)return; $('product-detail').innerHTM
 // Keep both budget controls within the demo limit and update their visual scale.
 // This is a local shopping preference, not a payment authorization or security control.
 function budget(value){
-  const maximum=25000;
+  const maximum=200000;
   let amount=Math.round(Number(value));
   if(!Number.isFinite(amount)) amount=1;
   amount=Math.min(maximum,Math.max(1,amount));
@@ -116,12 +116,14 @@ function budget(value){
   $('budget-range').value=amount;
   $('budget-range').classList.toggle('high-budget',high);
   $('budget-range').style.background=`linear-gradient(90deg, ${high?'#c90032':'#7500c8'} ${percent}%, var(--line) ${percent}%)`;
-  $('budget-message').textContent=high?`Warning: ${Number(percent.toFixed(2))}% of the ₹25,000 maximum budget. This preference does not authorize payment.`:'This preference does not authorize payment.';
+  $('budget-message').textContent=high?`Warning: ${Number(percent.toFixed(2))}% of the ₹2,00,000 maximum budget. This preference does not authorize payment.`:'This preference does not authorize payment.';
 }
 // Delegate product and cart button actions so newly rendered cards also respond.
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return; if(t.dataset.close)$(t.dataset.close).close(); if(t.dataset.category){$('category-filter').value=t.dataset.category;renderProducts();$('shop').scrollIntoView();} if(t.dataset.detail)details(t.dataset.detail);if(t.dataset.add){const added=changeCart(t.dataset.add,1);t.textContent=added?' Added to cart':'Stock limit reached';t.classList.toggle('added',added);clearTimeout(t.feedbackTimer);t.feedbackTimer=setTimeout(()=>{t.textContent='Add to cart';t.classList.remove('added');},2000);}if(t.dataset.minus)changeCart(t.dataset.minus,-1);if(t.dataset.plus)changeCart(t.dataset.plus,1);if(t.dataset.remove){cart.delete(t.dataset.remove);cartSources.delete(t.dataset.remove);renderCart();syncCanonicalCart();}if(t.classList.contains('agent-open'))$('agent-dialog').showModal();});
 // Storefront controls: switch theme, open the bag and focus search.
-$('theme').addEventListener('click',()=>{const dark=document.body.classList.toggle('dark');$('theme').textContent=dark?'':'';$('theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');});
+// The theme choice is remembered so product pages opened in a new tab match it.
+if(localStorage.getItem('ghi-theme')==='dark'){document.body.classList.add('dark');$('theme').setAttribute('aria-label','Switch to light mode');}
+$('theme').addEventListener('click',()=>{const dark=document.body.classList.toggle('dark');localStorage.setItem('ghi-theme',dark?'dark':'light');$('theme').textContent=dark?'':'';$('theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');});
 $('cart-open').addEventListener('click',()=>$('cart-dialog').showModal());
 $('floating-bag').addEventListener('click',()=>$('cart-dialog').showModal());
 $('header-search').addEventListener('click',()=>{$('shop').scrollIntoView({behavior:'smooth'});$('search').focus({preventScroll:true});});

@@ -16,8 +16,7 @@ from pydantic import ValidationError
 
 from backend.config import settings
 from backend.agent.shopping_agent import INSTRUCTIONS, CHAT_INSTRUCTIONS, response_format, validate_intent
-from backend.services.recommendation_service import recommend, recommend_bundle, split_compound_items
-from backend.services.shopping_session import update_session, recommend_session
+from backend.services.recommendation_service import MAX_AGENT_BUDGET, plan_turn
 from backend.services import checkout_foundation as foundation
 from backend.security import checkout_security as security
 import re
@@ -42,7 +41,7 @@ class CartLine(BaseModel):
 
 
 class RecommendationRequest(ChatRequest):
-    budget_inr: int = Field(ge=1, le=25000, strict=True)
+    budget_inr: int = Field(ge=1, le=MAX_AGENT_BUDGET, strict=True)
     preference: str = "best_value"
     categories: list[str] = Field(default_factory=list, max_length=10)
     cart: list[CartLine] = Field(default_factory=list, max_length=100)
@@ -258,6 +257,21 @@ def observability_events(request: Request, accenove_demo: str | None = Cookie(de
     return {'events': run_secure(lambda db: security.recent_events(db, accenove_demo))}
 
 
+@app.get('/api/demo/orders')
+def demo_orders(request: Request, accenove_demo: str | None = Cookie(default=None)):
+    """Profile menu: the signed-in reviewer's name, simulated wallet and settled orders."""
+    checkout_guard(request)
+    return run_secure(lambda db: security.recent_orders(db, accenove_demo))
+
+
+@app.get("/product/{product_id}")
+def product_page(product_id: str) -> FileResponse:
+    """GHI product page; product.js reads the ID from the URL and renders catalog data."""
+    if not re.fullmatch(r"GHI-\d{2}-\d{3}", product_id):
+        raise HTTPException(404, "Unknown product")
+    return FileResponse(ROOT / "frontend" / "product.html", headers=NO_STORE)
+
+
 @app.get('/api/ops/kpis')
 def ops_kpis(request: Request):
     """Read-only KPI counters from stored evidence. Local demo only."""
@@ -351,17 +365,11 @@ async def recommend_turn(body, response, session_id, session):
     """Keep model context and the resulting state update in the same session turn."""
     response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
     result = await call_model(body, response, session_id, intent=True)
-    result["intent"] = split_compound_items(result["intent"])
-    state = update_session(session.get("shopping"), result["intent"], body.message, [line.model_dump() for line in body.cart])
+    state, recommendation = plan_turn(session.get("shopping"), result["intent"], body.message,
+                                      [line.model_dump() for line in body.cart], body.budget_inr, body.preference, body.categories)
+    result["intent"] = recommendation.pop("resolved_intent")
     if session:
         session["shopping"] = state
-    if len(result["intent"].get("requested_items", [])) > 1:
-        recommendation = recommend_bundle(result["intent"], state, body.budget_inr, body.preference, body.categories)
-    elif state.get("family"):
-        recommendation = recommend_session(state, body.budget_inr, body.preference, body.categories)
-    else:
-        recommendation = recommend(result["intent"], body.budget_inr, body.preference, body.categories, _allow_alternative=False,
-                                   excluded_brands=state.get("excluded_brands", []))
     for item in recommendation.get("items", []):
         item.setdefault("relaxed_constraints", [])
     state["last_recommendations"] = [item["product_id"] for item in recommendation.get("items", [])]
@@ -472,8 +480,8 @@ def operations_page() -> FileResponse:
 def frontend_file(folder: str, filename: str) -> FileResponse:
     """Serve only the public stylesheets and scripts used by the page."""
     allowed = {
-        "css": {"styles.css", "workspace.css", "ops.css"},
-        "js": {"app.js", "workspace.js", "checkout.js", "ops.js"},
+        "css": {"styles.css", "workspace.css", "ops.css", "product.css"},
+        "js": {"app.js", "workspace.js", "checkout.js", "ops.js", "product.js", "profile.js"},
     }
     if filename not in allowed.get(folder, set()):
         raise HTTPException(404, "Not found")

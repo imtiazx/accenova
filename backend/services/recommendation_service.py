@@ -4,9 +4,10 @@ import re
 from backend.catalog.repository import load_catalog
 from backend.catalog.search import infer_category, query_tokens, search_products
 from backend.catalog.ranking import rank_products
-from backend.services.shopping_session import item_family, recommend_session
+from backend.services.request_parser import parse_preference
+from backend.services.shopping_session import item_family, recommend_session, update_session
 
-MAX_AGENT_BUDGET = 25000
+MAX_AGENT_BUDGET = 200000   # ₹2,00,000 demo ceiling, matching the wallet budget maximum
 ALTERNATIVES_SHOWN = 4
 
 
@@ -36,43 +37,70 @@ def find_candidates(products, item, categories=None, excluded_brands=()):
     return matches, how
 
 
-def recommend_bundle(intent, state, configured_budget, preference, categories):
-    """Choose one catalog candidate per requested item within the shared limit."""
-    products = load_catalog()
-    groups = []
-    missing = []
-    over_limit = []
-    group_queries = []
+# Broad requests the catalog can answer with several complementary products. Items after
+# "optional_from" are dropped, last first, when the full set does not fit the customer's limit.
+THEMES = [
+    (r"\b(?:work[- ]from[- ]home|wfh|home office|work desk|desk setup|office setup)\b",
+     ["laptop", "wireless mouse", "keyboard", "monitor", "study desk"], 2),
+    (r"\bgaming (?:setup|station|kit|room|rig)\b",
+     ["gaming laptop", "gaming mouse", "mechanical keyboard", "headphones", "gaming monitor"], 2),
+    (r"\bhome gym\b|\bworkout (?:setup|kit)\b|\bfitness (?:setup|kit)\b",
+     ["dumbbell", "yoga mat", "resistance band", "skipping rope"], 2),
+    (r"\bskin ?care (?:routine|kit|set|essentials|regime)\b",
+     ["face wash", "moisturizer", "sunscreen", "face serum"], 2),
+    (r"\bkitchen (?:starter|basics|essentials|kit|setup)\b",
+     ["pressure cooker", "frying pan", "tawa", "mixing bowl", "electric kettle"], 2),
+    (r"\bbadminton (?:setup|kit|set|gear)\b",
+     ["badminton racket", "shuttlecock"], 1),
+]
+MODIFIER_WORDS = r"\b(?:cheap|cheapest|cheaper|budget|affordable|inexpensive|premium|luxury|high[- ]end|best|top|highest[- ]rated|top[- ]rated)\b"
+
+
+def expand_theme(intent, message):
+    """Turn "home gym under 10000" into the catalog products such a set usually contains."""
+    if len(intent.get("requested_items") or []) > 1:
+        return intent, None
+    for pattern, queries, optional_from in THEMES:
+        if re.search(pattern, message.casefold()):
+            items = [{"query": q, "quantity": 1, "brand_preference": None, "category_hint": None} for q in queries]
+            return {**intent, "requested_items": items, "clarification_needed": False, "clarification_question": None}, optional_from
+    return intent, None
+
+
+def recommend_bundle(intent, state, configured_budget, preference, categories, optional_from=None):
+    """Choose one catalog candidate per requested item within the shared limit.
+
+    Each item is ranked on its own: "a premium laptop and a cheap mouse" ranks the laptop by
+    premium score and the mouse by price. The combined total must fit the limit.
+    """
+    groups, group_queries, group_names, missing, over_limit = [], [], [], [], []
     events = [{"event": "INTENT_UPDATED"}]
+    rankings = {}
     for item in intent["requested_items"]:
-        family_name = item_family(item["query"])
-        if family_name:
-            item_state = {**state, "query": item["query"], "family": family_name,
-                          "brand": item.get("brand_preference"), "quantity": item["quantity"],
-                          "hard_attributes": []}   # session attributes belong to one item, not the whole bundle
-            item_state.pop("target_price", None)
-            result = recommend_session(item_state, configured_budget, preference, categories, candidate_limit=750, include_relaxed=True)
-            options = result.get("items", [])
-            events.extend(result.get("events", []))
-        else:
-            matches, how = find_candidates(products, item, categories, state.get("excluded_brands", []))
-            options = [{"product_id": p["product_id"], "title": p["title"], "quantity": item["quantity"],
-                        "unit_price_inr": p["sale_price_inr"], "stock_quantity": p["stock_quantity"],
-                        "match_type": "EXACT_MATCH" if how == "EXACT_MATCH" else "NEAR_MATCH",
-                        "relaxed_constraints": [] if how == "EXACT_MATCH" else [
-                            {"field": "product_match", "requested": item["query"], "actual": p["category"] if how == "CATEGORY_MATCH" else p["title"],
-                             "explanation": "Closest catalog category" if how == "CATEGORY_MATCH" else "Matches most of your words"}]}
-                       for p, _ in rank_products(matches, preference)]
-            events.append({"event": "CATALOG_SEARCH", "query": item["query"], "candidate_count": len(options), "match": how})
+        item_preference = parse_preference(item["query"]) or state.get("preference") or preference
+        query = re.sub(MODIFIER_WORDS, " ", item["query"], flags=re.IGNORECASE).strip() or item["query"]
+        item_state = {"query": query, "family": item_family(query), "brand": item.get("brand_preference"),
+                      "quantity": item["quantity"], "preference": item_preference, "category_hint": item.get("category_hint"),
+                      "excluded_brands": state.get("excluded_brands", []), "cart": state.get("cart", []),
+                      "brand_hard": state.get("brand_hard", False)}
+        if state.get("budget_max"):
+            item_state["budget_max"] = state["budget_max"]   # no single item can exceed the whole limit
+        if not item_state["family"]:
+            item_state.pop("family")
+        result = recommend_session(item_state, configured_budget, preference, categories, candidate_limit=750, include_relaxed=True)
+        options = result.get("items", [])
+        events.extend(result.get("events", []))
         if not options:
             # Say why: "not sold here" and "nothing within your price" need different next steps.
-            if family_name and _exists_without_price_limit(item_state, preference, categories):
+            if _exists_without_price_limit(item_state, preference, categories):
                 over_limit.append(item["query"])
             else:
                 missing.append(item["query"])
             continue
+        rankings[item["query"]] = result.get("ranking")
         groups.append(options)
-        group_queries.append(query_tokens(item["query"]))
+        group_queries.append(query_tokens(query))
+        group_names.append(item["query"])
     if not groups:
         message = "I could not find any of those items in the catalog. Could you describe them differently?"
         if over_limit:
@@ -113,14 +141,28 @@ def recommend_bundle(intent, state, configured_budget, preference, categories):
             used[product_id] -= quantity
         return None
 
-    exact_groups = groups
-    groups = [[line for line in group if line["match_type"] == "EXACT_MATCH"] for group in exact_groups]
-    selected = choose(0, 0, [], {})
-    if not selected and attempts <= 50000:
-        groups = exact_groups
-        selected = choose(0, 0, [], {})
+    def solve():
+        nonlocal groups, attempts
+        attempts = 0
+        all_groups = groups
+        groups = [[line for line in group if line["match_type"] == "EXACT_MATCH"] for group in all_groups]
+        found = choose(0, 0, [], {})
+        groups = all_groups
+        if not found and attempts <= 50000:
+            attempts = 0
+            found = choose(0, 0, [], {})
+        return found
+
+    selected = solve()
+    dropped = []
+    # A themed set ("home gym") drops its optional extras before giving up on the limit.
+    while not selected and optional_from is not None and len(groups) > max(1, optional_from):
+        groups.pop()
+        group_queries.pop()
+        dropped.append(group_names.pop())
+        selected = solve()
     if not selected:
-        return {"status": "insufficient_budget", "message": "I could not find a complete bundle within your limits. Try a different selection.", "items": [], "events": events}
+        return {"status": "insufficient_budget", "message": f"I could not find a complete set within ₹{limit:,}. Try a higher limit or fewer items.", "items": [], "events": events}
     combined = {}
     for line in selected:
         if line["product_id"] in combined:
@@ -139,18 +181,28 @@ def recommend_bundle(intent, state, configured_budget, preference, categories):
             if line["match_type"] == "EXACT_MATCH":
                 line["match_type"] = "NEAR_MATCH"
     events.extend([{"event": "CANDIDATES_RANKED", "candidate_count": len(lines), "product_ids": [x["product_id"] for x in lines]}, {"event": "USER_CONFIRMATION_REQUIRED"}])
-    message = "Here is a complete bundle. Please review it before adding it to your cart."
-    if missing or over_limit:
-        reasons = []
-        if missing:
-            reasons.append(f"Not in this catalog: {', '.join(missing)}.")
-        if over_limit:
-            reasons.append(f"Nothing within your price limit for: {', '.join(over_limit)}.")
-        message = (f"I found {len(groups)} of {len(groups) + len(missing) + len(over_limit)} items. {' '.join(reasons)} "
-                   "Please review the rest before adding it to your cart.")
-        events.append({"event": "ITEMS_NOT_FOUND", "queries": missing + over_limit})
+    savings = sum(_catalog_savings(x["product_id"]) * x["quantity"] for x in lines)
+    message = f"Here is a set of {len(lines)} items for ₹{total:,}" if len(lines) > 1 else f"Here is 1 item for ₹{total:,}"
+    message += f", saving ₹{savings:,} on MRP." if savings else "."
+    reasons = []
+    if missing:
+        reasons.append(f"Not in this catalog: {', '.join(missing)}.")
+    if over_limit:
+        reasons.append(f"Nothing within your price limit for: {', '.join(over_limit)}.")
+    if dropped:
+        reasons.append(f"Left out to stay within ₹{limit:,}: {', '.join(reversed(dropped))}.")
+    if reasons:
+        events.append({"event": "ITEMS_NOT_FOUND", "queries": missing + over_limit + dropped})
+        message += " " + " ".join(reasons)
+    message += " Please review it before adding it to your cart."
     return {"status": "ready", "message": message, "items": lines, "missing_items": missing, "over_limit_items": over_limit,
+            "dropped_items": list(reversed(dropped)), "rankings": rankings,
             "is_bundle": True, "confirmation_required": True, "total_inr": total, "budget_inr": limit, "events": events}
+
+
+def _catalog_savings(product_id):
+    product = next((p for p in load_catalog() if p["product_id"] == product_id), None)
+    return product.get("savings_inr", 0) if product else 0
 
 
 def split_compound_items(intent):
@@ -177,7 +229,7 @@ def split_compound_items(intent):
 
 def _exists_without_price_limit(item_state, preference, categories):
     """True when the catalog has the item but every match is above the customer's limit."""
-    unlimited = {k: v for k, v in item_state.items() if k not in {"budget_max", "remaining_budget", "cheaper_than", "target_price"}}
+    unlimited = {k: v for k, v in item_state.items() if k not in {"budget_max", "remaining_budget", "cheaper_than", "target_price", "budget_min"}}
     return bool(recommend_session(unlimited, float("inf"), preference, categories, candidate_limit=1, include_relaxed=True).get("items"))
 
 
@@ -190,12 +242,12 @@ def cart_total(lines):
 def recommend(intent, configured_budget, preference=None, categories=None, _allow_alternative=True, excluded_brands=()):
     """Return either a validated suggestion or a clear next step."""
     if not 1 <= configured_budget <= MAX_AGENT_BUDGET:
-        raise ValueError("Budget must be between 1 and 25000 rupees")
+        raise ValueError(f"Budget must be between 1 and {MAX_AGENT_BUDGET} rupees")
     if intent["clarification_needed"]:
         return {"status": "clarification", "message": intent["clarification_question"], "items": []}
     requested_budget = intent["budget_inr"]
     if requested_budget and requested_budget > MAX_AGENT_BUDGET:
-        return {"status": "over_maximum", "message": "The agent budget cannot exceed ₹25,000. Please choose a lower budget.", "items": []}
+        return {"status": "over_maximum", "message": f"The agent budget cannot exceed ₹{MAX_AGENT_BUDGET:,}. Please choose a lower budget.", "items": []}
     if requested_budget and requested_budget > configured_budget:
         return {"status": "increase_budget", "message": f"Your request mentions ₹{requested_budget:,}. Increase your configured budget to at least that amount to continue.", "required_budget": requested_budget, "items": []}
     limit = min(configured_budget, requested_budget or configured_budget)
@@ -283,3 +335,41 @@ def recommend(intent, configured_budget, preference=None, categories=None, _allo
     else:
         alternatives = []
     return {"alternatives": alternatives, "status": "ready", "message": "These catalog items are ready for your review. No payment is made.", "items": lines, "total_inr": total, "budget_inr": limit, "remaining_inr": round(limit-total, 2)}
+
+
+def plan_turn(previous_state, model_intent, message, cart, configured_budget, preference, categories):
+    """One agent turn after the model has answered: returns (new session state, recommendation).
+
+    The model's intent is cleaned up deterministically (themed sets, "X and Y" pairs), merged
+    into the session, and the matching search runs. Nothing here can add to the cart or pay.
+    """
+    intent, optional_from = expand_theme(model_intent, message)
+    intent = split_compound_items(intent)
+    state = update_session(previous_state, intent, message, cart)
+    items = intent.get("requested_items", [])
+    if state.get("budget_max") and state["budget_max"] > configured_budget and not state.get("remaining_budget"):
+        # The request names more than the customer's configured budget: ask, never raise it silently.
+        recommendation = {"status": "increase_budget", "items": [], "required_budget": state["budget_max"],
+                          "message": f"Your request mentions ₹{state['budget_max']:,}, but your configured budget is ₹{configured_budget:,}. "
+                                     "Raise it in preferences to continue."}
+    elif not items and state.get("query") and state.get("turn_refines"):
+        # "show me alternatives", "under 3000 please": the model may ask a question, but the
+        # message is a clear change to the last search.
+        recommendation = recommend_session(state, configured_budget, preference, categories)
+    elif intent.get("clarification_needed") and not items:
+        recommendation = recommend(intent, configured_budget, preference, categories, _allow_alternative=False)
+    elif len(items) > 1:
+        recommendation = recommend_bundle(intent, state, configured_budget, preference, categories, optional_from)
+    elif state.get("query"):
+        recommendation = recommend_session(state, configured_budget, preference, categories)
+    else:
+        recommendation = recommend(intent, configured_budget, preference, categories, _allow_alternative=False,
+                                   excluded_brands=state.get("excluded_brands", []))
+    shown = [item["product_id"] for item in recommendation.get("items", []) + recommendation.get("alternatives", [])]
+    if shown and not recommendation.get("is_bundle"):
+        # What "something cheaper / better rated / other options" is compared with next turn.
+        earlier = state.get("last_shown", []) if state.get("comparative") == "alternatives" else []
+        state["last_top"] = shown[0]
+        state["last_shown"] = sorted(set(earlier) | set(shown))
+    recommendation["resolved_intent"] = intent
+    return state, recommendation

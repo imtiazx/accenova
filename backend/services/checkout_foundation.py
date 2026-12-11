@@ -12,7 +12,7 @@ from pathlib import Path
 from backend.catalog.repository import CATALOG_PATH
 
 INITIAL_BALANCE = 50_000_000  # 500,000 INR, in paise
-MAX_BUDGET = 2_500_000
+MAX_BUDGET = 20_000_000  # ₹2,00,000 in paise; the agent ceiling in recommendation_service matches it
 
 
 class CartError(ValueError):

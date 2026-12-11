@@ -347,6 +347,21 @@ def recent_events(db, session_token, limit=50):
     return [{**dict(r), 'detail': json.loads(r['detail_json'])} for r in rows]
 
 
+def recent_orders(db, session_token, limit=10):
+    """The signed-in customer's settled orders, newest first, read from stored payments only."""
+    row = foundation.customer(db, session_token)
+    if row is None:
+        raise CheckoutBlocked('NOT_SIGNED_IN', 401)
+    reviewer = db.execute('SELECT username FROM reviewers WHERE customer_id = ?', (row['id'],)).fetchone()
+    orders = db.execute('SELECT p.id, p.checkout_id, p.amount_paise, p.created_at, c.cart_json FROM payments p '
+                        'JOIN checkout_requests c ON c.id = p.checkout_id WHERE p.customer_id = ? '
+                        'ORDER BY p.created_at DESC, p.id DESC LIMIT ?', (row['id'], limit)).fetchall()
+    return {'username': reviewer['username'] if reviewer else None, 'balance_paise': row['balance_paise'],
+            'spent_paise': row['spent_paise'], 'budget_paise': row['budget_paise'],
+            'orders': [{'payment_id': o['id'], 'checkout_id': o['checkout_id'], 'amount_paise': o['amount_paise'],
+                        'paid_at': o['created_at'], 'items': json.loads(o['cart_json'])['items']} for o in orders]}
+
+
 def all_events(db, limit=150):
     """Operations view: recent evidence rows for every local customer (customer IDs shortened)."""
     rows = db.execute('SELECT id, at, customer_id, checkout_id, actor, stage, decision, reason_code, detail_json '

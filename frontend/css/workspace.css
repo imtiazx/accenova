@@ -58,3 +58,20 @@
 .cart-bottom .checkout-preview .secure-checkout{display:grid;padding:14px}
 .cart-bottom .checkout-preview .sc-actions{display:flex}
 .secure-checkout .sc-lines strong{white-space:nowrap}
+/* Recommendation details: product links, savings, ranking reason and the ? ranking explanation. */
+.product-link{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--purple) 45%,transparent);text-underline-offset:3px}.product-link:hover{color:var(--purple)}
+.rec-head{display:flex;align-items:center;gap:8px}.rec-saving{color:var(--purple);font-weight:700}body.dark .rec-saving{color:#d9a8ff}.rec-reason{color:var(--text)}.rec-match{color:var(--muted)}
+.rank-help{position:relative;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--purple);color:var(--purple);font-size:12px;font-weight:700;cursor:help;flex:none}
+.rank-tip{display:none;position:fixed;z-index:1000;top:0;left:0;width:min(460px,90vw);padding:12px 14px;border-radius:14px;background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:0 16px 40px #20103033;font-weight:400;font-size:12px;line-height:1.45;text-align:left}
+.rank-tip>span{display:block;margin:6px 0}.rank-tip table{width:100%;border-collapse:collapse;margin:8px 0;font-variant-numeric:tabular-nums}.rank-tip th,.rank-tip td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.rank-tip th:first-child,.rank-tip td:first-child{text-align:left;white-space:normal}
+.rank-help:hover .rank-tip,.rank-help:focus .rank-tip,.rank-help:focus-within .rank-tip{display:block}
+/* Budget check: choices appear as buttons in the conversation. */
+.choice-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.choice-buttons button{border:1px solid var(--purple)!important;color:var(--purple)!important;border-radius:999px!important;padding:8px 12px!important;background:var(--card)!important}body.dark .choice-buttons button{color:#d9a8ff!important}
+/* Profile menu (top right): reviewer, simulated wallet and recent orders. */
+.profile-button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:4px 12px 4px 4px}
+.profile-avatar{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;font-weight:700;font-size:13px}.profile-avatar.large{width:40px;height:40px;font-size:17px}
+.profile-name{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.profile-panel{position:fixed;z-index:1000;width:min(380px,92vw);max-height:70vh;overflow:auto;padding:16px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:0 22px 50px #20103040}
+.profile-head{display:flex;gap:12px;align-items:center}.profile-head div{display:flex;flex-direction:column}.profile-wallet{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.profile-wallet div{background:var(--soft);border-radius:12px;padding:10px}.profile-wallet dt{font-size:11px;color:var(--muted)}.profile-wallet dd{margin:4px 0 0;font-weight:700;font-size:13px}
+.profile-panel h3{font-size:14px;margin:12px 0 6px}.orders{list-style:none;margin:0;padding:0}.order{border-top:1px solid var(--line);padding:10px 0}.order-head{display:flex;justify-content:space-between;font-size:13px}.order ul{margin:6px 0;padding-left:18px;font-size:13px}.order a{text-decoration:underline;text-underline-offset:2px}
+@media(max-width:700px){.profile-name{display:none}.profile-button{padding:4px}}

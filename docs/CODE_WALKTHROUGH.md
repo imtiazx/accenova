@@ -1,5 +1,21 @@
 # Backend walkthrough
 
+## Ranking from the customer's words, budget choices and profile
+
+**request_parser.py (new).** `parse_message(text, brands)` returns the ranking preference, minimum/maximum/target price, wanted and excluded brands, quantity, "different", a follow-up type (cheaper, better rated, more premium, alternatives) and whether the message is a refinement. Pure functions, no model calls; numbers must appear in the text, so a limit can never be invented.
+
+**shopping_session.py.** `update_session` applies the parsed message to the session (fresh search or refinement). `recommend_session` filters (price range, around-price window, brands, follow-up comparisons, excluded products) and sorts with `rank_key`. `product_reason` and `ranking_explanation` produce the text and the ? table. `catalog_family` reads a product's own type from its keywords.
+
+**recommendation_service.py.** `plan_turn` is the whole post-model turn used by the route and the tests. `expand_theme` turns "home gym" into catalog items; `recommend_bundle` ranks each item on its own words and keeps the total within the limit.
+
+**Frontend.** `workspace.js`: `offerBudgetChoices` replaces alert boxes, `rankingHelp` builds the ? tooltip, `productLink` opens `/product/<id>` in a new tab, and a MutationObserver keeps the chat scrolled to the newest message. `profile.js` adds the profile menu; `product.html`, `product.js` and `product.css` render a product and its whole category from the catalog file.
+
+**Server routes.** `GET /api/demo/orders` returns the signed-in reviewer's name, wallet and settled payments (joined from `payments` and `checkout_requests`). `GET /product/{id}` serves the product page for valid IDs only.
+
+**Security.** Unchanged gate: nothing here adds to the cart or pays without the customer. Budget choices only change the browser cart, which the server re-validates. The budget ceiling is now ₹2,00,000 in both the agent and the wallet budget check.
+
+**Tests.** `tests/test_ranking_scenarios.py` covers R01 to R20 and M01 to M10 through `plan_turn`.
+
 ## Recommendation stabilization
 
 **What changed and where**

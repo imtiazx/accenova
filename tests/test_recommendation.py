@@ -21,7 +21,7 @@ def test_ready_products_have_trusted_prices_and_budget():
 
 def test_budget_and_missing_product_paths():
     assert recommend(intent(budget=15000), 10000)["status"] == "increase_budget"
-    assert recommend(intent(budget=26000), 10000)["status"] == "over_maximum"
+    assert recommend(intent(budget=200001), 10000)["status"] == "over_maximum"
     assert recommend(intent(query="unobtainium spacecraft"), 10000)["status"] == "clarification"
     assert recommend(intent(budget=1), 10000)["status"] in {"alternative", "alternative_needs_budget", "insufficient_budget"}
 

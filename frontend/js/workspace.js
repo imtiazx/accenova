@@ -85,18 +85,27 @@ function totals(){let count=0,subtotal=0,mrp=0;const categoriesTotal={};for(cons
 // Selected recommendations are a separate preview and do not enter the cart automatically.
 function projected(){return ws.recommendations.reduce((sum,r)=>sum+(r.selected ? byId(r.id).sale_price_inr*r.qty : 0),0);}
 // Refresh budget, bag, coupon and breakdown displays from the current shared state.
-function renderWorkspace(){const t=totals(), percent=t.total/ws.budget*100; $('ws-summary').textContent=`${money(ws.budget)} · ${ws.preference}`; $('ws-bag').innerHTML=`<div class="spend"><span>Budget ${money(ws.budget)}</span><h3>${money(t.total)}</h3><p>${money(ws.budget-t.total)} remaining · ${percent.toFixed(1)}% used</p><div class="progress"><i style="width:${Math.min(100,percent)}%"></i></div><p class="${percent>=100?'warning':''}">${percent>100?'Budget exceeded':percent>=80?'Approaching your budget':'Within your configured budget'} · ${t.count} items · ${money(t.mrp-t.total)} saved</p></div><p class="muted">Selected recommendations awaiting confirmation: ${money(projected())}</p>${[...cart].map(([id,qty])=>{const p=byId(id);return `<div class="ws-item"><span class="ws-thumb">${icons[p.category]||''}</span><div><strong>${escapeHTML(p.title)}</strong><p>${sourceLabel(id)}</p><p>${money(p.sale_price_inr)} each</p><button data-minus="${escapeHTML(id)}">−</button> ${qty} <button data-plus="${escapeHTML(id)}" ${qty>=p.stock_quantity?'disabled':''}>+</button> <button data-remove="${escapeHTML(id)}">Remove</button></div></div>`;}).join('')||'<p class="muted">Your cart is empty.</p>'}<div class="breakdown"><strong>Spend by category</strong>${Object.entries(t.categoriesTotal).map(([name,value])=>`<div><span>${escapeHTML(name)}</span><b>${money(value)}</b></div>`).join('')||'<p class="muted">Add an item to see your distribution.</p>'}</div><div class="coupon-box"><strong>ACCENOVA</strong><p>Synthetic promotion: 10% off sale subtotal, capped at ₹1,000. Automatically applied.</p></div><div class="breakdown"><div><span>Original MRP</span><b>${money(t.mrp)}</b></div><div><span>Product discounts</span><b>− ${money(t.mrp-t.subtotal)}</b></div><div><span>Sale subtotal</span><b>${money(t.subtotal)}</b></div><div><span>Coupon discount</span><b>− ${money(t.discount)}</b></div><div><span>Final payable amount</span><b>${money(t.total)}</b></div><div><span>Total savings</span><b>${money(t.mrp-t.total)}</b></div></div><button id="ws-review">Review cart and check out</button><p class="fine">No payment will be made without your explicit approval.</p>`; renderRecommendations(); renderActivity();}
+function renderWorkspace(){const t=totals(), percent=t.total/ws.budget*100; $('ws-summary').textContent=`${money(ws.budget)} · ${ws.preference}`; $('ws-bag').innerHTML=`<div class="spend"><span>Budget ${money(ws.budget)}</span><h3>${money(t.total)}</h3><p>${money(ws.budget-t.total)} remaining · ${percent.toFixed(1)}% used</p><div class="progress"><i style="width:${Math.min(100,percent)}%"></i></div><p class="${percent>=100?'warning':''}">${percent>100?'Budget exceeded':percent>=80?'Approaching your budget':'Within your configured budget'} · ${t.count} items · ${money(t.mrp-t.total)} saved</p></div><p class="muted">Selected recommendations awaiting confirmation: ${money(projected())}</p>${[...cart].map(([id,qty])=>{const p=byId(id);return `<div class="ws-item"><span class="ws-thumb">${icons[p.category]||''}</span><div><strong>${productLink(p)}</strong><p>${sourceLabel(id)}</p><p>${money(p.sale_price_inr)} each</p><button data-minus="${escapeHTML(id)}">−</button> ${qty} <button data-plus="${escapeHTML(id)}" ${qty>=p.stock_quantity?'disabled':''}>+</button> <button data-remove="${escapeHTML(id)}">Remove</button></div></div>`;}).join('')||'<p class="muted">Your cart is empty.</p>'}<div class="breakdown"><strong>Spend by category</strong>${Object.entries(t.categoriesTotal).map(([name,value])=>`<div><span>${escapeHTML(name)}</span><b>${money(value)}</b></div>`).join('')||'<p class="muted">Add an item to see your distribution.</p>'}</div><div class="coupon-box"><strong>ACCENOVA</strong><p>Synthetic promotion: 10% off sale subtotal, capped at ₹1,000. Automatically applied.</p></div><div class="breakdown"><div><span>Original MRP</span><b>${money(t.mrp)}</b></div><div><span>Product discounts</span><b>− ${money(t.mrp-t.subtotal)}</b></div><div><span>Sale subtotal</span><b>${money(t.subtotal)}</b></div><div><span>Coupon discount</span><b>− ${money(t.discount)}</b></div><div><span>Final payable amount</span><b>${money(t.total)}</b></div><div><span>Total savings</span><b>${money(t.mrp-t.total)}</b></div></div><button id="ws-review">Review cart and check out</button><p class="fine">No payment will be made without your explicit approval.</p>`; renderRecommendations(); renderActivity();}
 // Render fixed catalog examples with selection and stock-limited quantity controls.
-function renderRecommendations(){const area=$('ws-recommendations');if(!ws.recommendations.length){area.innerHTML='';return;}area.innerHTML=`<div class="recommendations"><strong> Accenove · catalog recommendations</strong><p class="muted">${escapeHTML(ws.recommendationNotice||'Review the catalog products before adding them.')}</p><button data-select="all">Select all</button> <button data-select="none">Deselect all</button>${ws.recommendations.map(r=>{const p=byId(r.id);return `<div class="recommendation"><label><input type="checkbox" data-rec-check="${escapeHTML(r.id)}" ${r.selected?'checked':''}> <span class="ws-thumb">${icons[p.category]||''}</span> <strong>${escapeHTML(p.title)}</strong>${r.alternative?' <span class="muted">· other option</span>':''}</label><p>${escapeHTML(p.brand)} · ${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del> · ${p.discount_pct}% off ·  ${p.rating}</p><p>${escapeHTML(r.matchType||"EXACT_MATCH")} ${escapeHTML(r.relaxed.map(x=>x.explanation).join("; "))}</p><label>Quantity <input type="number" min="1" max="${p.stock_quantity}" value="${r.qty}" data-rec-qty="${escapeHTML(r.id)}"></label> <button data-detail="${escapeHTML(r.id)}">Details</button></div>`;}).join('')}<p>Selected sale subtotal: <strong>${money(projected())}</strong></p><button id="ws-add-selected">Confirm selected items</button> <button id="ws-cancel-selected" type="button">Cancel recommendations</button></div>`;}
+function productLink(p){return `<a class="product-link" href="/product/${encodeURIComponent(p.product_id)}" target="_blank" rel="noopener">${escapeHTML(p.title)}</a>`;}
+const MATCH_LABELS={EXACT_MATCH:'Matches your request',NEAR_MATCH:'Close match',ALTERNATIVE:'Different brand'};
+const fmt=(n,d=1)=>n==null?'–':Number(n).toFixed(d);
+// The ? icon: the ranking rule used and how the top three candidates compare on it.
+function rankingHelp(ranking){
+  if(!ranking||!ranking.top||!ranking.top.length)return '';
+  const rows=ranking.top.map((t,i)=>`<tr><td>${i+1}. ${escapeHTML(t.title)}</td><td>${money(t.price_inr)}</td><td>${fmt(t.value_score)}</td><td>${fmt(t.premium_score)}</td><td>${fmt(t.adjusted_rating,2)}</td><td>${fmt(t.discount_pct,0)}%</td><td>${money(t.savings_inr||0)}</td></tr>`).join('');
+  return `<span class="rank-help" tabindex="0" aria-label="How these were ranked">?<span class="rank-tip" role="tooltip"><strong>Ranked for ${escapeHTML(ranking.label)}</strong><span>${escapeHTML(ranking.rule)}</span><table><thead><tr><th>Top 3</th><th>Price</th><th>Value</th><th>Premium</th><th>Rating</th><th>Off</th><th>Save</th></tr></thead><tbody>${rows}</tbody></table><span class="fine">Scores come from the synthetic catalog (0 to 100). Rating is weighted by verified reviews.</span></span></span>`;
+}
+function renderRecommendations(){const area=$('ws-recommendations');if(!ws.recommendations.length){area.innerHTML='';return;}area.innerHTML=`<div class="recommendations"><div class="rec-head"><strong> Accenove · catalog recommendations</strong>${rankingHelp(ws.ranking)}</div><p class="muted">${escapeHTML(ws.recommendationNotice||'Review the catalog products before adding them.')}</p><button data-select="all">Select all</button> <button data-select="none">Deselect all</button>${ws.recommendations.map(r=>{const p=byId(r.id);const saving=p.mrp_inr-p.sale_price_inr;return `<div class="recommendation"><label><input type="checkbox" data-rec-check="${escapeHTML(r.id)}" ${r.selected?'checked':''} aria-label="Select ${escapeHTML(p.title)}"> <span class="ws-thumb">${icons[p.category]||''}</span> <strong>${productLink(p)}</strong>${r.alternative?' <span class="muted">· other option</span>':''}</label><p>${escapeHTML(p.brand)} · ${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del> · ★ ${p.rating}</p>${p.discount_pct>=1&&ws.ranking?.preference!=='maximum_savings'?`<p class="rec-saving">${Math.round(p.discount_pct)}% off · you save ${money(saving)}</p>`:''}${r.reason?`<p class="rec-reason">${escapeHTML(r.reason)}</p>`:''}<p class="rec-match">${escapeHTML(MATCH_LABELS[r.matchType]||'Matches your request')}${r.relaxed.length?' · '+escapeHTML(r.relaxed.map(x=>x.explanation).join('; ')):''}</p><label>Quantity <input type="number" min="1" max="${p.stock_quantity}" value="${r.qty}" data-rec-qty="${escapeHTML(r.id)}"></label></div>`;}).join('')}<p>Selected sale subtotal: <strong>${money(projected())}</strong></p><button id="ws-add-selected">Confirm selected items</button> <button id="ws-cancel-selected" type="button">Cancel recommendations</button></div>`;}
 
 function archiveRecommendations(status){
   if(!ws.recommendations.length)return;
   const entry=document.createElement('div');entry.className='recommendation-history';
   const chosen=ws.recommendations.filter(r=>r.selected);
   // Show what was added separately from the other options that were offered but not chosen.
-  const line=r=>`<p>${escapeHTML(byId(r.id).title)} · ${r.qty} × ${money(byId(r.id).sale_price_inr)}</p>`;
+  const line=r=>`<p>${productLink(byId(r.id))} · ${r.qty} × ${money(byId(r.id).sale_price_inr)}</p>`;
   const others=ws.recommendations.filter(r=>!r.selected);
-  entry.innerHTML=`<strong> Accenove · ${escapeHTML(status)}</strong>`+chosen.map(line).join('')+(others.length?`<p class="muted">Other options shown, not added:</p>`+others.map(r=>`<p class="muted">○ ${escapeHTML(byId(r.id).title)} · ${money(byId(r.id).sale_price_inr)}</p>`).join(''):'');
+  entry.innerHTML=`<strong> Accenove · ${escapeHTML(status)}</strong>`+chosen.map(line).join('')+(others.length?`<p class="muted">Other options shown, not added:</p>`+others.map(r=>`<p class="muted">○ ${productLink(byId(r.id))} · ${money(byId(r.id).sale_price_inr)}</p>`).join(''):'');
   if(status==='Cancelled')entry.innerHTML='<strong> Accenove · Cancelled</strong><p>No recommended items were added.</p>';
   else if(!chosen.length)entry.innerHTML='<strong> Accenove · No items selected</strong>';
   $('ws-messages').append(entry);ws.recommendations=[];
@@ -115,14 +124,55 @@ root.addEventListener('change',e=>{const id=e.target.dataset.recCheck||e.target.
 function addRecommendations(){
   const selected=ws.recommendations.filter(x=>x.selected);
   if(!selected.length){archiveRecommendations('No items selected');renderWorkspace();return;}
-  if(projected()>(ws.recommendationBudget??ws.budget)){alert('The selected items exceed the request limit. Reduce the selection or quantity.');return;}
-  let agentSubtotal=0; for(const [id,c] of cartSources){const p=byId(id);if(p)agentSubtotal+=p.sale_price_inr*c.agent;}
-  for(const r of selected){const p=byId(r.id);if(!p || (cart.get(r.id)||0)+r.qty>p.stock_quantity){alert('The requested quantity exceeds available stock.');return;}agentSubtotal+=p.sale_price_inr*r.qty;}
-  const agentTotal=agentSubtotal-couponDiscount(agentSubtotal);
-  if(agentTotal>Math.min(ws.budget,ws.recommendationBudget||ws.budget)){alert('The agent items exceed the applicable budget. Increase the configured budget or reduce the selection.');$('ws-settings').classList.add('needs-attention');return;}
+  for(const r of selected){const p=byId(r.id);if(!p||(cart.get(r.id)||0)+r.qty>p.stock_quantity){chatNote(`Only ${p?p.stock_quantity:0} of ${p?p.title:'this item'} are in stock. Lower the quantity to continue.`);return;}}
+  const limit=Math.min(ws.budget,ws.recommendationBudget||ws.budget);
+  if(agentTotalWith(selected)>limit){offerBudgetChoices(selected,limit);return;}
   for(const r of selected)changeCart(r.id,r.qty,'agent');
+  ws.pendingConflict=null;
   archiveRecommendations('Added to cart');eventLog('Items added to cart','You added the selected agent recommendations.','cart_changed');renderWorkspace();
 }
+// Total the agent budget would count: agent items already in the cart (minus any being removed) plus the selection, after the coupon.
+function agentTotalWith(selected,removing=[]){
+  let subtotal=0;
+  for(const [id,c] of cartSources){const p=byId(id);if(p&&!removing.includes(id))subtotal+=p.sale_price_inr*c.agent;}
+  for(const r of selected)subtotal+=byId(r.id).sale_price_inr*r.qty;
+  return subtotal-couponDiscount(subtotal);
+}
+// A new request replaces an unanswered budget question; its buttons stop working.
+function closeBudgetChoices(){if(!ws.pendingConflict)return;ws.pendingConflict=null;document.querySelectorAll('.conflict-card .choice-buttons').forEach(c=>{if(c.querySelector('button'))c.innerHTML='<p class="muted">Skipped: you sent a new request. Nothing was added.</p>';});}
+function chatNote(text){const note=document.createElement('p');note.className='assistant-message';note.textContent=text;$('ws-messages').append(note);}
+// The selection does not fit with what is already in the cart: ask how to proceed, with buttons.
+function offerBudgetChoices(selected,limit){
+  ws.pendingConflict={selected:selected.map(r=>({...r})),limit};
+  const newItems=selected.reduce((sum,r)=>sum+byId(r.id).sale_price_inr*r.qty,0);
+  const agentLines=[...cartSources].filter(([id,c])=>c.agent>0&&byId(id)&&!selected.some(r=>r.id===id));
+  const choices=[];
+  for(const [id] of agentLines){const p=byId(id);if(agentTotalWith(selected,[id])<=limit)choices.push(`<button type="button" data-conflict="remove" data-id="${escapeHTML(id)}">Remove ${escapeHTML(p.title)} (${money(p.sale_price_inr*cartSources.get(id).agent)}) and add</button>`);}
+  if(agentLines.length>1&&!choices.length&&agentTotalWith(selected,agentLines.map(([id])=>id))<=limit)choices.push('<button type="button" data-conflict="remove-all">Remove my earlier agent picks and add</button>');
+  if(limit<ws.budget&&agentTotalWith(selected)<=ws.budget)choices.push(`<button type="button" data-conflict="only">${money(limit)} was for the new item only, add it</button>`);
+  if(agentTotalWith(selected)>ws.budget)choices.push('<button type="button" data-conflict="settings">Raise my budget in preferences</button>');
+  choices.push('<button type="button" data-conflict="cancel">Keep my cart as it is</button>');
+  const card=document.createElement('div');card.className='recommendation-history conflict-card';
+  card.innerHTML=`<strong> Accenove · budget check</strong><p>Adding ${money(newItems)} would bring your agent cart to ${money(agentTotalWith(selected))} after the coupon, over your ${money(limit)} limit. How should I handle it?</p><div class="choice-buttons">${choices.join('')}</div>`;
+  $('ws-messages').append(card);
+  eventLog('Budget choice needed','The selection exceeds the limit together with items already in the cart.','budget_change_needed','agent');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-conflict]');if(!b||!ws.pendingConflict)return;
+  const {selected}=ws.pendingConflict;const card=b.closest('.conflict-card');
+  const action=b.dataset.conflict;
+  const removeLine=id=>{cart.delete(id);cartSources.delete(id);};
+  let outcome='';
+  if(action==='remove'){outcome=`Removed ${byId(b.dataset.id).title} from your cart.`;removeLine(b.dataset.id);}
+  else if(action==='remove-all'){for(const [id,c] of [...cartSources])if(c.agent>0&&!selected.some(r=>r.id===id))removeLine(id);outcome='Removed your earlier agent picks.';}
+  else if(action==='only'){ws.recommendationBudget=ws.budget;outcome='Treating the limit as covering the new item only.';}
+  else if(action==='settings'){ws.pendingConflict=null;card.querySelector('.choice-buttons').innerHTML='<p class="muted">Raise your budget, then confirm the selection again.</p>';$('ws-settings').classList.add('needs-attention');openPreferences();return;}
+  else {ws.pendingConflict=null;card.querySelector('.choice-buttons').innerHTML='<p class="muted">Kept your cart as it is. Nothing was added.</p>';return;}
+  card.querySelector('.choice-buttons').innerHTML=`<p class="muted">${escapeHTML(outcome)}</p>`;
+  renderCart();syncCanonicalCart();
+  ws.recommendations.forEach(r=>{r.selected=selected.some(s=>s.id===r.id);});
+  addRecommendations();
+});
 async function submitShopping(message){
   ws.lastRequest=message;renderWorkspace();
   const notice=document.createElement('p');notice.className='assistant-message';notice.setAttribute('role','status');notice.textContent='Searching the catalog with live AI…';$('ws-messages').append(notice);
@@ -136,7 +186,8 @@ async function submitShopping(message){
     notice.textContent=result.message;
     for(const event of result.events||[]){ws.events.push({name:event.event,detail:JSON.stringify(event),time:new Date(),actor:'agent'});}renderActivity();
     if(result.status==='ready'||result.status==='alternative'){
-      ws.recommendations=[...result.items,...(result.alternatives||[]).map(x=>({...x,alternative:true}))].map((x,i)=>({id:x.product_id,qty:x.quantity,selected:result.is_bundle||i===0,alternative:!!x.alternative||(!result.is_bundle&&i>0),matchType:x.match_type,relaxed:x.relaxed_constraints||[]}));ws.recommendationBudget=result.budget_inr;ws.clarificationContext=null;
+      ws.recommendations=[...result.items,...(result.alternatives||[]).map(x=>({...x,alternative:true}))].map((x,i)=>({id:x.product_id,qty:x.quantity,selected:result.is_bundle||i===0,alternative:!!x.alternative||(!result.is_bundle&&i>0),matchType:x.match_type,relaxed:x.relaxed_constraints||[],reason:x.reason||''}));ws.recommendationBudget=result.budget_inr;ws.clarificationContext=null;
+      ws.ranking=result.ranking||null;ws.rankings=result.rankings||null;
       ws.recommendationNotice=result.message;
       ws.lastRequest=null;eventLog('Recommendations ready','The catalog and budget checks completed.','recommendation_ready','agent');
       if(ws.autoAdd&&!result.confirmation_required&&result.status==='ready')addRecommendations();
@@ -148,7 +199,7 @@ async function submitShopping(message){
     renderWorkspace();
   }catch(error){notice.textContent='The agent could not complete the request. '+error.message;eventLog('Request failed','Check the local backend and server configuration.','request_failed','agent');}
 }
-$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;archiveRecommendations('Cancelled');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=ws.clarificationContext?`${ws.clarificationContext}\nCustomer clarification: ${message}`:message;ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
+$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;closeBudgetChoices();archiveRecommendations('Cancelled');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=ws.clarificationContext?`${ws.clarificationContext}\nCustomer clarification: ${message}`:message;ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
 root.addEventListener('click',e=>{if(e.target.closest('#ws-cancel-selected')){archiveRecommendations('Cancelled');renderWorkspace();}});
 $('ws-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ws-form').requestSubmit();}});
 // Synchronize collapsed panel state, restoration controls and the active responsive tab.
@@ -185,3 +236,15 @@ renderWorkspace = function(){
 };
 document.addEventListener('click',e=>{const button=e.target.closest('button');if(button && (button.dataset.add||button.dataset.minus||button.dataset.plus||button.dataset.remove))eventLog('Cart changed','You changed the cart.','cart_changed');});
 
+
+// Keep the newest message in view: scroll the chat to the bottom whenever a message or a new
+// set of recommendations appears (toggling a checkbox in the current set does not jump).
+const chatScroll=$('ws-chat-scroll');
+function scrollChatToEnd(){requestAnimationFrame(()=>{chatScroll.scrollTop=chatScroll.scrollHeight;});}
+new MutationObserver(scrollChatToEnd).observe($('ws-messages'),{childList:true,subtree:true,characterData:true});
+let shownRecommendationKey='';
+new MutationObserver(()=>{const key=ws.recommendations.map(r=>r.id).join(',');if(key&&key!==shownRecommendationKey){shownRecommendationKey=key;scrollChatToEnd();}if(!key)shownRecommendationKey='';}).observe($('ws-recommendations'),{childList:true});
+// The ranking tooltip is fixed-positioned so the scrolling chat panel never clips it.
+function placeRankTip(help){const tip=help.querySelector('.rank-tip');if(!tip)return;const box=help.getBoundingClientRect();const width=Math.min(460,innerWidth*0.9);tip.style.left=`${Math.max(8,Math.min(box.left-12,innerWidth-width-8))}px`;tip.style.top=`${Math.min(box.bottom+6,innerHeight-260)}px`;}
+root.addEventListener('mouseover',e=>{const help=e.target.closest('.rank-help');if(help)placeRankTip(help);});
+root.addEventListener('focusin',e=>{const help=e.target.closest('.rank-help');if(help)placeRankTip(help);});

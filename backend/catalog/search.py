@@ -21,7 +21,13 @@ FILLER_WORDS = {"gift", "idea", "combo", "set", "pair", "item", "something", "go
                 "recommend", "suggest", "show", "get", "please", "great", "quality", "affordable", "top", "popular",
                 "someone", "person", "family", "friend", "kid", "child", "children", "boy", "girl", "men", "women",
                 "him", "her", "mom", "mother", "dad", "father", "wife", "husband", "brother", "sister", "home", "use",
-                "daily", "everyday", "piece", "unit", "worth", "within", "rupee", "lakh", "k"}
+                "daily", "everyday", "piece", "unit", "worth", "within", "rupee", "lakh", "k",
+                # Ranking words: they decide the order of results, not which products match.
+                "cheapest", "cheaper", "inexpensive", "economical", "premium", "luxury", "luxurious", "highest",
+                "higher", "rated", "rating", "discount", "discounted", "maximum", "max", "value", "money", "deal",
+                "sale", "saving", "lowest", "low", "cost", "better", "more", "different", "distinct", "total",
+                "recommendation", "alternative", "similar", "same", "else", "another", "other", "kit", "starter",
+                "setup", "routine", "pack", "high", "end", "flagship"}
 SYNONYMS = {
     "mice": "mouse", "earphone": "earbuds", "earbud": "earbuds", "bud": "buds", "tws": "earbuds", "headset": "headphones",
     "headphone": "headphones", "smartwatches": "smartwatch", "television": "tv", "mobile": "phone", "smartphone": "phone",
