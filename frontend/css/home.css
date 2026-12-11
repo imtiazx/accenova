@@ -57,8 +57,8 @@ h1,h2,h3{font-family:var(--display);font-weight:700;color:var(--text);margin:0}
 .hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:clamp(32px,5vw,88px);align-items:center;padding:clamp(40px,7vh,84px) 0 clamp(48px,8vh,96px)}
 .event{display:flex;align-items:center;gap:10px;margin:0 0 22px;font-size:.92rem;font-weight:600;color:var(--muted)}
 .event img{border-radius:50%;flex:none}
-h1{font-size:clamp(2.6rem,5.2vw,5rem);line-height:1.02;letter-spacing:-.035em;max-width:13ch}
-.lede{font-size:clamp(1.05rem,1.4vw,1.3rem);color:var(--muted);margin:22px 0 28px;max-width:40ch}
+h1{font-size:clamp(2.4rem,4.2vw,4.1rem);line-height:1.04;letter-spacing:-.03em;max-width:17ch}
+.lede{font-size:clamp(1.05rem,1.4vw,1.3rem);color:var(--muted);margin:22px 0 28px;max-width:52ch}
 .ask{display:flex;align-items:center;gap:14px;max-width:560px;padding:14px 18px;border-radius:var(--radius-m);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
 .ask span:first-child{flex:none;font-size:.85rem;font-weight:600;color:var(--muted)}
 .ask p{margin:0;font-weight:600;min-height:1.6em;overflow:hidden;white-space:nowrap}
@@ -153,7 +153,7 @@ h1{font-size:clamp(2.6rem,5.2vw,5rem);line-height:1.02;letter-spacing:-.035em;ma
 }
 /* Wide screens: the headline grows with the container so the hero never looks half empty. */
 @media (min-width:1600px){
-  h1{font-size:clamp(4.6rem,4.4vw,7rem);max-width:12ch}
+  h1{font-size:clamp(3.8rem,3.3vw,5.6rem);max-width:19ch}
   .access{max-width:540px}
   .lede{margin-top:34px}.ask{max-width:640px}
   .hero{grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr)}

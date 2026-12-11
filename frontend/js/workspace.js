@@ -67,8 +67,11 @@ async function startVoice(){
 }
 $('ws-mic').addEventListener('click',startVoice);$('ws-input').addEventListener('input',voiceActivity);$('ws-form').addEventListener('submit',()=>closeVoice('Voice stopped.'));
 const checkout=document.createElement('div');checkout.className='checkout-preview';$('cart-dialog').querySelector('.cart-bottom').append(checkout);
-function showCheckoutReview(){const a=ws.addresses[ws.addressIndex];checkout.innerHTML=`<p><strong>Deliver to</strong><br>${escapeHTML(a.name)}<br>${escapeHTML(a.address)}</p><p class="fine">Address selected in agent preferences. No separate address approval is needed.</p><button type="button" id="checkout-review" class="button primary">Continue to secure checkout</button><div id="checkout-approval"></div>`;}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='ws-review'||b.id==='cart-open'||b.id==='floating-bag')showCheckoutReview();if(b.id==='checkout-review'){if(!cart.size){$('checkout-approval').textContent='Add an item before continuing.';return;}SecureCheckout.render($('checkout-approval'));}if(b.dataset.add||b.dataset.minus||b.dataset.plus||b.dataset.remove){checkout.innerHTML='';SecureCheckout.reset();}});
+// Manual checkout in the store's cart drawer: the same server checks and explicit approval as the
+// agent flow, labelled "Manual order". Address and approval appear together after one click.
+function showCheckoutReview(){const a=ws.addresses[ws.addressIndex];checkout.innerHTML=`<h3 class="manual-title">Checkout</h3><div class="manual-address"><span class="eyebrow">Deliver to</span><p><strong>${escapeHTML(a.name)}</strong><br>${escapeHTML(a.address)}</p><a class="fine" href="/account">Change in Account</a></div><p class="fine manual-note">You approve the exact amount on the next step. Nothing is charged until you press Approve and pay.</p><div class="manual-actions"><button type="button" id="checkout-review" class="button primary">Review and pay</button></div><div id="checkout-approval"></div>`;}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='cart-open'||b.id==='floating-bag')showCheckoutReview();if(b.id==='checkout-review'){if(!cart.size){$('checkout-approval').textContent='Add an item before continuing.';return;}b.closest('.manual-actions').hidden=true;checkout.querySelector('.manual-note').hidden=true;SecureCheckout.render($('checkout-approval'),{autoStart:true,channel:'manual'});}if(b.dataset.add||b.dataset.minus||b.dataset.plus||b.dataset.remove){checkout.innerHTML='';SecureCheckout.reset();if($('cart-dialog').open)showCheckoutReview();}});
+document.addEventListener('accenove:checkout-closed',()=>{if($('cart-dialog').open)showCheckoutReview();});
 // Keep workspace review and the simulated amount acknowledgement inside the middle cart.
 ws.checkoutStage='cart';
 function cartReviewKey(){return JSON.stringify([[...cart],ws.addresses[ws.addressIndex],ws.budget,ws.mixedApproved]);}
@@ -143,7 +146,7 @@ function rankingHelp(ranking){
   if(!ranking||!ranking.top||!ranking.top.length)return '';
   const rows=ranking.top.map((t,i)=>`<tr><td>${i+1}. ${escapeHTML(t.title)}</td><td>${money(t.price_inr)}</td><td>${fmt(t.value_score)}</td><td>${fmt(t.premium_score)}</td><td>${fmt(t.adjusted_rating,2)}</td><td>${fmt(t.discount_pct,0)}%</td><td>${money(t.savings_inr||0)}</td></tr>`).join('');
   const order=RANK_ORDER[String(ranking.label||'').toLowerCase()];
-  return `<button type="button" class="rank-help" aria-label="How these were ranked" aria-haspopup="dialog">?</button><template class="rank-tip-source"><strong>Ranked for ${escapeHTML(ranking.label)}</strong><span>${escapeHTML(ranking.rule)}</span>${order?`<p class="math order">Sort: ${order}</p>`:''}${RANK_FORMULAS}<table><thead><tr><th>Top 3</th><th>Price</th><th><var>V</var></th><th><var>Q</var></th><th><var>R̃</var></th><th><var>d</var></th><th><var>S</var></th></tr></thead><tbody>${rows}</tbody></table></template>`;
+  return `<button type="button" class="rank-help" aria-label="How these were ranked" aria-haspopup="dialog">?</button><template class="rank-tip-source"><strong>Ranked for ${escapeHTML(ranking.label)}</strong><span>${escapeHTML(ranking.rule)}</span><table><thead><tr><th>Top 3</th><th>Price</th><th><var>V</var></th><th><var>Q</var></th><th><var>R̃</var></th><th><var>d</var></th><th><var>S</var></th></tr></thead><tbody>${rows}</tbody></table><p class="tip-sub">How the columns are worked out</p>${order?`<p class="math order">Sort: ${order}</p>`:''}${RANK_FORMULAS}</template>`;
 }
 const LOCKED_HINT='Auto-add is on, so I added these for you. To pick different items, turn off "Add recommended products directly to cart" in preferences, then send your request again.';
 // Step-by-step budget maths for the current selection, using the same coupon rule as the cart.
@@ -154,7 +157,7 @@ function budgetSteps(){
   if(ws.recommendationsLocked)before-=picked;   // already in the cart: do not count twice
   const subtotal=before+picked, coupon=couponDiscount(subtotal), total=subtotal-coupon, left=agentAvailable()-total;
   const rows=[[ 'Agent items already in your cart',money(before)],[ws.recommendationsLocked?'Added now':'Selected now',`+ ${money(picked)}`],['ACCENOVA coupon',`− ${money(coupon)}`],['Agent cart total',`= ${money(total)}`],['Your budget per order',money(ws.budget)],[left>=0?'Left after this':'Over budget by',money(Math.abs(left))]];
-  return `<details class="budget-steps"><summary>How this fits your budget <b class="${left>=0?'ok':'over'}">${left>=0?`${money(left)} left`:`${money(-left)} over`}</b></summary>${rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</details>`;
+  return `<details class="budget-steps"${ws.budgetOpen===false?'':' open'}><summary>How this fits your budget <b class="${left>=0?'ok':'over'}">${left>=0?`${money(left)} left`:`${money(-left)} over`}</b></summary>${rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</details>`;
 }
 // Score chips: the catalog's own numbers, shown only where they mean something for this pick.
 function scoreChips(p){return `<div class="chips"><span title="Rating weighted by verified reviews">★ ${Number(p.adjusted_rating||p.rating).toFixed(1)}</span><span title="Value score from the catalog, 0 to 100">Value ${Math.round(p.value_score)}</span><span title="Premium score from the catalog, 0 to 100">Premium ${Math.round(p.premium_score)}</span>${p.discount_pct>=1?`<span class="save" title="Saving against MRP">${Math.round(p.discount_pct)}% off</span>`:''}</div>`;}
@@ -317,6 +320,8 @@ renderWorkspace = function(){
   }
 };
 // Done, Back or Try again in the checkout card returns to the cart view.
+// The budget panel starts open; once the customer closes or opens it, re-renders keep that choice.
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('budget-steps'))ws.budgetOpen=e.target.open;},true);
 document.addEventListener('accenove:checkout-closed',()=>{ws.checkoutStage='cart';ws.checkoutKey=null;renderWorkspace();});
 document.addEventListener('click',e=>{const button=e.target.closest('button');if(button && (button.dataset.add||button.dataset.minus||button.dataset.plus||button.dataset.remove))eventLog('Cart changed','You changed the cart.','cart_changed');});
 

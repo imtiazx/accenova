@@ -111,7 +111,7 @@ fetch('/data/Accenove_products_v3.json').then(r => r.ok ? r.json() : null).then(
 // The customer panel shows a real catalog product (name, price and drawn art from the catalog
 // file), so the illustration never invents a price.
 function samplePick(products) {
-  const product = products.find(p => p.title === 'The Body Shop Shea gift set' && p.stock_quantity > 0);
+  const product = products.find(p => p.title === 'Soundcore Q20i' && p.stock_quantity > 0);
   const host = $('sample-pick');
   if (!product || !host) return;
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -129,7 +129,7 @@ function countUp(el, target) {
 }
 
 // ---------------------------------------------------------------- typing demo of real example requests
-const examples = ['Christmas gifts for my family under ₹10,000', 'running shoes under ₹5,000', 'a work-from-home setup under ₹50,000', 'Nike or Adidas, maximum discount',
+const examples = ['a work-from-home setup under ₹50,000', 'running shoes under ₹5,000', 'Christmas gifts for my family under ₹10,000', 'Nike or Adidas, maximum discount',
                   'phone and earbuds under ₹20,000', 'something cheaper than that'];
 (function typeLoop() {
   const out = $('typed');

@@ -1,5 +1,19 @@
 # Backend walkthrough
 
+## Round 4: order channel label and manual checkout (12 Dec 2026)
+
+**backend/security/checkout_security.py.** `connect()` adds a `channel` column to `checkout_requests` if missing (default 'agent'). `create_checkout(db, token, channel)` stores it and writes it into the audit detail; `recent_orders` returns it. It is a display label only, never an input to any security decision.
+
+**backend/main.py.** `POST /api/checkout/request` accepts an optional body `{"channel": "agent" | "manual"}` (`CheckoutStart`, extra fields forbidden). No body means 'agent', so older clients and the attack suite are unchanged.
+
+**backend/services/invoice_pdf.py.** The invoice details column prints "Order type: Manual order" or "Accenove agent order".
+
+**frontend/js/checkout.js.** `render(host, {autoStart, channel})` sets the label when a checkout starts. The review card shows a "Manual order" tag; the paid card says where the order is saved. Manual payments do not post a note in the agent chat.
+
+**frontend/js/workspace.js.** `showCheckoutReview()` builds the drawer's Checkout block; "Review and pay" starts the manual checkout. The budget panel's open state is kept in `ws.budgetOpen` from the `toggle` event. The ranking tooltip puts the table before the formulas.
+
+**frontend/js/festive.js, effects.js.** Canvases set their own fixed position inline (fixes the blank area on pages without the store stylesheet) and draw in several theme shades.
+
 ## Round 3: one-step checkout and conversation replies (12 Dec 2026)
 
 **backend/services/agent_replies.py.** `conversation_reply(message)` runs inside `precheck()`, after the safety refusals (card numbers, secrets, payment and budget requests) and before any search or model call. Input: the customer's message. Output: a clarification-style reply with starter choices, or None. It matches whole short messages for greetings, thanks and "how are you", identity questions anywhere in a message, and a small table of off-topic patterns (`OFF_TOPIC`). The off-topic table only applies when the message names nothing the catalog sells (`matching_products`), so "cricket bat" still searches. Security: replies are fixed text; nothing here can change the cart, budget or payment.

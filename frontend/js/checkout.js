@@ -30,13 +30,16 @@ const SecureCheckout = (() => {
     return data;
   }
 
+  // Where this checkout started ('agent' workspace or 'manual' store cart). Only a label on the order.
+  let channel = 'agent';
+
   function set(next) { state = next; draw(); }
 
   async function start() {
     set({stage: 'loading'});
     try {
       await canonicalQueue;                       // make sure the server holds the latest cart edits
-      set({stage: 'review', checkout: await call('/api/checkout/request'), startedAt: performance.now()});
+      set({stage: 'review', checkout: await call('/api/checkout/request', {channel}), startedAt: performance.now()});
     } catch (error) { set({stage: 'error', code: error.code || error.message}); }
   }
 
@@ -51,7 +54,7 @@ const SecureCheckout = (() => {
         payment_token: grant.payment_token, mandate: grant.mandate, signature: grant.signature,
         merchant_id: grant.mandate.merchant_id, amount_paise: grant.mandate.amount_paise});
       set({stage: 'paid', checkout, receipt, steps: [...state.steps, 'Token consumed, wallet debited, receipt written']});
-      document.dispatchEvent(new CustomEvent('accenove:paid', {detail: receipt}));
+      document.dispatchEvent(new CustomEvent('accenove:paid', {detail: {...receipt, channel}}));
       await loadDemoCart();                       // server cleared the cart and updated the wallet
     } catch (error) { set({stage: 'error', code: error.code || error.message}); }
   }
@@ -82,7 +85,7 @@ const SecureCheckout = (() => {
         // Savings are worked out from catalog MRPs and the server's own coupon line, shown in green.
         const mrp = c.cart.items.reduce((sum, item) => { const p = byId(item.product_id); return sum + (p ? Math.max(p.mrp_inr * 100, item.unit_paise) : item.unit_paise) * item.quantity; }, 0);
         const productSavings = mrp - c.cart.subtotal_paise, saved = productSavings + c.cart.discount_paise;
-        return `<span class="eyebrow">Your approval is needed</span>
+        return `<div class="sc-head"><span class="eyebrow">Your approval is needed</span>${channel === 'manual' ? '<span class="sc-tag">Manual order</span>' : ''}</div>
           <ul class="sc-lines">${lines(c.cart)}</ul>
           <ul class="sc-lines sc-totals">
             ${productSavings > 0 ? `<li><span>Total MRP</span><strong>${paise(mrp)}</strong></li><li class="save"><span>Product discounts</span><strong>−${paise(productSavings)}</strong></li>` : ''}
@@ -105,6 +108,7 @@ const SecureCheckout = (() => {
           <ol class="sc-steps">${state.steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol>
           <p><strong>${paise(state.receipt.amount_paise)}</strong> paid. Receipt ${escapeHTML(state.receipt.payment_id)}.
              Wallet balance ${paise(state.receipt.balance_paise)}.</p>
+          <p class="fine">Saved in Orders as ${channel === 'manual' ? 'a manual order' : 'an Accenove agent order'}, with its invoice.</p>
           <div class="sc-actions">
             <a class="button primary" href="/api/demo/orders/${encodeURIComponent(state.receipt.payment_id)}/invoice.pdf" target="_blank" rel="noopener">View invoice (PDF)</a>
             <button type="button" class="button secondary" data-sc="reset">Done</button>
@@ -145,7 +149,7 @@ const SecureCheckout = (() => {
     // autoStart: "Review and check out" asks the server for the priced checkout straight away,
     // start() waits a tick: the workspace attaches the host to the page right after render().
     // so the address and the approval card appear together. Approval still needs its own click.
-    render(host, options = {}) { hosts.add(host); paint(host); if (options.autoStart && state.stage === 'idle') setTimeout(() => { if (state.stage === 'idle') start(); }); },
+    render(host, options = {}) { if (state.stage === 'idle') channel = options.channel === 'manual' ? 'manual' : 'agent'; hosts.add(host); paint(host); if (options.autoStart && state.stage === 'idle') setTimeout(() => { if (state.stage === 'idle') start(); }); },
     reset() { if (state.stage !== 'approving') set({stage: 'idle'}); },
   };
 })();
@@ -162,7 +166,7 @@ function reportAgentLatency(elapsedMs, status, backendMs) {
 // so also leave the receipt in the conversation where the customer can still see it.
 document.addEventListener('accenove:paid', event => {
   const messages = document.getElementById('ws-messages');
-  if (!messages) return;
+  if (!messages || event.detail.channel === 'manual') return;   // manual orders stay in the cart drawer
   const note = document.createElement('div');
   note.className = 'assistant-message paid-note';
   const text = document.createElement('p');

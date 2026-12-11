@@ -111,6 +111,11 @@ def ensure_schema(db):
 def connect(path):
     db = foundation.connect(path)
     ensure_schema(db)
+    # Where the checkout started: 'agent' (Accenove workspace) or 'manual' (store cart drawer).
+    # A display label for orders and invoices only; it never changes any security check.
+    if 'channel' not in {c['name'] for c in db.execute('PRAGMA table_info(checkout_requests)')}:
+        db.execute("ALTER TABLE checkout_requests ADD COLUMN channel TEXT NOT NULL DEFAULT 'agent'")
+        db.commit()
     return db
 
 
@@ -166,8 +171,14 @@ def _priced_current_cart(db, row, stage, checkout_id=None):
 
 # ---------------------------------------------------------------- 1. checkout request
 
-def create_checkout(db, session_token):
-    """Freeze the server-priced cart into a pending checkout that the customer must review."""
+CHANNELS = {'agent', 'manual'}
+
+
+def create_checkout(db, session_token, channel='agent'):
+    """Freeze the server-priced cart into a pending checkout that the customer must review.
+    `channel` only labels the order (agent or manual); both go through the same checks."""
+    if channel not in CHANNELS:
+        channel = 'agent'
     db.execute('BEGIN IMMEDIATE')
     row = _customer(db, session_token, 'checkout_request')
     priced = _priced_current_cart(db, row, 'checkout_request')
@@ -180,15 +191,15 @@ def create_checkout(db, session_token):
     checkout_id = 'chk_' + secrets.token_urlsafe(12)
     digest = cart_hash(priced)
     db.execute('INSERT INTO checkout_requests (id, customer_id, cart_json, cart_hash, cart_version, amount_paise, currency, '
-               'merchant_id, budget_paise, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+               'merchant_id, budget_paise, status, created_at, expires_at, channel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                (checkout_id, row['id'], canonical_json(priced), digest, row['cart_version'], priced['total_paise'],
-                CURRENCY, MERCHANT_ID, row['budget_paise'], 'pending', now, now + CHECKOUT_TTL_SECONDS))
+                CURRENCY, MERCHANT_ID, row['budget_paise'], 'pending', now, now + CHECKOUT_TTL_SECONDS, channel))
     audit(db, 'checkout_request', 'allowed', 'APPROVAL_REQUIRED', row['id'], checkout_id,
-          amount_paise=priced['total_paise'], cart_hash=digest)
+          amount_paise=priced['total_paise'], cart_hash=digest, channel=channel)
     db.commit()
     return {'checkout_id': checkout_id, 'cart': priced, 'cart_hash': digest, 'amount_paise': priced['total_paise'],
             'currency': CURRENCY, 'merchant_id': MERCHANT_ID, 'budget_paise': row['budget_paise'],
-            'spent_paise': row['spent_paise'], 'expires_at': now + CHECKOUT_TTL_SECONDS}
+            'spent_paise': row['spent_paise'], 'expires_at': now + CHECKOUT_TTL_SECONDS, 'channel': channel}
 
 
 def _load_checkout(db, row, checkout_id, stage):
@@ -353,14 +364,15 @@ def recent_orders(db, session_token, limit=50):
     if row is None:
         raise CheckoutBlocked('NOT_SIGNED_IN', 401)
     reviewer = db.execute('SELECT username FROM reviewers WHERE customer_id = ?', (row['id'],)).fetchone()
-    orders = db.execute('SELECT p.id, p.checkout_id, p.amount_paise, p.created_at, c.cart_json FROM payments p '
+    orders = db.execute('SELECT p.id, p.checkout_id, p.amount_paise, p.created_at, c.cart_json, c.channel FROM payments p '
                         'JOIN checkout_requests c ON c.id = p.checkout_id WHERE p.customer_id = ? '
                         'ORDER BY p.created_at DESC, p.id DESC LIMIT ?', (row['id'], limit)).fetchall()
     return {'username': reviewer['username'] if reviewer else None, 'balance_paise': row['balance_paise'],
             'spent_paise': row['spent_paise'], 'budget_paise': row['budget_paise'], 'auto_add': bool(row['auto_add']),
             'delivery': {'name': row['delivery_name'], 'address': row['delivery_address']},
             'orders': [{'payment_id': o['id'], 'checkout_id': o['checkout_id'], 'amount_paise': o['amount_paise'],
-                        'paid_at': o['created_at'], 'items': json.loads(o['cart_json'])['items']} for o in orders]}
+                        'paid_at': o['created_at'], 'channel': o['channel'],
+                        'items': json.loads(o['cart_json'])['items']} for o in orders]}
 
 
 def all_events(db, limit=150):

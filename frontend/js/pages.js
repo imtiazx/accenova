@@ -36,7 +36,8 @@ function orderCard(order) {
   }).join('');
   const count = order.items.reduce((n, line) => n + line.quantity, 0);
   return `<article class="order-card reveal"><header><div><span class="eyebrow">${escapeHTML(when(order.paid_at))}</span><h3>${money(order.amount_paise / 100)}</h3></div>
-    <span class="status"><i aria-hidden="true"></i>Paid · simulated</span></header>
+    <div class="order-tags"><span class="channel ${order.channel === 'manual' ? 'manual' : 'agent'}">${order.channel === 'manual' ? 'Manual order' : 'Accenove agent order'}</span>
+    <span class="status"><i aria-hidden="true"></i>Paid, simulated</span></div></header>
     <ul class="order-lines">${items}</ul>
     <footer><span>${count} item${count === 1 ? '' : 's'} · <span class="fine">Receipt ${escapeHTML(order.payment_id.slice(0, 12))}</span></span>
       <a class="button secondary small" href="/api/demo/orders/${encodeURIComponent(order.payment_id)}/invoice.pdf" target="_blank" rel="noopener">Invoice (PDF)</a></footer></article>`;

@@ -1,5 +1,14 @@
 # Progress
 
+## Round 4: manual checkout, landing copy and snow on every page (12 Dec 2026)
+
+- **Landing page bug fixed.** The snow canvas had no position rule on the landing stylesheet, so it sat in the page flow and added a screen-sized blank area below the footer (very visible in dark mode). Both effect canvases now position themselves inline, on every page.
+- **Landing copy** is about secure agentic checkout, responsible AI and customer value, not a gift store; no hackathon wording in the hero or footer.
+- **Snow on every page** (landing, store, product, orders, account, operations): several light purple shades in light mode, white and pale lilac in dark mode. Click-snow uses the same shades.
+- **Manual checkout in the cart drawer:** a stacked "Checkout" block (deliver-to card, one "Review and pay" button), then the same approval card as the agent flow. Small round quantity buttons. The server records `channel` ('manual' or 'agent', default 'agent') on the checkout; Orders shows "Manual order" or "Accenove agent order" and the invoice prints the order type. The label never changes any check: both go through the same mandate, single-use token and budget rules. An unknown label is refused (422).
+- **Picks panel:** "How this fits your budget" is open by default and keeps the customer's open or closed choice when selections change. The ? tooltip shows the top 3 table first, formulas below; the ? is a centred circle.
+- **Checks:** 284 tests pass (3 new in `tests/test_checkout_channel.py`); attack suite 25 of 25; headless Chrome checks of landing (2560 light and dark, page height ends at the footer), manual drawer checkout through to payment, Orders label, budget panel persistence and tooltip.
+
 ## Round 3: one-step checkout, chat replies, new logo and landing page (12 Dec 2026)
 
 - **One-step checkout.** "Review and check out" now shows the delivery address and the approval card together; the server prices the checkout as soon as the panel opens. Paying still needs its own click on "Approve and pay" (nothing about the mandate, token or budget checks changed). The cart's price breakdown is open by default and hides while the approval card (which repeats it) is on screen.

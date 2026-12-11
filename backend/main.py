@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import Cookie, FastAPI, HTTPException, Response, Request
 from fastapi.responses import FileResponse
 from openai import AsyncOpenAI, APIError, APITimeoutError, AuthenticationError, RateLimitError
+from typing import Literal
 from pydantic import BaseModel, Field
 from pydantic import ValidationError
 
@@ -232,10 +233,18 @@ def run_secure(action):
             raise HTTPException(blocked.status, blocked.code) from None
 
 
+class CheckoutStart(BaseModel):
+    """Optional label for where the checkout started. It never relaxes any check."""
+    model_config = {'extra': 'forbid'}
+    channel: Literal['agent', 'manual'] = 'agent'
+
+
 @app.post('/api/checkout/request')
-def checkout_request(request: Request, accenove_demo: str | None = Cookie(default=None)):
+def checkout_request(request: Request, body: CheckoutStart | None = None,
+                     accenove_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
-    return run_secure(lambda db: security.create_checkout(db, accenove_demo))
+    channel = body.channel if body else 'agent'
+    return run_secure(lambda db: security.create_checkout(db, accenove_demo, channel))
 
 
 @app.post('/api/checkout/{checkout_id}/approve')

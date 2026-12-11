@@ -751,3 +751,43 @@ body.store .workspace-review .secure-checkout{margin-top:14px}
 [data-theme="dark"] body.store .workspace-review .eyebrow, [data-theme="dark"] body.store .secure-checkout .eyebrow{color:#d6a8ff}
 @media (prefers-color-scheme:dark){html:not([data-theme="light"]) body.store .workspace-review .eyebrow, html:not([data-theme="light"]) body.store .secure-checkout .eyebrow{color:#d6a8ff}}
 body.store .rec-actions #ws-add-selected, body.store .rec-actions .primary-wide{flex:0 0 auto;width:auto!important;min-width:0}
+/* Round 4: orders say how they were placed. */
+.order-card .order-tags{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.order-card .channel{font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:#f1e6ff;color:#6b00b8}
+.order-card .channel.manual{background:#eef1f5;color:#3b4554}
+html[data-theme=dark] .order-card .channel{background:#2c1a44;color:#e2c6ff}
+html[data-theme=dark] .order-card .channel.manual{background:#252a33;color:#d5dbe5}
+/* Round 4: manual checkout in the cart drawer. A stacked, compact review: address, then the
+   approval card, with natural-width buttons aligned left (never stretched pills). */
+body.store .cart-bottom>div.checkout-preview{display:block;padding:16px 0 0;margin-top:14px;border-top:1px solid var(--line);font-size:14px}
+body.store .checkout-preview .manual-title{font-size:17px;margin:0 0 10px}
+body.store .checkout-preview .manual-address{display:block;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+body.store .checkout-preview .manual-address p{margin:4px 0 6px;line-height:1.45}
+body.store .checkout-preview .manual-address a{color:var(--primary,#8a00e6);font-weight:650;text-decoration:none}
+body.store .checkout-preview .manual-note{margin:12px 0}
+body.store .checkout-preview .manual-actions{display:flex;justify-content:flex-start;padding:0}
+body.store .checkout-preview .button{width:auto!important;min-width:0;max-width:none;flex:0 0 auto;height:auto;min-height:44px;padding:11px 22px;border-radius:999px;white-space:nowrap;writing-mode:horizontal-tb}
+body.store .checkout-preview .secure-checkout{display:block;margin-top:12px;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+body.store .checkout-preview .secure-checkout div,body.store .checkout-preview .secure-checkout .sc-head{padding:0}
+body.store .checkout-preview .sc-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start;margin-top:12px}
+body.store .checkout-preview .sc-lines li{display:flex;justify-content:space-between;gap:12px}
+.secure-checkout .sc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.secure-checkout .sc-tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#eef1f5;color:#3b4554}
+html[data-theme=dark] .secure-checkout .sc-tag{background:#252a33;color:#d5dbe5}
+/* Cart line quantity controls: small round buttons, not wide pills. */
+body.store #cart-items .product-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+body.store #cart-items .product-actions button:not(.remove){width:32px!important;height:32px;min-width:32px;padding:0;flex:0 0 32px;border-radius:50%;display:grid;place-items:center}
+body.store #cart-items .product-actions .remove{width:auto!important;flex:0 0 auto;margin-left:6px;padding:0 4px;background:none;border:0}
+/* Round 4: the ? button is a true circle with the mark centred, whatever other button rules say. */
+body.store .rank-help{box-sizing:border-box;width:26px!important;height:26px!important;min-width:26px;min-height:0!important;max-width:26px;flex:0 0 26px;
+  display:inline-flex!important;align-items:center;justify-content:center;padding:0!important;border-radius:50%!important;
+  font:700 14px/1 var(--font);text-align:center;vertical-align:middle;box-shadow:none}
+html[data-theme=dark] body.store .rank-help,body.store.dark .rank-help{border-color:#d6a8ff;color:#d6a8ff;background:transparent}
+/* Tooltip: the comparison table first, then how each column is worked out. */
+#rank-tip-layer table{margin:4px 0 12px}
+#rank-tip-layer .tip-sub{margin:6px 0 8px;padding-top:10px;border-top:1px solid var(--line);font-weight:700;font-size:13px}
+body.store .checkout-preview [hidden]{display:none!important}
+body.store .checkout-preview .secure-checkout .sc-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+body.store .checkout-preview .manual-address p{font-size:14px}body.store .checkout-preview .manual-address strong{font-size:15px}
+html[data-theme=dark] body.store .budget-steps summary,body.store.dark .budget-steps summary{color:#d6a8ff}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) body.store .budget-steps summary{color:#d6a8ff}}

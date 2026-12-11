@@ -12,6 +12,8 @@
   const isDark = () => document.documentElement.dataset.theme === 'dark' || document.body.classList.contains('dark');
   const canvas = document.createElement('canvas');
   canvas.className = 'pointer-fx';
+  // Inline position so every page gets the overlay, whatever its stylesheet.
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:31';
   canvas.setAttribute('aria-hidden', 'true');
   document.body.append(canvas);
   const ctx = canvas.getContext('2d');
@@ -44,7 +46,7 @@
       const angle = Math.random() * Math.PI * 2, speed = .6 + Math.random() * 1.8;
       flakes.push({x: e.clientX, y: e.clientY, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 1.2,
         size: 2 + Math.random() * 3.2, spin: Math.random() * Math.PI, turn: (Math.random() - .5) * .08,
-        sway: Math.random() * Math.PI * 2, life: 1});
+        sway: Math.random() * Math.PI * 2, life: 1, shade: Math.floor(Math.random() * 4)});
     }
     if (flakes.length > 220) flakes.splice(0, flakes.length - 220);
   });
@@ -81,7 +83,8 @@
       });
       ctx.globalCompositeOperation = 'source-over';
     }
-    const color = dark ? '#f3e8ff' : '#8a2be2';
+    // Several shades per theme: light purples on light pages, whites and pale lilacs on dark ones.
+    const shades = dark ? ['#ffffff', '#f6f0ff', '#e9dcff', '#dcd4e8'] : ['#d9b8ff', '#c08bff', '#a95cf0', '#e6cffc'];
     for (let i = flakes.length - 1; i >= 0; i--) {
       const f = flakes[i];
       f.vy = Math.min(f.vy + .035, 1.4);      // gravity with a gentle terminal speed
@@ -89,7 +92,7 @@
       f.x += f.vx + Math.sin(f.sway) * .35; f.y += f.vy; f.spin += f.turn;
       if (f.y > height * .75 || f.vy > 1.2) f.life -= .006;
       if (f.life <= 0 || f.y > height + 20) { flakes.splice(i, 1); continue; }
-      drawFlake(f, color);
+      drawFlake(f, shades[f.shade]);
     }
     requestAnimationFrame(frame);
   }

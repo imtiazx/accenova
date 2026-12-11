@@ -134,7 +134,7 @@ def load_order(db, session_token, payment_id):
         return None, None
     order = db.execute(
         'SELECT p.id, p.checkout_id, p.mandate_id, p.amount_paise, p.created_at, c.cart_json, c.cart_hash, '
-        'c.merchant_id, c.currency FROM payments p JOIN checkout_requests c ON c.id = p.checkout_id '
+        'c.merchant_id, c.currency, c.channel FROM payments p JOIN checkout_requests c ON c.id = p.checkout_id '
         'WHERE p.id = ? AND p.customer_id = ?', (payment_id, row['id'])).fetchone()
     return row, order
 
@@ -185,7 +185,7 @@ def render_invoice(order, customer, username, catalog):
     buyer = [c.fit(name, 9, col - 12, 'F2')] + wrap(c, address, 8.5, col - 12)[:3] + [f'Account: {username}']
     details = [f'Invoice no: INV-{order["id"][:10].upper()}', f'Date: {paid_at:%d %b %Y, %I:%M %p} IST',
                f'Order ref: {order["checkout_id"][:14]}', f'Payment ref: {order["id"][:14]}',
-               'Place of supply: as billed']
+               'Order type: ' + ('Manual order' if order['channel'] == 'manual' else 'Accenove agent order')]
     for i, value in enumerate(seller):
         c.text(left, y + 15 + i * 12, value, 8.5, 'F2' if i == 0 else 'F1', INK if i == 0 else MUTED)
     for i, value in enumerate(buyer):
