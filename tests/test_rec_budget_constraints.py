@@ -237,3 +237,43 @@ def test_route_answers_impossible_prices_without_calling_the_model(tmp_path, mon
             "message": message, "budget_inr": 10000, "preference": "best_value", "categories": [], "cart": []})
         body = response.json()
         assert response.status_code == 200 and body["source"] == "rules" and body["items"] == [] and body["choices"], message
+
+
+# Regression: a ₹15,000 budget with ₹10,348.20 already spent on earlier orders leaves ₹4,651.80.
+# The agent used to search (and auto-add) up to ₹15,000, and the server then refused the cart.
+def test_earlier_spending_lowers_what_the_agent_can_pick():
+    spent = 10349                                   # the browser sends spent rupees rounded up
+    result = plan_turn(None, model("phone"), "phone up to 7999", [], 15000 - spent, "best_value", [], spent=spent)[1]
+    assert result["items"] == [] and result["status"] == "over_limit"
+    steps = result["over_limit_items"][0]["calculation"]
+    assert "Already spent from your budget: ₹10,349" in steps and "Your agent budget: ₹15,000" in steps
+    assert "already spent on earlier orders" in result["message"]
+    earbuds = plan_turn(None, model("earbuds"), "earbuds", [], 15000 - spent, "best_value", [], spent=spent)[1]
+    assert earbuds["items"] and all(p <= 15000 - spent for p in prices(earbuds))
+
+
+def test_route_counts_spent_budget_and_server_refuses_overspend(tmp_path, monkeypatch):
+    import sqlite3
+    from fastapi.testclient import TestClient
+    from backend import main
+
+    class NoModel:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError("no model call expected")
+
+    path = tmp_path / "spent.sqlite3"
+    monkeypatch.setattr(main, "CHECKOUT_DB", path)
+    monkeypatch.setattr(main, "AsyncOpenAI", NoModel)
+    client = TestClient(main.app, base_url="http://localhost")
+    headers = {"x-accenove-demo": "1"}
+    client.post("/api/demo/sign-in", headers=headers, json={"username": "spent_shopper", "password": "synthetic-test-password", "create_account": True})
+    version = client.post("/api/demo/session", headers=headers).json()["cart_version"]
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE customers SET budget_paise = 1500000, spent_paise = 1034820")
+    # The server rule the browser must follow: earlier spending counts against the budget.
+    refused = client.put("/api/demo/cart", headers=headers, json={"version": version, "items": [{"product_id": "GHI-01-011", "quantity": 1}]})
+    assert refused.status_code == 409 and refused.json()["detail"] == "EXCEEDS_BUDGET"
+    # A budget fully used by earlier orders gets a friendly reply and a raise button, without a model call.
+    body = client.post("/api/agent/recommend", headers=headers, json={
+        "message": "phone", "budget_inr": 15000, "spent_inr": 15000, "preference": "best_value", "categories": [], "cart": []}).json()
+    assert body["status"] == "over_limit" and body["choices"][0]["budget"] == 25000 and "fully used" in body["message"]

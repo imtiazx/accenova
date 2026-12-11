@@ -1,5 +1,12 @@
 # Progress
 
+## Fix: agent ignored money already spent from the budget (11 Dec 2026)
+
+- Symptom: with a ₹15,000 budget, the ₹7,999 Galaxy A06 was auto-added, then a browser alert said the cart could not be saved within the confirmed budget.
+- Root cause: the server counts earlier simulated payments against the budget (`spent_paise + cart total <= budget_paise`), but the browser and the agent only compared the cart with the full budget. The account had ₹10,348.20 spent, leaving ₹4,651.80.
+- Fix: the browser loads `spent_paise`, and the cart panel, budget maths, budget-conflict buttons and review checks use budget minus spent. Requests send `spent_inr`, so the agent searches within what is left and its over-limit maths include "already spent". A fully used budget gets a friendly reply with a raise button. A cart the server refuses now gets a plain-language message in the chat (or a short notice on the store page) with the numbers, instead of an alert. The server rule is unchanged.
+- Tests: 181 offline tests (new regression tests for spent budget, server refusal and the fully used budget), attack suite 25 of 25, browser check on a practice account with the same budget and spend.
+
 ## Friendly replies, over-budget display and locked auto-add (11 Dec 2026, retest round 2)
 
 - Many retest screenshots came from a server started before the earlier fixes; restart the server after pulling changes.

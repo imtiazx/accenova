@@ -43,6 +43,8 @@ async function loadDemoCart() {
   canonicalVersion = data.cart_version;
   $('wallet-balance').textContent = money(data.balance_paise / 100);
   workspaceState.budget = data.budget_paise / 100;
+  // Earlier simulated payments count against the same budget on the server, so the UI counts them too.
+  workspaceState.spent = data.spent_paise / 100;
   budget(workspaceState.budget);
   restoringCart = true;
   cart.clear(); cartSources.clear();
@@ -61,13 +63,39 @@ function syncCanonicalCart() {
     if (generation !== canonicalGeneration) return;
     const response = await fetch('/api/demo/cart', {method:'PUT', headers:demoHeaders,
       body:JSON.stringify({version:canonicalVersion, items})});
-    if (!response.ok) throw new Error('Cart could not be saved within the confirmed budget.');
+    if (!response.ok) {
+      const detail = (await response.json().catch(() => ({}))).detail;
+      throw new Error(cartProblem(detail, items));
+    }
     canonicalVersion = (await response.json()).version;
   }).catch(async error => {
     canonicalGeneration++;
-    alert(error.message + ' Reloading the saved cart.');
     try { await loadDemoCart(); } catch (_) { canonicalVersion = null; }
+    friendlyNotice(error.message);
   });
+}
+// Explain a cart the server refused, in plain words with the numbers that caused it.
+function cartProblem(detail, items) {
+  if (detail === 'EXCEEDS_BUDGET') {
+    let subtotal = 0;
+    for (const line of items) { const p = byId(line.product_id); if (p) subtotal += p.sale_price_inr * line.quantity; }
+    const total = subtotal - couponDiscount(subtotal), spent = workspaceState.spent || 0, left = Math.max(0, workspaceState.budget - spent);
+    return `That didn't fit, so I've put your cart back as it was. Your cart would come to ${money(total)}, but ` +
+      (spent ? `you've already spent ${money(spent)} of your ${money(workspaceState.budget)} budget on earlier orders, leaving ${money(left)}.`
+             : `your budget is ${money(workspaceState.budget)}.`) + ' Raise your budget in preferences to add it.';
+  }
+  if (detail === 'STALE_CART') return 'Your cart changed in another tab, so I reloaded the latest version. Please try that again.';
+  if (detail === 'Insufficient stock') return 'Sorry, there is not enough stock for that quantity. I have put your cart back as it was.';
+  return 'I could not save that cart change, so I have put your cart back as it was. Please try again.';
+}
+// Show a message in the assistant chat when it is open, otherwise as a short notice on the page.
+function friendlyNotice(text) {
+  const chat = $('ws-messages');
+  if (chat && !$('workspace')?.hidden) {
+    const note = document.createElement('p'); note.className = 'assistant-message'; note.textContent = text; chat.append(note); return;
+  }
+  const toast = document.createElement('div'); toast.className = 'toast-notice'; toast.setAttribute('role', 'status'); toast.textContent = text;
+  document.body.append(toast); setTimeout(() => toast.remove(), 9000);
 }
 function syncConfirmedBudget(amount) {
   const generation = canonicalGeneration;

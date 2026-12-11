@@ -339,8 +339,11 @@ def recommend(intent, configured_budget, preference=None, categories=None, _allo
     return {"alternatives": alternatives, "status": "ready", "message": "These catalog items are ready for your review. No payment is made.", "items": lines, "total_inr": total, "budget_inr": limit, "remaining_inr": round(limit-total, 2)}
 
 
-def plan_turn(previous_state, model_intent, message, cart, configured_budget, preference, categories, fx=None):
+def plan_turn(previous_state, model_intent, message, cart, configured_budget, preference, categories, fx=None, spent=0):
     """One agent turn after the model has answered: returns (new session state, recommendation).
+
+    configured_budget is what is still available to spend: the customer's budget minus what
+    earlier simulated payments already used (spent), exactly as the server's cart check counts it.
 
     The model's intent is cleaned up deterministically (themed sets, "X and Y" pairs), merged
     into the session, and the matching search runs. Nothing here can add to the cart or pay.
@@ -366,11 +369,13 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
                   "requested_items": [{"query": kind or parsed["brands"][0], "quantity": 1, "brand_preference": parsed["brands"][0], "category_hint": None}]}
         items = intent["requested_items"]
     state = update_session(previous_state, intent, message, cart)
+    state["spent"] = spent
     note = ""
     if state.get("budget_max") and state["budget_max"] > configured_budget and not state.get("remaining_budget"):
         # The configured budget is the hard cap; a bigger number in a message never raises it.
-        note = (f" Your budget setting is ₹{configured_budget:,}, so I only searched up to that. "
-                f"Raise it in preferences to see options up to ₹{state['budget_max']:,}.")
+        note = ((f" You have ₹{configured_budget:,} left in your ₹{configured_budget + spent:,} budget, so I only searched up to that. " if spent
+                 else f" Your budget setting is ₹{configured_budget:,}, so I only searched up to that. ")
+                + f"Raise it in preferences to see options up to ₹{state['budget_max']:,}.")
     if not items and state.get("query") and state.get("turn_refines"):
         # "show me alternatives", "under 3000 please": the model may ask a question, but the
         # message is a clear change to the last search.
@@ -395,7 +400,7 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
         else:
             recommendation["message"] = (f"Here is the {brand} range in this catalog. "
                                          "Tell me the type of product you want and I'll narrow it down. ") + recommendation["message"]
-    if note:
+    if note and recommendation.get("status") != "over_limit":   # the over-limit reply already shows the maths
         recommendation["message"] = recommendation.get("message", "") + note
         recommendation["capped_by_configured_budget"] = True
     shown = [item["product_id"] for item in recommendation.get("items", []) + recommendation.get("alternatives", [])]

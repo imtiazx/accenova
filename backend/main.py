@@ -43,6 +43,8 @@ class CartLine(BaseModel):
 
 class RecommendationRequest(ChatRequest):
     budget_inr: int = Field(ge=1, le=MAX_AGENT_BUDGET, strict=True)
+    # Rupees already used by earlier simulated payments; the cart check counts them against the budget.
+    spent_inr: int = Field(default=0, ge=0, le=MAX_AGENT_BUDGET, strict=True)
     preference: str = "best_value"
     categories: list[str] = Field(default_factory=list, max_length=10)
     cart: list[CartLine] = Field(default_factory=list, max_length=100)
@@ -370,12 +372,20 @@ async def recommend_turn(body, response, session_id, session):
     response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
     # Prices that cannot be a budget and self-contradicting brands are answered by fixed rules
     # before any model call: no tokens are spent and the model cannot reinterpret them.
-    question = await asyncio.to_thread(precheck, body.message, body.budget_inr)
+    available = body.budget_inr - body.spent_inr
+    if available < 1:
+        return {"status": "over_limit", "items": [], "events": [{"event": "BUDGET_FULLY_USED"}], "intent": {}, "usage": {}, "source": "rules",
+                "message": f"Your ₹{body.budget_inr:,} agent budget is fully used by earlier orders, so there's nothing left for me to shop with. "
+                           "Raise it in preferences and I'll get straight back to it.",
+                "choices": [{"label": f"Raise my agent budget to ₹{min(MAX_AGENT_BUDGET, body.spent_inr + 10000):,}",
+                             "budget": min(MAX_AGENT_BUDGET, body.spent_inr + 10000), "send": None}]}
+    question = await asyncio.to_thread(precheck, body.message, available)
     if question:
         return {**question, "intent": {}, "usage": {}, "source": "rules"}
     result = await call_model(body, response, session_id, intent=True)
     state, recommendation = plan_turn(session.get("shopping"), result["intent"], body.message,
-                                      [line.model_dump() for line in body.cart], body.budget_inr, body.preference, body.categories)
+                                      [line.model_dump() for line in body.cart], available, body.preference, body.categories,
+                                      spent=body.spent_inr)
     result["intent"] = recommendation.pop("resolved_intent")
     if session:
         session["shopping"] = state
