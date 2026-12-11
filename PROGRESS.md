@@ -1,5 +1,16 @@
 # Progress
 
+## Friendly replies, over-budget display and locked auto-add (11 Dec 2026, retest round 2)
+
+- Many retest screenshots came from a server started before the earlier fixes; restart the server after pulling changes.
+- Impossible amounts (negative, ₹0, 1e309, "under 5000 but at least 10000") and "Nike but no Nike" are answered by `backend/services/agent_replies.py` before the model is called: no tokens, no "invalid intent" errors, a light-hearted message with real catalog prices, and buttons for the likely next request.
+- "$100" or "50 euros": the agent offers a conversion using the European Central Bank reference rate (Frankfurter service, `backend/services/fx_rates.py`, cached for an hour, 3 s timeout, only the currency pair is sent). The rupee amount is used only if the customer presses the button. With no rate (offline, or `ACCENOVE_FX_LIVE=0`) it asks for a rupee budget. Other currencies are always asked in rupees.
+- Nothing within the limit: the closest products are shown "for reference, not added" with a step-by-step calculation (limit, price, cart, budget, difference) and buttons ("Show phones up to ₹7,999", "Raise my agent budget to ₹83,000"). Raising the budget from a button applies exactly like saving it in preferences, then repeats the request.
+- "Samsung only, no Apple" now means the product type both brands sell (phones), with buttons for other Samsung types. "Nike or Adidas" shows both brands at any budget.
+- Auto-add on: the recommendation list stays visible but locked (checkboxes and quantities disabled), with a hint on how to choose differently. Every list shows "How this fits your budget" (agent items, selection, coupon, total, budget, left over).
+- Request failures show a friendly line; technical detail stays in the activity log.
+- Verification: 179 offline tests (new: rule replies, conversion offer with a stand-in rate, over-budget maths, a route test proving the model is not called for rule-answered requests). Attack suite 25 of 25. Browser check on a practice database with an offline model stand-in, including one live rate lookup. Not re-run against live OpenAI.
+
 ## Budget and constraint fixes from the REC test sheet (11 Dec 2026)
 
 - Price words: "under/below/less than" now exclude the amount (REC-021) while "up to/within" include it (REC-020); spelled-out amounts ("twenty thousand", "one lakh fifty thousand") are understood (REC-026); "20k", "₹20,000", "1 lakh" and "1,00,000" are read the same way.

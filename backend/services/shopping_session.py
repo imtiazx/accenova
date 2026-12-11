@@ -170,12 +170,13 @@ def update_session(previous, intent, message, cart):
         for key in ("target_price", "budget_max", "budget_min", "cheaper_than"):
             state.pop(key, None)
     elif parsed["price_min"] or parsed["price_max"] or parsed["price_target"]:
-        for key in ("target_price", "budget_max", "budget_min"):
+        for key in ("target_price", "budget_max", "budget_min", "budget_strict"):
             state.pop(key, None)
         if parsed["price_target"]:
             state["target_price"] = parsed["price_target"]
         if parsed["price_max"]:
             state["budget_max"] = parsed["price_max"]
+            state["budget_strict"] = parsed["price_strict"]   # "below 7999" is stored as 7998; say it as written
         if parsed["price_min"]:
             state["budget_min"] = parsed["price_min"]
         state["price_is_total"] = parsed["total"]
@@ -254,6 +255,10 @@ def ranking_explanation(preference, ranked, target=None):
                      "value_score": round(p.get("value_score", 0), 1), "premium_score": round(p.get("premium_score", 0), 1),
                      "adjusted_rating": round(p.get("adjusted_rating", 0), 2), "discount_pct": round(p.get("discount_pct", 0)),
                      "savings_inr": p.get("savings_inr")} for p in ranked[:3]]}
+
+
+def plural_noun(noun):
+    return noun if noun.endswith("s") else noun + "s"
 
 
 def target_window(target):
@@ -341,19 +346,20 @@ def recommend_session(state, configured_budget, preference, categories, candidat
             continue
         events.append({"event": "EXACT_MATCH_EMPTY", "stage": index})
     if not selected:
-        message = "I could not find an in-stock match within your limits. Try a different product or adjust your preferences."
+        message = (f"I searched every shelf, but nothing in stock matches \"{query}\" with these filters. "
+                   "Could you loosen one of them, or describe the product another way?")
         # Say what the catalog does have, so the customer knows which limit to change.
         kind = [p for p in pool if p["stock_quantity"] >= quantity and p.get("brand", "").casefold() not in state.get("excluded_brands", [])
                 and (not brands or p["brand"].casefold() in brands)]
         if extra_words and any(extra_words <= product_tokens(p) for p in kind):
             kind = [p for p in kind if extra_words <= product_tokens(p)]
         priced_out = kind and all(p["sale_price_inr"] * unit_count > hard_max for p in kind)
-        if priced_out and not state.get("comparative"):
-            cheapest = min(kind, key=lambda p: p["sale_price_inr"])
-            message = (f"Nothing matching \"{query}\" costs ₹{hard_max:,} or less. The cheapest here is {cheapest['title']} "
-                       f"at ₹{cheapest['sale_price_inr']:,}.")
+        if priced_out and not state.get("comparative") and not target:
+            from backend.services.agent_replies import priced_out as priced_out_reply   # avoids a circular import
+            noun = requested_family or query
+            reply = priced_out_reply(state, query, kind, hard_max, configured_budget, unit_count, noun)
             if extra_words and requested_family and not state.get("_widened"):
-                # "MacBook under 20000": offer other products of the same type that do fit.
+                # "MacBook under 30000": offer other products of the same type that do fit.
                 wider = recommend_session({**state, "query": requested_family, "_widened": True}, configured_budget, preference,
                                           categories, candidate_limit, include_relaxed)
                 if wider.get("items"):
@@ -361,18 +367,22 @@ def recommend_session(state, configured_budget, preference, categories, candidat
                         line["relaxed_constraints"].append({"field": "product_match", "requested": query, "actual": line["title"],
                                                             "explanation": f"Not {query}, but within your limit"})
                         line["match_type"] = "NEAR_MATCH"
-                    wider["message"] = message + f" Here are other {requested_family} options within your limit to review."
-                    wider["confirmation_required"] = True
+                    wider["message"] = (reply["message"].split(" Would you like")[0]
+                                        + f" Meanwhile, here are other {plural_noun(requested_family)} within your limit, if you'd like to compare.")
+                    wider["confirmation_required"] = True   # never auto-added: they are not what was asked for
+                    for key in ("over_limit_items", "choices", "limit_source"):
+                        wider[key] = reply[key]
+                    wider["events"] = wider["events"] + reply["events"]
                     return wider
-                message += f" No other {requested_family} fits that limit either."
-            else:
-                message += " Try a higher limit or a different product."
+                reply["message"] += f" No other {requested_family} fits that limit either."
+            reply["events"] = events + reply["events"]
+            return reply
         if target:
-            message = f"Nothing in this catalog is close to ₹{target:,}. Try a price range or a maximum instead."
+            message = f"Nothing here lands close to ₹{target:,}. Want to try a range instead, like \"{query} between ₹{max(0, target - 2000):,} and ₹{target + 2000:,}\"?"
         elif state.get("comparative") == "alternatives":
-            message = "Those were all the matching products in this catalog."
+            message = "That's everything we stock for this, I'm afraid. Want me to try a related product or a different brand?"
         elif state.get("comparative"):
-            message = "I could not find anything that beats the last suggestion on that. It may already be the best match here."
+            message = "The last suggestion is already the champion on that front. Nothing here beats it, so it may be your best pick!"
         return {"status": "clarification", "message": message, "items": [], "events": events}
     selected.sort(key=lambda pair: (pair[1],) + rank_key(pair[0], preference, target))
     if state.get("distinct") and quantity > 1:

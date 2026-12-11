@@ -180,7 +180,47 @@ def parse_message(text, brands):
     quantity, distinct = parse_quantity(words_to_numbers(text.casefold()))
     return {"preference": parse_preference(text), "price_min": minimum, "price_max": maximum, "price_target": target,
             "price_error": price_error, "brand_conflicts": conflicts,
+            "price_strict": bool(maximum is not None and not re.search(r"\b(?:between|from)\b", text.casefold())
+                                 and re.search(r"\b(?:%s)\b" % STRICT_MAX, text.casefold())),
             "brands": wanted, "excluded_brands": excluded, "brand_replacement": replacement,
             "quantity": quantity, "distinct": distinct, "comparative": parse_comparative(text),
             "total": bool(re.search(r"\b(?:total|altogether|in all|combined|overall)\b", text.casefold())),
             "refinement": is_refinement(text)}
+
+
+FOREIGN = {"usd": "USD", "$": "USD", "dollar": "USD", "dollars": "USD", "eur": "EUR", "€": "EUR", "euro": "EUR", "euros": "EUR"}
+
+
+def parse_foreign_amount(text):
+    """Return (currency, amount, matched_text) for "$100", "100 USD", "€50" or "50 euros"; else None.
+
+    Only US dollars and euros are offered a conversion; other currencies are asked for in rupees.
+    """
+    lowered = text.casefold()
+    before = re.search(r"(\$|€|\busd\b|\beur\b)\s*(\d[\d,]*(?:\.\d+)?)", lowered)
+    after = re.search(r"(\d[\d,]*(?:\.\d+)?)\s*(usd|eur|dollars?|euros?)\b", lowered)
+    if before:
+        currency, number, span = FOREIGN[before.group(1)], before.group(2), before.span()
+    elif after:
+        currency, number, span = FOREIGN[after.group(2)], after.group(1), after.span()
+    else:
+        return None
+    amount = float(number.replace(",", ""))
+    if amount <= 0:
+        return None
+    return currency, amount, text[span[0]:span[1]]
+
+
+PRICE_WORDS = (r"\b(?:under|below|less than|cheaper than|lower than|up ?to|within|at most|max(?:imum)?|no more than|not more than|"
+               r"budget(?: of| is)?|for|above|over|more than|at least|minimum|starting from|around|about|between|and|to|but|only|"
+               r"no|not|except|without|price|priced|rs\.?|inr|rupees?|usd|eur|dollars?|euros?|lakhs?|crores?|k|thousand|minus)\b")
+
+
+def product_words(text, brands=()):
+    """The product part of a message with prices, limits and brand names removed: "phone under -500" -> "phone"."""
+    lowered = words_to_numbers(text.casefold())
+    for brand in brands:
+        lowered = re.sub(r"(?<![a-z0-9])" + re.escape(brand.casefold()) + r"(?![a-z0-9])", " ", lowered)
+    lowered = re.sub(r"[$€£¥₹]|-?\d[\d,.]*(?:e[+-]?\d+)?", " ", lowered)
+    lowered = re.sub(PRICE_WORDS, " ", lowered)
+    return " ".join(re.findall(r"[a-z][a-z'-]*", lowered))

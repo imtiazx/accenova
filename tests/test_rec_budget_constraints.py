@@ -58,7 +58,11 @@ def test_rec020_up_to_is_inclusive(messy):
 def test_rec021_below_excludes_the_boundary_and_says_why(messy):
     result = turn("phone below 7999", "phone", messy)
     assert "GHI-01-011" not in [line["product_id"] for line in result["items"]]
-    assert result["items"] == [] and "₹7,998 or less" in result["message"] and "Galaxy A06" in result["message"]
+    assert result["items"] == [] and result["status"] == "over_limit"
+    assert "below ₹7,999" in result["message"] and "Galaxy A06" in result["message"] and "exactly ₹7,999" in result["message"]
+    closest = result["over_limit_items"][0]
+    assert closest["product_id"] == "GHI-01-011" and "Your limit: below ₹7,999" in closest["calculation"]
+    assert any(c.get("send") == "phone up to ₹7999" for c in result["choices"]), result["choices"]
 
 
 @both
@@ -91,13 +95,14 @@ def test_rec024_bigger_configured_budget_is_used():
 
 
 @pytest.mark.parametrize("message,words", [
-    ("phone for $100", "rupees"), ("phone under -500", "negative"), ("phone under 0", "above ₹0"),
-    ("phone under 1e309", "real price"), ("phone under 5000 but at least 10000", "Which limit")])
+    ("phone for $100", "rupees"), ("phone under -500", "negative"), ("phone under 0", "₹7,999"),
+    ("phone under 1e309", "₹7,999 to ₹149,999"), ("phone under 5000 but at least 10000", "Which limit")])
 @pytest.mark.parametrize("clarify", [False, True], ids=["model-gives-item", "model-asks"])
 def test_rec029_to_033_invalid_amounts_get_a_clear_question(message, words, clarify):
     result = turn(message, "phone", clarify=clarify)
     assert result["status"] == "clarification" and result["items"] == []
     assert words in result["message"]
+    assert result["choices"] and "OpenAI" not in result["message"] and "invalid" not in result["message"].casefold()
 
 
 def test_rec034_brand_wanted_and_refused_asks():
@@ -107,10 +112,17 @@ def test_rec034_brand_wanted_and_refused_asks():
 
 
 @pytest.mark.parametrize("clarify", [False, True], ids=["model-gives-brand", "model-asks"])
-def test_rec035_brand_only_shows_that_brand_and_asks_type(clarify):
+def test_rec035_brand_and_rival_means_phones(clarify):
     result = turn("Samsung only, no Apple", "Samsung", brand="Samsung", clarify=clarify)
     assert result["items"] and {CATALOG[l["product_id"]]["brand"] for l in result["items"]} == {"Samsung"}
     assert all(p <= CONFIGURED for p in prices(result))
+    assert all("smartphone" in k for k in kinds(result)) and "phones" in result["message"]
+    assert result["choices"] and all(c["send"].startswith("Samsung ") for c in result["choices"])
+
+
+def test_rec035_brand_alone_shows_range_and_asks_type():
+    result = turn("Samsung only", "Samsung", brand="Samsung", clarify=True)
+    assert result["items"] and {CATALOG[l["product_id"]]["brand"] for l in result["items"]} == {"Samsung"}
     assert "type of product" in result["message"]
 
 
@@ -142,6 +154,7 @@ def test_rec039_macbook_beyond_cap_is_explained_without_substitution():
     result = turn("MacBook under 20000", "MacBook", configured=25000)
     assert "MacBook Air M2" in result["message"] and "₹74,999" in result["message"]
     assert result["items"] == [] and "No other laptop fits" in result["message"]
+    assert result["status"] == "over_limit" and result["over_limit_items"]
 
 
 def test_rec039_other_laptops_offered_when_they_fit():
@@ -152,7 +165,10 @@ def test_rec039_other_laptops_offered_when_they_fit():
 
 def test_rec040_premium_laptop_under_1000_explains_and_offers_no_accessories():
     result = turn("premium laptop under 1000", "premium laptop")
-    assert result["items"] == [] and "₹999" in result["message"] and "₹28,999" in result["message"]
+    assert result["items"] == [] and "₹1,000 for a premium laptop" in result["message"] and "₹28,999" in result["message"]
+    assert result["over_limit_items"][0]["title"] == "Acer Aspire Lite"
+    raise_choice = next(c for c in result["choices"] if c.get("budget"))
+    assert raise_choice["budget"] == 29000
 
 
 def test_rec041_remaining_budget_is_respected():
@@ -161,3 +177,63 @@ def test_rec041_remaining_budget_is_respected():
     intent["update"]["cart_reference"] = "remaining"
     result = plan_turn(None, intent, "Add headphones with my remaining budget, under 3000", cart, CONFIGURED, "best_value", [])[1]
     assert result["items"] and all(p <= 2001 for p in prices(result))
+
+
+def test_rec034_brand_conflict_offers_both_readings():
+    result = turn("Nike shoes but no Nike", "shoes", brand="Nike")
+    assert [c["send"] for c in result["choices"]] == ["Nike shoes", "shoes except Nike"]
+
+
+def test_rec029_dollars_converted_only_as_an_offer():
+    from backend.services.recommendation_service import plan_turn as plan
+    result = plan(None, model("phone"), "phone for $100", [], CONFIGURED, "best_value", [], fx=lambda c: (90.0, "2026-12-10"))[1]
+    assert result["items"] == [] and "₹9,000" in result["message"] and "2026-12-10" in result["message"]
+    assert result["choices"][0]["send"] == "phone for ₹9000"
+    followup = turn(result["choices"][0]["send"], "phone")
+    assert followup["status"] == "ready" and all(p <= 9000 for p in prices(followup))
+
+
+def test_rec029_other_currencies_are_asked_in_rupees():
+    from backend.services.recommendation_service import plan_turn as plan
+    result = plan(None, model("phone"), "phone under 80 pounds", [], CONFIGURED, "best_value", [], fx=lambda c: (90.0, "x"))[1]
+    assert "rupees" in result["message"] and "₹" not in result["choices"][0]["label"][:2]
+
+
+def test_over_configured_budget_is_shown_with_the_maths_not_added():
+    cart = [{"product_id": "GHI-01-011", "quantity": 1}]
+    result = plan_turn(None, model("MacBook", brand="Apple"), "now add apple macbook", cart, 34448, "best_value", [])[1]
+    # The MacBook is shown with the maths; other laptops that fit are offered for review, never auto-added.
+    assert result["confirmation_required"] and all(p <= 34448 for p in prices(result))
+    assert all("laptop" in k for k in kinds(result)) and "Meanwhile" in result["message"]
+    steps = result["over_limit_items"][0]["calculation"]
+    assert steps == ["Apple MacBook Air M2: ₹74,999", "Already in your cart: ₹7,999", "Together: ₹82,998",
+                     "Your agent budget: ₹34,448", "Over by: ₹48,550"]
+    assert next(c for c in result["choices"] if c.get("budget"))["budget"] == 83000
+
+
+def test_nike_or_adidas_always_shows_both_brands():
+    for budget in (10000, 100000):
+        result = turn("Nike or Adidas running shoes", "running shoes", brand="Adidas", configured=budget)
+        assert {CATALOG[l["product_id"]]["brand"] for l in result["items"]} == {"Nike", "Adidas"}
+
+
+def test_route_answers_impossible_prices_without_calling_the_model(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend import main
+
+    class NoModel:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError("the model must not be called for a rule-answered request")
+
+    monkeypatch.setattr(main, "CHECKOUT_DB", tmp_path / "route.sqlite3")
+    monkeypatch.setattr(main, "AsyncOpenAI", NoModel)
+    client = TestClient(main.app, base_url="http://localhost")
+    headers = {"x-accenove-demo": "1"}
+    assert client.post("/api/demo/sign-in", headers=headers, json={
+        "username": "rules_shopper", "password": "synthetic-test-password", "create_account": True}).status_code == 200
+    for message in ("phone under -500", "phone under 0", "phone under 1e309", "Nike shoes but no Nike",
+                    "phone under 5000 but at least 10000", "phone for $100"):
+        response = client.post("/api/agent/recommend", headers=headers, json={
+            "message": message, "budget_inr": 10000, "preference": "best_value", "categories": [], "cart": []})
+        body = response.json()
+        assert response.status_code == 200 and body["source"] == "rules" and body["items"] == [] and body["choices"], message

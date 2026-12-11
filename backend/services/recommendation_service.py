@@ -5,7 +5,8 @@ from backend.catalog.repository import load_catalog
 from backend.catalog.search import infer_category, query_tokens, search_products
 from backend.catalog.ranking import rank_products
 from backend.services.request_parser import parse_message, parse_preference
-from backend.services.shopping_session import item_family, recommend_session, update_session
+from backend.services.agent_replies import plural, precheck
+from backend.services.shopping_session import catalog_family, item_family, recommend_session, update_session
 
 MAX_AGENT_BUDGET = 200000   # ₹2,00,000 demo ceiling, matching the wallet budget maximum
 ALTERNATIVES_SHOWN = 4
@@ -338,24 +339,7 @@ def recommend(intent, configured_budget, preference=None, categories=None, _allo
     return {"alternatives": alternatives, "status": "ready", "message": "These catalog items are ready for your review. No payment is made.", "items": lines, "total_inr": total, "budget_inr": limit, "remaining_inr": round(limit-total, 2)}
 
 
-PRICE_ERRORS = {
-    "other_currency": "I can only shop in Indian rupees, and I won't guess an exchange rate. What is your budget in ₹?",
-    "scientific": "That amount doesn't look like a real price. Please give your budget in rupees, for example ₹20,000.",
-    "negative": "A price limit can't be negative. Please give a budget above ₹0.",
-    "zero": "Nothing in the catalog is priced at ₹0 or less. Please give a budget above ₹0.",
-    "too_large": "That amount is far above anything in this catalog. Please give a realistic budget in rupees.",
-}
-
-
-def _price_problem(parsed):
-    error = parsed["price_error"]
-    if error == "conflicting_bounds":
-        return (f"You asked for under ₹{parsed['price_max'] + 1:,} but at least ₹{parsed['price_min']:,}, and no price fits both. "
-                "Which limit should I use?")
-    return PRICE_ERRORS.get(error)
-
-
-def plan_turn(previous_state, model_intent, message, cart, configured_budget, preference, categories):
+def plan_turn(previous_state, model_intent, message, cart, configured_budget, preference, categories, fx=None):
     """One agent turn after the model has answered: returns (new session state, recommendation).
 
     The model's intent is cleaned up deterministically (themed sets, "X and Y" pairs), merged
@@ -365,14 +349,9 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
     """
     products = load_catalog()
     parsed = parse_message(message, {p.get("brand", "") for p in products})
-    question = _price_problem(parsed) if parsed["price_error"] else None
-    if not question and parsed["brand_conflicts"]:
-        names = ", ".join(parsed["brand_conflicts"])
-        question = f"You asked for {names} and also said no {names}. Should I show {names} products, or everything except {names}?"
+    question = precheck(message, configured_budget, fx=fx)
     if question:
-        return dict(previous_state or {}), {"status": "clarification", "message": question, "items": [],
-                                            "events": [{"event": "CLARIFICATION_REQUIRED", "reason": parsed["price_error"] or "brand_conflict"}],
-                                            "resolved_intent": model_intent}
+        return dict(previous_state or {}), {**question, "resolved_intent": model_intent}
     intent, optional_from = expand_theme(model_intent, message)
     intent = split_compound_items(intent)
     intent = _brand_alternatives_as_one_item(intent, parsed)
@@ -382,8 +361,9 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
     if parsed["brands"] and (not items or all(query_tokens(i["query"]) <= brand_words for i in items)) and not parsed["refinement"]:
         # "Samsung only, no Apple": no product type named, so show that brand's range and ask.
         brand_only = True
+        kind = brand_rival_family(parsed["brands"][0], parsed["excluded_brands"], products)
         intent = {**intent, "clarification_needed": False, "clarification_question": None,
-                  "requested_items": [{"query": parsed["brands"][0], "quantity": 1, "brand_preference": parsed["brands"][0], "category_hint": None}]}
+                  "requested_items": [{"query": kind or parsed["brands"][0], "quantity": 1, "brand_preference": parsed["brands"][0], "category_hint": None}]}
         items = intent["requested_items"]
     state = update_session(previous_state, intent, message, cart)
     note = ""
@@ -405,8 +385,16 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
         recommendation = recommend(intent, configured_budget, preference, categories, _allow_alternative=False,
                                    excluded_brands=state.get("excluded_brands", []))
     if brand_only and recommendation.get("items"):
-        recommendation["message"] = (f"Here is the {parsed['brands'][0]} range in this catalog. "
-                                     "Tell me the type of product you want and I'll narrow it down. ") + recommendation["message"]
+        brand = parsed["brands"][0]
+        kind = intent["requested_items"][0]["query"]
+        if kind != brand:
+            rival = ", ".join(b.title() for b in parsed["excluded_brands"])
+            recommendation["message"] = (f"Team {brand} it is! Since you ruled out {rival}, I've assumed you mean {plural(kind)}. ") + recommendation["message"]
+            others = sorted({catalog_family(p) for p in products if p.get("brand") == brand} - {kind, None})
+            recommendation["choices"] = [{"label": f"{brand} {plural(o)} instead", "send": f"{brand} {o}"} for o in others[:4]]
+        else:
+            recommendation["message"] = (f"Here is the {brand} range in this catalog. "
+                                         "Tell me the type of product you want and I'll narrow it down. ") + recommendation["message"]
     if note:
         recommendation["message"] = recommendation.get("message", "") + note
         recommendation["capped_by_configured_budget"] = True
@@ -431,3 +419,18 @@ def _brand_alternatives_as_one_item(intent, parsed):
         return intent
     query = " ".join(w for w in re.findall(r"[a-z0-9]+", items[0]["query"].casefold()) if not query_tokens(w) <= brand_words or not query_tokens(w))
     return {**intent, "requested_items": [{**items[0], "query": query or items[0]["query"], "brand_preference": None}]}
+
+
+def brand_rival_family(brand, rivals, products):
+    """"Samsung only, no Apple": the product type both brands sell most of (phones), else None."""
+    if not rivals:
+        return None
+    counts = {}
+    for p in products:
+        kind = catalog_family(p)
+        if kind and p.get("brand") == brand:
+            counts.setdefault(kind, [0, 0])[0] += 1
+        if kind and p.get("brand", "").casefold() in rivals:
+            counts.setdefault(kind, [0, 0])[1] += 1
+    shared = [(min(a, b), a, kind) for kind, (a, b) in counts.items() if a and b]
+    return max(shared)[2] if shared else None

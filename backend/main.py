@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from backend.config import settings
 from backend.agent.shopping_agent import INSTRUCTIONS, CHAT_INSTRUCTIONS, response_format, validate_intent
+from backend.services.agent_replies import precheck
 from backend.services.recommendation_service import MAX_AGENT_BUDGET, plan_turn
 from backend.services import checkout_foundation as foundation
 from backend.security import checkout_security as security
@@ -349,9 +350,12 @@ def log_agent_turn(customer_id, result, started, failure=None):
             security.audit(db, "agent_model", "failed", "AGENT_REQUEST_FAILED", customer_id, actor="agent", error=str(failure), duration_ms=elapsed)
             return
         intent = result.get("intent", {})
-        security.audit(db, "agent_model", "completed", "INTENT_EXTRACTED", customer_id, actor="agent",
-                       items=[i.get("query") for i in intent.get("requested_items", [])],
-                       total_tokens=result.get("usage", {}).get("total_tokens"))
+        if result.get("source") == "rules":
+            security.audit(db, "agent_rules", "completed", "ANSWERED_WITHOUT_MODEL", customer_id, actor="agent")
+        else:
+            security.audit(db, "agent_model", "completed", "INTENT_EXTRACTED", customer_id, actor="agent",
+                           items=[i.get("query") for i in intent.get("requested_items", [])],
+                           total_tokens=result.get("usage", {}).get("total_tokens"))
         for event in result.get("events", []):
             name = event.get("event", "EVENT")
             detail = {("search_" + k if k == "stage" else k): v for k, v in event.items() if k != "event"}
@@ -364,6 +368,11 @@ def log_agent_turn(customer_id, result, started, failure=None):
 async def recommend_turn(body, response, session_id, session):
     """Keep model context and the resulting state update in the same session turn."""
     response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
+    # Prices that cannot be a budget and self-contradicting brands are answered by fixed rules
+    # before any model call: no tokens are spent and the model cannot reinterpret them.
+    question = await asyncio.to_thread(precheck, body.message, body.budget_inr)
+    if question:
+        return {**question, "intent": {}, "usage": {}, "source": "rules"}
     result = await call_model(body, response, session_id, intent=True)
     state, recommendation = plan_turn(session.get("shopping"), result["intent"], body.message,
                                       [line.model_dump() for line in body.cart], body.budget_inr, body.preference, body.categories)
@@ -417,7 +426,7 @@ async def call_model(body, response, accenove_session, intent):
             try:
                 parsed = validate_intent(result.output_text)
             except (ValidationError, ValueError, TypeError):
-                raise HTTPException(502, "OpenAI returned an invalid or incomplete shopping intent.")
+                raise HTTPException(502, "I didn't quite catch that. Could you say it another way, for example \"running shoes under ₹5,000\"?")
             data = parsed.model_dump()
             if data["clarification_question"]:
                 data["clarification_question"] = clean_agent_text(data["clarification_question"])

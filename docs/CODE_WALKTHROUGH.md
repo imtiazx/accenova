@@ -1,5 +1,15 @@
 # Backend walkthrough
 
+## Friendly replies and over-budget display
+
+**agent_replies.py (new).** `precheck(message, budget)` runs in the route before the model: another currency, negative, zero, absurd or conflicting amounts, and a brand both wanted and refused get a fixed, friendly question with `choices` (buttons that send a new message). `priced_out(...)` is used by `recommend_session` when matching products exist but none fits: it returns `over_limit_items` with a `calculation` list and buttons, including an optional budget raise the customer must press.
+
+**fx_rates.py (new).** `inr_rate("USD")` reads the European Central Bank reference rate from the Frankfurter service with a short timeout and a one-hour cache; any failure returns None. Turn off with `ACCENOVE_FX_LIVE=0`; tests do this in `tests/conftest.py`.
+
+**workspace.js.** `showAgentReply` draws the reference products and buttons; pressing one calls `sendAsCustomer` (and, for a budget button, applies the budget like the preferences dialog). `budgetSteps` adds the budget maths to each list; with auto-add on, `addRecommendations(true)` keeps the list locked instead of archiving it. `withContext` joins a bare amount ("under 9000") to the product words of a rule-answered question.
+
+**Security.** No change to checkout. Buttons cannot add to the cart or pay; a budget raise is the customer's own action and the server still validates the cart against the confirmed budget.
+
 ## Ranking from the customer's words, budget choices and profile
 
 **request_parser.py (new).** `parse_message(text, brands)` returns the ranking preference, minimum/maximum/target price, wanted and excluded brands, quantity, "different", a follow-up type (cheaper, better rated, more premium, alternatives) and whether the message is a refinement. Pure functions, no model calls; numbers must appear in the text, so a limit can never be invented.

@@ -1,0 +1,193 @@
+"""Friendly, deterministic replies for requests the agent must not guess at.
+
+Two kinds of reply live here:
+
+* precheck(): runs before the model is called. Prices that cannot be a budget (another currency,
+  negative, zero, absurdly large, impossible ranges) and a brand that is both wanted and refused
+  get a warm, lightly humorous question with buttons. No model tokens are spent and nothing is
+  searched or added.
+* priced_out(): runs after the catalog search when matching products exist but none fits the
+  limit. It shows real catalog numbers, the step-by-step calculation, and buttons to raise the
+  budget or widen the search. Products shown this way are never selectable or added.
+
+Every number in these replies comes from the catalog file or the customer's own message.
+Button "choices" only send a new message or ask to change the budget setting; the browser
+applies them after the customer presses one, and the server re-checks everything as usual.
+"""
+from backend.catalog.repository import load_catalog
+from backend.services.fx_rates import inr_rate
+from backend.services.request_parser import parse_brands, parse_foreign_amount, parse_prices, product_words
+
+MAX_BUDGET = 200000
+CURRENCY_NAMES = {"USD": "dollars", "EUR": "euros"}
+
+
+def plural(noun):
+    return noun if noun.endswith("s") else noun + "s"
+
+
+def matching_products(noun):
+    """In-stock catalog products for a product phrase, by product type when one is known."""
+    from backend.services.recommendation_service import find_candidates
+    from backend.services.shopping_session import catalog_family, item_family
+    products = [p for p in load_catalog() if p["stock_quantity"] > 0]
+    kind = item_family(noun) if noun else None
+    if kind:
+        return [p for p in products if catalog_family(p) == kind]
+    if not noun:
+        return []
+    scored, _ = find_candidates(products, {"query": noun, "quantity": 1, "category_hint": None})
+    return [p for p, _ in scored]
+
+
+def price_span(noun):
+    """(cheapest product, priciest product) for the phrase, or (None, None)."""
+    found = matching_products(noun)
+    if not found:
+        return None, None
+    return min(found, key=lambda p: p["sale_price_inr"]), max(found, key=lambda p: p["sale_price_inr"])
+
+
+def budget_choices(noun, configured_budget):
+    noun = noun or "products"
+    return [{"label": f"Show {plural(noun)} under ₹{configured_budget:,}", "send": f"{noun} under ₹{configured_budget}"},
+            {"label": f"Show the cheapest {plural(noun)}", "send": f"cheapest {noun}"}]
+
+
+def reply(message, choices, reason, context=""):
+    # context: the product words, so a typed answer ("under 9000") is read together with "phone".
+    return {"status": "clarification", "message": message, "items": [], "choices": choices, "context": context,
+            "events": [{"event": "CLARIFICATION_REQUIRED", "reason": reason}]}
+
+
+def precheck(message, configured_budget, fx=None):
+    """Return a reply for a request that needs the customer's answer first, else None."""
+    fx = fx or inr_rate
+    found = _precheck(message, configured_budget, fx)
+    if found:
+        found["context"] = product_words(message, {p.get("brand", "") for p in load_catalog()} - {""})
+    return found
+
+
+def _precheck(message, configured_budget, fx):
+    brands = {p.get("brand", "") for p in load_catalog()} - {""}
+    noun = product_words(message, brands)
+    label = noun or "products"
+    _, _, _, error = parse_prices(message)
+    cheapest, priciest = price_span(noun)
+    start = f" {plural(label).capitalize()} here start at ₹{cheapest['sale_price_inr']:,} ({cheapest['title']})." if cheapest else ""
+
+    if error == "other_currency":
+        foreign = parse_foreign_amount(message)
+        rate = fx(foreign[0]) if foreign else None
+        if rate:
+            currency, amount, written = foreign
+            inr = int(round(amount * rate[0]))
+            return reply(f"Looks like you're shopping in {CURRENCY_NAMES[currency]}! I work in rupees, so I checked today's "
+                         f"reference rate: 1 {currency} = ₹{rate[0]:,.2f} (European Central Bank, {rate[1]}). That makes {written} "
+                         f"about ₹{inr:,}. Shall I use ₹{inr:,} as your limit?",
+                         [{"label": f"Yes, use ₹{inr:,}", "send": message.replace(written, f"₹{inr}")},
+                          {"label": "I'll type a rupee amount", "focus": True}], "foreign_currency_converted")
+        return reply("I shop in Indian rupees only, and I'd rather not guess an exchange rate with your money. "
+                     f"What's your budget in ₹? For example, \"{label} under ₹{configured_budget:,}\".",
+                     budget_choices(noun, configured_budget), "foreign_currency")
+    if error == "negative":
+        return reply(f"A negative budget would mean I pay you to take the {label}. Tempting, but our accounts team said no!"
+                     + start + " Shall I look within your budget instead?", budget_choices(noun, configured_budget), "negative_price")
+    if error == "zero":
+        return reply("₹0 is my favourite price too, but even the gift wrap here costs something." + start
+                     + " Want me to find the best value within your budget?", budget_choices(noun, configured_budget), "zero_price")
+    if error in {"scientific", "too_large"}:
+        span = (f" For a sense of scale, {plural(label)} here range from ₹{cheapest['sale_price_inr']:,} to "
+                f"₹{priciest['sale_price_inr']:,}.") if cheapest else ""
+        return reply("That number has more zeros than our whole warehouse! Let's keep it to real rupees." + span
+                     + " Where should I look?", budget_choices(noun, configured_budget), "unrealistic_price")
+    if error == "conflicting_bounds":
+        minimum, maximum, _, _ = parse_prices(message)
+        return reply(f"Under ₹{maximum + 1:,} but at least ₹{minimum:,}? That price range only exists with a time machine. "
+                     "Which limit should I go with?",
+                     [{"label": f"Under ₹{maximum + 1:,}", "send": f"{label} under ₹{maximum + 1}"},
+                      {"label": f"₹{minimum:,} or more", "send": f"{label} at least ₹{minimum}"}], "conflicting_prices")
+    _, _, _, conflicts = parse_brands(message, brands)
+    if conflicts:
+        brand = conflicts[0]
+        return reply(f"{brand}, but no {brand}? Even I can't square that one! Which did you mean?",
+                     [{"label": f"Show {brand} {plural(label)}", "send": f"{brand} {label}"},
+                      {"label": f"Show {plural(label)} except {brand}", "send": f"{label} except {brand}"}], "brand_conflict")
+    return None
+
+
+def priced_out(state, query, matches, hard_max, configured_budget, unit_count, noun):
+    """Matching products exist but none fits the limit: explain with real numbers and offer next steps."""
+    cart_total = sum(x["unit_price_inr"] * x["quantity"] for x in state.get("cart", []))
+    stated = state.get("budget_max")
+    if state.get("remaining_budget"):
+        source = "remaining"
+    elif stated is not None and stated < configured_budget:
+        source = "message"
+    else:
+        source = "configured"
+    noun = noun or query
+    phrase = product_words(query) or noun        # what to search for again, without the old price words
+    closest = sorted(matches, key=lambda p: p["sale_price_inr"])[:2]
+    top = closest[0]
+    price = top["sale_price_inr"] * unit_count
+    shown = []
+    for p in closest:
+        line_price = p["sale_price_inr"] * unit_count
+        if source == "message":
+            strict = bool(state.get("budget_strict"))
+            written = hard_max + 1 if strict else hard_max
+            over = line_price - written
+            steps = [f"Your limit: {'below' if strict else 'up to'} ₹{written:,}", f"{p['title']}: ₹{line_price:,}",
+                     f"Over by: ₹{over:,}" if over > 0 else "Exactly the limit, so not below it"]
+        else:
+            together = line_price + cart_total
+            steps = [f"{p['title']}: ₹{line_price:,}"]
+            if cart_total:
+                steps += [f"Already in your cart: ₹{cart_total:,}", f"Together: ₹{together:,}"]
+            steps += [f"Your agent budget: ₹{configured_budget:,}", f"Over by: ₹{together - configured_budget:,}"]
+        shown.append({"product_id": p["product_id"], "title": p["title"], "quantity": unit_count, "unit_price_inr": p["sale_price_inr"],
+                      "calculation": steps})
+
+    choices = []
+    needed = price + (cart_total if source != "message" else 0)
+    raise_to = min(MAX_BUDGET, -(-needed // 1000) * 1000)
+    if source == "message":
+        strict = bool(state.get("budget_strict"))
+        written = hard_max + 1 if strict else hard_max          # the amount as the customer typed it
+        gap = price - written
+        if written * 10 <= price:
+            message = (f"₹{written:,} for {_article(query)}? I admire the optimism! "
+                       f"The most affordable {noun} here is {top['title']} at ₹{price:,}.")
+        elif gap == 0:
+            message = (f"I couldn't find any {plural(noun)} below ₹{written:,}. The closest match is {top['title']} "
+                       f"at exactly ₹{price:,}, right on your limit.")
+        elif gap <= max(50, written * 0.05):
+            message = f"So close! {top['title']} is ₹{price:,}, just ₹{gap:,} above your limit."
+        else:
+            message = (f"{plural(noun).capitalize()} are playing hard to get {'below' if strict else 'within'} ₹{written:,}. "
+                       f"The most affordable one here is {top['title']} at ₹{price:,}.")
+        if price <= configured_budget:
+            choices.append({"label": f"Show {plural(noun)} up to ₹{price:,}", "send": f"{phrase} up to ₹{price}"})
+        elif needed <= MAX_BUDGET:
+            choices.append({"label": f"Raise my budget to ₹{raise_to:,} and show it", "budget": raise_to, "send": f"{phrase} up to ₹{price}"})
+        message += " Would you like to stretch a little?"
+    else:
+        left = max(0, configured_budget - cart_total) if source == "remaining" else configured_budget
+        message = (f"Good news: {top['title']} is in stock at ₹{price:,}. The catch: your agent budget is ₹{configured_budget:,}"
+                   + (f" and your cart already has ₹{cart_total:,}" if cart_total else "")
+                   + ", so I can't add it yet. Here's the maths. Nothing has been added.")
+        if needed <= MAX_BUDGET:
+            choices.append({"label": f"Raise my agent budget to ₹{raise_to:,}", "budget": raise_to, "send": None})
+        else:
+            message += f" It's above the ₹{MAX_BUDGET:,} maximum budget for this demo."
+        if left > 0:
+            choices.append({"label": f"Show {plural(noun)} within ₹{left:,}", "send": f"{noun} up to ₹{left}"})
+    choices.append({"label": "Something else", "focus": True})
+    return {"status": "over_limit", "message": message, "items": [], "over_limit_items": shown, "limit_source": source,
+            "choices": choices, "events": [{"event": "PRICED_OUT", "limit_inr": hard_max, "closest_price_inr": price, "limit_source": source}]}
+
+
+def _article(phrase):
+    return ("an " if phrase[:1].lower() in "aeiou" else "a ") + phrase

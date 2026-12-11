@@ -83,7 +83,7 @@ function renderActivity(){ $('ws-activity').innerHTML=ws.events.length ? ws.even
 // Derive workspace totals from the same cart and catalog prices used by the storefront.
 function totals(){let count=0,subtotal=0,mrp=0;const categoriesTotal={};for(const [id,qty] of cart){const p=byId(id);if(!p)continue;count+=qty;subtotal+=p.sale_price_inr*qty;mrp+=p.mrp_inr*qty;categoriesTotal[p.category]=(categoriesTotal[p.category]||0)+p.sale_price_inr*qty;}const discount=couponDiscount(subtotal);return {count,subtotal,mrp,discount,total:Math.max(0,subtotal-discount),categoriesTotal};}
 // Selected recommendations are a separate preview and do not enter the cart automatically.
-function projected(){return ws.recommendations.reduce((sum,r)=>sum+(r.selected ? byId(r.id).sale_price_inr*r.qty : 0),0);}
+function projected(){if(ws.recommendationsLocked)return 0;return ws.recommendations.reduce((sum,r)=>sum+(r.selected ? byId(r.id).sale_price_inr*r.qty : 0),0);}
 // Refresh budget, bag, coupon and breakdown displays from the current shared state.
 function renderWorkspace(){const t=totals(), percent=t.total/ws.budget*100; $('ws-summary').textContent=`${money(ws.budget)} · ${ws.preference}`; $('ws-bag').innerHTML=`<div class="spend"><span>Budget ${money(ws.budget)}</span><h3>${money(t.total)}</h3><p>${money(ws.budget-t.total)} remaining · ${percent.toFixed(1)}% used</p><div class="progress"><i style="width:${Math.min(100,percent)}%"></i></div><p class="${percent>=100?'warning':''}">${percent>100?'Budget exceeded':percent>=80?'Approaching your budget':'Within your configured budget'} · ${t.count} items · ${money(t.mrp-t.total)} saved</p></div><p class="muted">Selected recommendations awaiting confirmation: ${money(projected())}</p>${[...cart].map(([id,qty])=>{const p=byId(id);return `<div class="ws-item"><span class="ws-thumb">${icons[p.category]||''}</span><div><strong>${productLink(p)}</strong><p>${sourceLabel(id)}</p><p>${money(p.sale_price_inr)} each</p><button data-minus="${escapeHTML(id)}">−</button> ${qty} <button data-plus="${escapeHTML(id)}" ${qty>=p.stock_quantity?'disabled':''}>+</button> <button data-remove="${escapeHTML(id)}">Remove</button></div></div>`;}).join('')||'<p class="muted">Your cart is empty.</p>'}<div class="breakdown"><strong>Spend by category</strong>${Object.entries(t.categoriesTotal).map(([name,value])=>`<div><span>${escapeHTML(name)}</span><b>${money(value)}</b></div>`).join('')||'<p class="muted">Add an item to see your distribution.</p>'}</div><div class="coupon-box"><strong>ACCENOVA</strong><p>Synthetic promotion: 10% off sale subtotal, capped at ₹1,000. Automatically applied.</p></div><div class="breakdown"><div><span>Original MRP</span><b>${money(t.mrp)}</b></div><div><span>Product discounts</span><b>− ${money(t.mrp-t.subtotal)}</b></div><div><span>Sale subtotal</span><b>${money(t.subtotal)}</b></div><div><span>Coupon discount</span><b>− ${money(t.discount)}</b></div><div><span>Final payable amount</span><b>${money(t.total)}</b></div><div><span>Total savings</span><b>${money(t.mrp-t.total)}</b></div></div><button id="ws-review">Review cart and check out</button><p class="fine">No payment will be made without your explicit approval.</p>`; renderRecommendations(); renderActivity();}
 // Render fixed catalog examples with selection and stock-limited quantity controls.
@@ -96,7 +96,18 @@ function rankingHelp(ranking){
   const rows=ranking.top.map((t,i)=>`<tr><td>${i+1}. ${escapeHTML(t.title)}</td><td>${money(t.price_inr)}</td><td>${fmt(t.value_score)}</td><td>${fmt(t.premium_score)}</td><td>${fmt(t.adjusted_rating,2)}</td><td>${fmt(t.discount_pct,0)}%</td><td>${money(t.savings_inr||0)}</td></tr>`).join('');
   return `<span class="rank-help" tabindex="0" aria-label="How these were ranked">?<span class="rank-tip" role="tooltip"><strong>Ranked for ${escapeHTML(ranking.label)}</strong><span>${escapeHTML(ranking.rule)}</span><table><thead><tr><th>Top 3</th><th>Price</th><th>Value</th><th>Premium</th><th>Rating</th><th>Off</th><th>Save</th></tr></thead><tbody>${rows}</tbody></table><span class="fine">Scores come from the synthetic catalog (0 to 100). Rating is weighted by verified reviews.</span></span></span>`;
 }
-function renderRecommendations(){const area=$('ws-recommendations');if(!ws.recommendations.length){area.innerHTML='';return;}area.innerHTML=`<div class="recommendations"><div class="rec-head"><strong> Accenove · catalog recommendations</strong>${rankingHelp(ws.ranking)}</div><p class="muted">${escapeHTML(ws.recommendationNotice||'Review the catalog products before adding them.')}</p><button data-select="all">Select all</button> <button data-select="none">Deselect all</button>${ws.recommendations.map(r=>{const p=byId(r.id);const saving=p.mrp_inr-p.sale_price_inr;return `<div class="recommendation"><label><input type="checkbox" data-rec-check="${escapeHTML(r.id)}" ${r.selected?'checked':''} aria-label="Select ${escapeHTML(p.title)}"> <span class="ws-thumb">${icons[p.category]||''}</span> <strong>${productLink(p)}</strong>${r.alternative?' <span class="muted">· other option</span>':''}</label><p>${escapeHTML(p.brand)} · ${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del> · ★ ${p.rating}</p>${p.discount_pct>=1&&ws.ranking?.preference!=='maximum_savings'?`<p class="rec-saving">${Math.round(p.discount_pct)}% off · you save ${money(saving)}</p>`:''}${r.reason?`<p class="rec-reason">${escapeHTML(r.reason)}</p>`:''}<p class="rec-match">${escapeHTML(MATCH_LABELS[r.matchType]||'Matches your request')}${r.relaxed.length?' · '+escapeHTML(r.relaxed.map(x=>x.explanation).join('; ')):''}</p><label>Quantity <input type="number" min="1" max="${p.stock_quantity}" value="${r.qty}" data-rec-qty="${escapeHTML(r.id)}"></label></div>`;}).join('')}<p>Selected sale subtotal: <strong>${money(projected())}</strong></p><button id="ws-add-selected">Confirm selected items</button> <button id="ws-cancel-selected" type="button">Cancel recommendations</button></div>`;}
+const LOCKED_HINT='Auto-add is on, so I added these for you. To pick different items, turn off "Add recommended products directly to cart" in preferences, then send your request again.';
+// Step-by-step budget maths for the current selection, using the same coupon rule as the cart.
+function budgetSteps(){
+  const chosen=ws.recommendations.filter(r=>r.selected);
+  let before=0;for(const [id,c] of cartSources){const p=byId(id);if(p)before+=p.sale_price_inr*c.agent;}
+  const picked=chosen.reduce((sum,r)=>sum+byId(r.id).sale_price_inr*r.qty,0);
+  if(ws.recommendationsLocked)before-=picked;   // already in the cart: do not count twice
+  const subtotal=before+picked, coupon=couponDiscount(subtotal), total=subtotal-coupon, left=ws.budget-total;
+  const rows=[[ 'Agent items already in your cart',money(before)],[ws.recommendationsLocked?'Added now':'Selected now',`+ ${money(picked)}`],['ACCENOVA coupon',`− ${money(coupon)}`],['Agent cart total',`= ${money(total)}`],['Your agent budget',money(ws.budget)],[left>=0?'Left after this':'Over budget by',money(Math.abs(left))]];
+  return `<details class="budget-steps" open><summary>How this fits your budget</summary>${rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</details>`;
+}
+function renderRecommendations(){const area=$('ws-recommendations');if(!ws.recommendations.length){area.innerHTML='';return;}const locked=!!ws.recommendationsLocked;area.innerHTML=`<div class="recommendations${locked?' locked':''}" ${locked?`title="${escapeHTML(LOCKED_HINT)}"`:''}><div class="rec-head"><strong> Accenove · ${locked?'added to your cart':'catalog recommendations'}</strong>${rankingHelp(ws.ranking)}</div><p class="muted">${escapeHTML(ws.recommendationNotice||'Review the catalog products before adding them.')}</p>${locked?`<p class="locked-hint">🔒 ${escapeHTML(LOCKED_HINT)}</p>`:'<button data-select="all">Select all</button> <button data-select="none">Deselect all</button>'}${ws.recommendations.map(r=>{const p=byId(r.id);const saving=p.mrp_inr-p.sale_price_inr;return `<div class="recommendation"><label><input type="checkbox" data-rec-check="${escapeHTML(r.id)}" ${r.selected?'checked':''} ${locked?'disabled':''} aria-label="Select ${escapeHTML(p.title)}"> <span class="ws-thumb">${icons[p.category]||''}</span> <strong>${productLink(p)}</strong>${r.alternative?' <span class="muted">· other option</span>':''}</label><p>${escapeHTML(p.brand)} · ${money(p.sale_price_inr)} <del>${money(p.mrp_inr)}</del> · ★ ${p.rating}</p>${p.discount_pct>=1&&ws.ranking?.preference!=='maximum_savings'?`<p class="rec-saving">${Math.round(p.discount_pct)}% off · you save ${money(saving)}</p>`:''}${r.reason?`<p class="rec-reason">${escapeHTML(r.reason)}</p>`:''}<p class="rec-match">${escapeHTML(MATCH_LABELS[r.matchType]||'Matches your request')}${r.relaxed.length?' · '+escapeHTML(r.relaxed.map(x=>x.explanation).join('; ')):''}</p><label>Quantity <input type="number" min="1" max="${p.stock_quantity}" value="${r.qty}" data-rec-qty="${escapeHTML(r.id)}" ${locked?'disabled':''}></label></div>`;}).join('')}${budgetSteps()}${locked?'':`<p>Selected sale subtotal: <strong>${money(projected())}</strong></p><button id="ws-add-selected">Confirm selected items</button> <button id="ws-cancel-selected" type="button">Cancel recommendations</button>`}</div>`;}
 
 function archiveRecommendations(status){
   if(!ws.recommendations.length)return;
@@ -108,7 +119,7 @@ function archiveRecommendations(status){
   entry.innerHTML=`<strong> Accenove · ${escapeHTML(status)}</strong>`+chosen.map(line).join('')+(others.length?`<p class="muted">Other options shown, not added:</p>`+others.map(r=>`<p class="muted">○ ${productLink(byId(r.id))} · ${money(byId(r.id).sale_price_inr)}</p>`).join(''):'');
   if(status==='Cancelled')entry.innerHTML='<strong> Accenove · Cancelled</strong><p>No recommended items were added.</p>';
   else if(!chosen.length)entry.innerHTML='<strong> Accenove · No items selected</strong>';
-  $('ws-messages').append(entry);ws.recommendations=[];
+  $('ws-messages').append(entry);ws.recommendations=[];ws.recommendationsLocked=false;
 }
 // Track the cancellable, explicitly labeled preview animation.
 let timer;
@@ -121,7 +132,7 @@ root.addEventListener('click',e=>{if(e.target.closest('.prompts button'))$('ws-i
 // Update preview selection and clamp recommendation quantities to catalog stock.
 root.addEventListener('change',e=>{const id=e.target.dataset.recCheck||e.target.dataset.recQty;if(!id)return;const r=ws.recommendations.find(x=>x.id===id);if(e.target.dataset.recCheck)r.selected=e.target.checked;else {const n=Math.floor(Number(e.target.value));r.qty=Number.isFinite(n)?Math.max(1,Math.min(byId(id).stock_quantity,n)):1;}renderWorkspace();});
 // Simulate a short preview and show fixed examples; no model, search or speech service runs.
-function addRecommendations(){
+function addRecommendations(auto=false){
   const selected=ws.recommendations.filter(x=>x.selected);
   if(!selected.length){archiveRecommendations('No items selected');renderWorkspace();return;}
   for(const r of selected){const p=byId(r.id);if(!p||(cart.get(r.id)||0)+r.qty>p.stock_quantity){chatNote(`Only ${p?p.stock_quantity:0} of ${p?p.title:'this item'} are in stock. Lower the quantity to continue.`);return;}}
@@ -129,6 +140,7 @@ function addRecommendations(){
   if(agentTotalWith(selected)>limit){offerBudgetChoices(selected,limit);return;}
   for(const r of selected)changeCart(r.id,r.qty,'agent');
   ws.pendingConflict=null;
+  if(auto){ws.recommendationsLocked=true;eventLog('Items added to cart','Auto-add placed the top recommendation in the cart.','cart_changed');renderWorkspace();return;}
   archiveRecommendations('Added to cart');eventLog('Items added to cart','You added the selected agent recommendations.','cart_changed');renderWorkspace();
 }
 // Total the agent budget would count: agent items already in the cart (minus any being removed) plus the selection, after the coupon.
@@ -174,7 +186,7 @@ document.addEventListener('click',e=>{
   addRecommendations();
 });
 async function submitShopping(message){
-  ws.lastRequest=message;renderWorkspace();
+  ws.lastRequest=message;ws.lastMessage=message;renderWorkspace();
   const notice=document.createElement('p');notice.className='assistant-message';notice.setAttribute('role','status');notice.textContent='Searching the catalog with live AI…';$('ws-messages').append(notice);
   eventLog('Shopping request sent','Your request was sent to the shopping agent.','request_submitted');
   const requestStarted=performance.now();
@@ -182,24 +194,33 @@ async function submitShopping(message){
     const preference={'Best value':'best_value','Premium quality':'premium_quality','Highest rated':'highest_rated','Maximum savings':'maximum_savings'}[ws.preference];
     const categories=$('all-categories').checked?[]:[...document.querySelectorAll('#agent-categories input:checked')].map(x=>x.value);
     const response=await fetch('/api/agent/recommend',{method:'POST',headers:demoHeaders,body:JSON.stringify({message,budget_inr:ws.budget,preference,categories,cart:[...cart].map(([product_id,quantity])=>({product_id,quantity}))})});
-    const result=await response.json();if(!response.ok)throw Error(result.detail||'Unable to request recommendations.');
+    const result=await response.json();if(!response.ok){const failure=Error(result.detail||'Unable to request recommendations.');failure.status=response.status;throw failure;}
     notice.textContent=result.message;
+    showAgentReply(result);
     for(const event of result.events||[]){ws.events.push({name:event.event,detail:JSON.stringify(event),time:new Date(),actor:'agent'});}renderActivity();
     if(result.status==='ready'||result.status==='alternative'){
       ws.recommendations=[...result.items,...(result.alternatives||[]).map(x=>({...x,alternative:true}))].map((x,i)=>({id:x.product_id,qty:x.quantity,selected:result.is_bundle||i===0,alternative:!!x.alternative||(!result.is_bundle&&i>0),matchType:x.match_type,relaxed:x.relaxed_constraints||[],reason:x.reason||''}));ws.recommendationBudget=result.budget_inr;ws.clarificationContext=null;
       ws.ranking=result.ranking||null;ws.rankings=result.rankings||null;
       ws.recommendationNotice=result.message;
       ws.lastRequest=null;eventLog('Recommendations ready','The catalog and budget checks completed.','recommendation_ready','agent');
-      if(ws.autoAdd&&!result.confirmation_required&&result.status==='ready')addRecommendations();
+      if(ws.autoAdd&&!result.confirmation_required&&result.status==='ready')addRecommendations(true);
       // KPI 2: time from sending the request to the cart proposal being painted for review.
       requestAnimationFrame(()=>requestAnimationFrame(()=>reportAgentLatency(performance.now()-requestStarted,result.status,result.backend_ms)));
     }else if(result.status==='increase_budget'||result.status==='alternative_needs_budget'){
       ws.requiredBudget=Math.ceil(result.required_budget);$('ws-settings').classList.add('needs-attention');eventLog('Budget change needed',result.message,'budget_change_needed','agent');
-    }else {ws.lastRequest=null;ws.clarificationContext=result.status==='clarification'?message:null;eventLog('More information needed',result.message,'clarification_needed','agent');}
+    }else if(result.status==='over_limit'){ws.lastRequest=null;ws.clarificationContext=null;eventLog('Over the limit',result.message,'budget_change_needed','agent');
+    }else {ws.lastRequest=null;
+      // A rule-answered question carries only the product words, so a typed answer such as "under 9000"
+      // is read with "phone" rather than with the impossible amount again.
+      ws.clarificationContext=result.status!=='clarification'?null:result.source==='rules'?{product:result.context||''}:message;
+      eventLog('More information needed',result.message,'clarification_needed','agent');}
     renderWorkspace();
-  }catch(error){notice.textContent='The agent could not complete the request. '+error.message;eventLog('Request failed','Check the local backend and server configuration.','request_failed','agent');}
+  }catch(error){
+    // Customers see a friendly line; the technical detail goes to the activity log for the team.
+    notice.textContent=error.status===502?error.message:error.status===429?'You are sending requests faster than I can shop. Give me a few seconds and try again.':'I\'m having trouble reaching the shopping service right now. Please try again in a moment.';
+    eventLog('Request failed',error.message,'request_failed','agent');}
 }
-$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;closeBudgetChoices();archiveRecommendations('Cancelled');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=ws.clarificationContext?`${ws.clarificationContext}\nCustomer clarification: ${message}`:message;ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
+$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;closeBudgetChoices();closeAgentChoices();archiveRecommendations(ws.recommendationsLocked?'Added to cart':'Cancelled');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=withContext(message);ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
 root.addEventListener('click',e=>{if(e.target.closest('#ws-cancel-selected')){archiveRecommendations('Cancelled');renderWorkspace();}});
 $('ws-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ws-form').requestSubmit();}});
 // Synchronize collapsed panel state, restoration controls and the active responsive tab.
@@ -248,3 +269,51 @@ new MutationObserver(()=>{const key=ws.recommendations.map(r=>r.id).join(',');if
 function placeRankTip(help){const tip=help.querySelector('.rank-tip');if(!tip)return;const box=help.getBoundingClientRect();const width=Math.min(460,innerWidth*0.9);tip.style.left=`${Math.max(8,Math.min(box.left-12,innerWidth-width-8))}px`;tip.style.top=`${Math.min(box.bottom+6,innerHeight-260)}px`;}
 root.addEventListener('mouseover',e=>{const help=e.target.closest('.rank-help');if(help)placeRankTip(help);});
 root.addEventListener('focusin',e=>{const help=e.target.closest('.rank-help');if(help)placeRankTip(help);});
+
+
+// Buttons and "shown for reference" products from the agent's reply. A button only sends a new
+// message or, when the customer presses it, raises the budget setting; the server re-checks all.
+function showAgentReply(result){
+  const items=result.over_limit_items||[], choices=result.choices||[];
+  if(!items.length&&!choices.length)return;
+  const card=document.createElement('div');card.className='recommendation-history agent-choices';
+  let html='';
+  if(items.length){
+    html+=`<strong> Accenove · shown for reference, not added</strong>`;
+    html+=items.map(item=>{const p=byId(item.product_id);return `<div class="over-limit-item"><p>${p?productLink(p):escapeHTML(item.title)} · ${money(item.unit_price_inr*item.quantity)}</p><ol class="calc">${item.calculation.map(step=>`<li>${escapeHTML(step)}</li>`).join('')}</ol></div>`;}).join('');
+    if(ws.autoAdd&&result.limit_source!=='message')html+='<p class="muted">Auto-add is on, but I only add products that fit your agent budget.</p>';
+  }
+  if(choices.length)html+=`<div class="choice-buttons">${choices.map((c,i)=>`<button type="button" data-agent-choice="${i}">${escapeHTML(c.label)}</button>`).join('')}</div>`;
+  card.innerHTML=html;card.agentChoices=choices;
+  $('ws-messages').append(card);
+}
+function closeAgentChoices(){document.querySelectorAll('.agent-choices .choice-buttons').forEach(c=>{if(c.querySelector('button'))c.innerHTML='<p class="muted">You moved on to a new request.</p>';});}
+function sendAsCustomer(text){
+  closeBudgetChoices();closeAgentChoices();archiveRecommendations(ws.recommendationsLocked?'Added to cart':'Cancelled');
+  const node=document.createElement('p');node.className='user-message';node.textContent=text;$('ws-messages').append(node);
+  ws.clarificationContext=null;submitShopping(text.slice(0,2000));
+}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-agent-choice]');if(!button)return;
+  const card=button.closest('.agent-choices'),choice=(card.agentChoices||[])[Number(button.dataset.agentChoice)];if(!choice)return;
+  const group=button.closest('.choice-buttons');
+  if(choice.focus){group.innerHTML='<p class="muted">Sure, type it below.</p>';$('ws-input').focus();return;}
+  group.innerHTML=`<p class="muted">You chose: ${escapeHTML(choice.label)}</p>`;
+  if(choice.budget){
+    // The customer pressed the button: apply it exactly like saving a new budget in preferences.
+    budget(choice.budget);ws.budget=Number($('budget-number').value);syncConfirmedBudget(ws.budget);
+    eventLog('Budget raised',`You raised the agent budget to ${money(ws.budget)} from the chat.`,'settings_saved');renderWorkspace();
+  }
+  sendAsCustomer(choice.send||ws.lastMessage||'');
+});
+
+// Read a short answer together with the question it answers. After a rule-answered question only
+// a bare amount ("under 9000", "₹9,000 please") borrows the product words; a full new request
+// ("Nike shoes") is sent as it is.
+function withContext(message){
+  const context=ws.clarificationContext;
+  if(!context)return message;
+  if(typeof context==='string')return `${context}\nCustomer clarification: ${message}`;
+  const leftover=message.toLowerCase().replace(/[₹$€,.\d]/g,' ').replace(/\b(under|below|less than|up ?to|within|around|about|above|over|at least|between|and|to|max(imum)?|budget|rs|inr|rupees|k|lakhs?|thousand|only|please|ok(ay)?|yes|use|make it|for|is|my|of)\b/g,' ').trim();
+  return !leftover&&context.product?`${context.product} ${message}`:message;
+}
