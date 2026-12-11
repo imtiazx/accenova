@@ -82,7 +82,7 @@ const SecureCheckout = (() => {
         // Savings are worked out from catalog MRPs and the server's own coupon line, shown in green.
         const mrp = c.cart.items.reduce((sum, item) => { const p = byId(item.product_id); return sum + (p ? Math.max(p.mrp_inr * 100, item.unit_paise) : item.unit_paise) * item.quantity; }, 0);
         const productSavings = mrp - c.cart.subtotal_paise, saved = productSavings + c.cart.discount_paise;
-        return `<span class="eyebrow">APPROVAL REQUIRED</span>
+        return `<span class="eyebrow">Your approval is needed</span>
           <ul class="sc-lines">${lines(c.cart)}</ul>
           <ul class="sc-lines sc-totals">
             ${productSavings > 0 ? `<li><span>Total MRP</span><strong>${paise(mrp)}</strong></li><li class="save"><span>Product discounts</span><strong>−${paise(productSavings)}</strong></li>` : ''}
@@ -101,7 +101,7 @@ const SecureCheckout = (() => {
       case 'approving':
         return `<ol class="sc-steps">${state.steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol><p role="status">Settling…</p>`;
       case 'paid':
-        return `<span class="eyebrow">PAID · SIMULATED</span>
+        return `<span class="eyebrow">Paid (simulated)</span>
           <ol class="sc-steps">${state.steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol>
           <p><strong>${paise(state.receipt.amount_paise)}</strong> paid. Receipt ${escapeHTML(state.receipt.payment_id)}.
              Wallet balance ${paise(state.receipt.balance_paise)}.</p>
@@ -138,11 +138,14 @@ const SecureCheckout = (() => {
     if (action === 'start') start();
     if (action === 'approve' && state.stage === 'review') approve();
     if (action === 'reject' && state.stage === 'review') reject();
-    if (action === 'reset') set({stage: 'idle'});
+    if (action === 'reset') { set({stage: 'idle'}); document.dispatchEvent(new CustomEvent('accenove:checkout-closed')); }
   });
 
   return {
-    render(host) { hosts.add(host); paint(host); },
+    // autoStart: "Review and check out" asks the server for the priced checkout straight away,
+    // start() waits a tick: the workspace attaches the host to the page right after render().
+    // so the address and the approval card appear together. Approval still needs its own click.
+    render(host, options = {}) { hosts.add(host); paint(host); if (options.autoStart && state.stage === 'idle') setTimeout(() => { if (state.stage === 'idle') start(); }); },
     reset() { if (state.stage !== 'approving') set({stage: 'idle'}); },
   };
 })();

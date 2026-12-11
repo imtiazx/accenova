@@ -56,6 +56,30 @@ THEMES = [
     (r"\bbadminton (?:setup|kit|set|gear)\b",
      ["badminton racket", "shuttlecock"], 1),
 ]
+# Gifts for a person ("something for my mom"): a warm opening line and, when the model named no
+# products, a small set of catalog gifts that usually suit them. Always picks to choose from.
+GIFT_WORDS = r"\b(?:gifts?|present|presents|surprise|something (?:nice |special )?for)\b"
+RECIPIENTS = [
+    (r"\b(?:mom|mommy|mum|mummy|mother|maa|amma|grandma|grandmother|nani|dadi)\b",
+     "What a lovely thing to do! Here are a few gifts mums tend to love.", ["shea gift set", "scented candle", "chocolate hamper"]),
+    (r"\b(?:dad|daddy|father|papa|grandpa|grandfather|nana|dadu)\b",
+     "Great idea! A few gifts dads usually appreciate.", ["analog watch", "trimmer", "perfume"]),
+    (r"\b(?:partner|wife|husband|girlfriend|boyfriend|spouse|fiance|fiancee|valentine|anniversary)\b",
+     "Aww, shopping for someone special! Here are a few thoughtful picks.", ["lindt chocolate", "scented candle", "wireless earbuds"]),
+    (r"\b(?:kid|kids|son|daughter|nephew|niece|child|children|baby)\b",
+     "Fun! Here are gifts that tend to get the biggest smiles.", ["lego", "jigsaw puzzle", "plush toy"]),
+    (r"\b(?:friend|friends|bestie|colleague|colleagues|boss|team|secret santa|sister|brother|sibling)\b",
+     "Nice! A few crowd-pleasers that are easy to love.", ["ferrero rocher", "scented candle", "jenga"]),
+]
+
+
+def gift_recipient(message):
+    lowered = message.casefold()
+    if not re.search(GIFT_WORDS, lowered):
+        return None
+    return next(((lead, queries) for pattern, lead, queries in RECIPIENTS if re.search(pattern, lowered)), None)
+
+
 MODIFIER_WORDS = r"\b(?:cheap|cheapest|cheaper|budget|affordable|inexpensive|premium|luxury|high[- ]end|best|top|highest[- ]rated|top[- ]rated)\b"
 
 
@@ -372,6 +396,13 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
         # A specific product the catalog has but cannot sell now: say so, never "couldn't find".
         return dict(previous_state or {}), {**out_of_stock_reply(missing, configured_budget, products), "resolved_intent": model_intent}
     intent, optional_from = expand_theme(model_intent, message)
+    recipient = gift_recipient(message)
+    if recipient and optional_from is None:
+        named = [i for i in intent.get("requested_items") or [] if not re.fullmatch(r"(?:gifts?|presents?|something)", i.get("query", "").casefold().strip())]
+        if not named:
+            intent = {**intent, "clarification_needed": False, "clarification_question": None,
+                      "requested_items": [{"query": q, "quantity": 1, "brand_preference": None, "category_hint": None} for q in recipient[1]]}
+            optional_from = 1
     intent = split_compound_items(intent)
     intent = _brand_alternatives_as_one_item(intent, parsed)
     brand_only = False
@@ -456,6 +487,8 @@ def plan_turn(previous_state, model_intent, message, cart, configured_budget, pr
         earlier = state.get("last_shown", []) if state.get("comparative") == "alternatives" else []
         state["last_top"] = shown[0]
         state["last_shown"] = sorted(set(earlier) | set(shown))
+    if recipient and recommendation.get("items"):
+        recommendation["message"] = recipient[0] + " " + recommendation.get("message", "")
     recommendation["resolved_intent"] = intent
     return state, recommendation
 

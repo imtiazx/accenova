@@ -598,11 +598,11 @@ def frontend_file(folder: str, filename: str) -> FileResponse:
         "css": {"styles.css", "workspace.css", "ops.css", "product.css", "home.css", "premium.css"},
         "js": {"app.js", "workspace.js", "checkout.js", "ops.js", "product.js", "profile.js", "home.js", "theme.js",
                "visuals.js", "pages.js", "festive.js", "effects.js"},
-        "img": {"accenove-mark.svg"},
+        "img": {"accenove-logo.png"},
     }
     if filename not in allowed.get(folder, set()):
         raise HTTPException(404, "Not found")
-    media = "image/svg+xml" if filename.endswith(".svg") else None
+    media = {".svg": "image/svg+xml", ".png": "image/png"}.get(Path(filename).suffix)
     return FileResponse(ROOT / "frontend" / folder / filename, headers=NO_STORE, media_type=media)
 
 

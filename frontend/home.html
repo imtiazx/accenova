@@ -14,55 +14,46 @@
 <script src="/frontend/js/effects.js" defer></script>
 </head>
 <body>
-<!-- Animated backdrop: soft purple light fields and a faint grid. Purely decorative. -->
-<div class="backdrop" aria-hidden="true"><i class="glow g1"></i><i class="glow g2"></i><i class="glow g3"></i><i class="grid"></i></div>
-<div class="festive-bar"><span class="spark-dot" aria-hidden="true"></span> Happy holidays from GHI. The holiday edit is live in the store.</div>
-<!-- Hanging ornaments: decorative, hidden from assistive technology. -->
-<div class="garland" aria-hidden="true"><i style="--x:2.5%;--l:96px;--c:#c0164e"></i><i style="--x:55%;--l:58px;--c:#e8c46b"></i><i style="--x:63%;--l:34px;--c:#a100ff"></i><i style="--x:97%;--l:118px;--c:#7500c8"></i></div>
+<p class="festive-bar">Happy holidays from GHI. The holiday edit is live in the store.</p>
 
 <header class="topbar">
-  <a class="brand" href="/" aria-label="GHI Retail home"><b>GHI<span>.</span></b><small>RETAIL</small></a>
-  <nav class="toplinks" aria-label="Main"><a href="#how">How it works</a><a href="#trust">Safety</a><a href="/shop">Store</a></nav>
-  <div class="theme-switch" role="radiogroup" aria-label="Colour theme">
-    <button type="button" role="radio" data-theme-choice="system" aria-label="Use device theme">System</button>
-    <button type="button" role="radio" data-theme-choice="light" aria-label="Light theme">Light</button>
-    <button type="button" role="radio" data-theme-choice="dark" aria-label="Dark theme">Dark</button>
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="GHI Retail home"><b>GHI<span>.</span></b><small>Retail</small></a>
+    <nav class="toplinks" aria-label="Main"><a href="#views">How it works</a><a href="#safety">Safety</a><a href="/shop">Store</a></nav>
+    <div class="theme-switch" role="radiogroup" aria-label="Colour theme">
+      <button type="button" role="radio" data-theme-choice="system" aria-label="Use device theme">System</button>
+      <button type="button" role="radio" data-theme-choice="light" aria-label="Light theme">Light</button>
+      <button type="button" role="radio" data-theme-choice="dark" aria-label="Dark theme">Dark</button>
+    </div>
   </div>
 </header>
 
-<div class="side-gallery left" aria-hidden="true"></div><div class="side-gallery right" aria-hidden="true"></div>
 <main>
-  <section class="hero" id="top">
-    <div class="hero-copy reveal">
-      <p class="event-pill"><b>Accenture</b> × OpenAI Hackathon <span aria-hidden="true">·</span> Secure Agentic Checkout</p>
-      <p class="kicker"><img class="mark" src="/frontend/img/accenove-mark.svg" alt="" width="22" height="22"> The holiday edit · with Accenove</p>
-      <h1>Holiday shopping that thinks ahead,<br><span class="shine">and waits for your yes.</span></h1>
-      <p class="lede">Tell Accenove what you need in your own words. It searches the GHI catalog, explains every pick with real numbers, and builds a cart inside your budget. Nothing is paid until you approve it.</p>
-      <div class="prompt-demo" aria-live="off">
-        <span class="prompt-label">Try asking</span>
+  <!-- Hero: the visitor's job is to get into the store, so the sign-in card sits beside the promise. -->
+  <section class="hero wrap" id="top">
+    <div class="hero-copy">
+      <p class="event"><img src="/frontend/img/accenove-logo.png" alt="" width="28" height="28">Accenove for GHI Retail, built for the Accenture × OpenAI Hackathon</p>
+      <h1>Gift shopping that waits for your yes.</h1>
+      <p class="lede">Accenove finds the right gifts within budget. You approve every rupee.</p>
+      <div class="ask" aria-live="off">
+        <span>Try asking</span>
         <p><span id="typed"></span><span class="caret" aria-hidden="true"></span></p>
       </div>
-      <div class="hero-actions">
-        <a class="cta" href="#access" data-mode="signin">Sign in</a>
-        <a class="cta ghost" href="#access" data-mode="new">New here? Start</a>
-      </div>
-      <dl class="facts" id="facts" aria-label="Catalog at a glance">
-        <div><dt>Products</dt><dd data-fact="products">250</dd></div>
-        <div><dt>Categories</dt><dd data-fact="categories">10</dd></div>
-        <div><dt>Payment</dt><dd>Simulated ₹</dd></div>
-      </dl>
+      <ul class="promises">
+        <li>Picks from 250 catalog products, each with its reason</li>
+        <li>A budget for every order, checked by the server</li>
+        <li>Payments are simulated in rupees</li>
+      </ul>
     </div>
 
     <!-- Sign in and "new here" are one step: the same form, one Continue button. -->
-    <section class="access reveal" id="access" aria-labelledby="access-title">
-      <div class="orbit" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+    <section class="access" id="access" aria-labelledby="access-title">
       <div class="tabs" role="tablist" aria-label="Access">
         <button type="button" role="tab" id="tab-signin" aria-selected="true" aria-controls="access-form" data-mode="signin">Sign in</button>
         <button type="button" role="tab" id="tab-new" aria-selected="false" aria-controls="access-form" data-mode="new">New here</button>
-        <span class="tab-ink" aria-hidden="true"></span>
       </div>
       <h2 id="access-title">Welcome back</h2>
-      <p class="same-step" id="access-note">Returning or new, it's the same single step: enter a name and password and press Continue.</p>
+      <p class="note" id="access-note">Returning or new, it's the same single step.</p>
       <form id="access-form" novalidate>
         <label class="field"><span>Name</span>
           <input id="access-name" name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="e.g. priya_k" spellcheck="false">
@@ -72,45 +63,73 @@
           <button type="button" class="peek" id="peek" aria-label="Show password">Show</button>
         </label>
         <div class="strength" aria-hidden="true"><i id="strength-bar"></i></div>
-        <p class="hint" id="access-hint">Letters, numbers and underscores for the name.</p>
         <p class="error" id="access-error" role="alert"></p>
-        <button class="continue" type="submit" id="access-submit"><span>Continue</span><i aria-hidden="true">→</i></button>
-        <p class="fine">This is a local demo account with a simulated wallet. Don't reuse a real password.</p>
+        <button class="primary" type="submit" id="access-submit">Continue</button>
+        <p class="fine">A local demo account with a simulated wallet. Don't reuse a real password.</p>
       </form>
       <div class="signed-in" id="signed-in" hidden>
-        <p class="kicker">Signed in</p>
         <h2 id="welcome-name">Welcome back</h2>
-        <p>Your cart, wallet and orders are waiting.</p>
-        <a class="continue" href="/shop"><span>Continue to the store</span><i aria-hidden="true">→</i></a>
+        <p class="note">Your cart, wallet and orders are waiting.</p>
+        <a class="primary" href="/shop">Continue to the store</a>
         <button type="button" class="link" id="switch-account">Use a different account</button>
       </div>
     </section>
   </section>
 
-  <section class="how" id="how" aria-labelledby="how-title">
-    <p class="kicker reveal">One request, three views</p>
-    <h2 id="how-title" class="reveal">See exactly what happens, from every side.</h2>
-    <div class="cards">
-      <article class="card reveal tilt"><span class="badge">01</span><h3>You, the customer</h3><p>Ask in plain words. Get ranked picks with the reason, the saving and a budget check you can follow line by line.</p></article>
-      <article class="card reveal tilt"><span class="badge">02</span><h3>The agent, in the open</h3><p>Every search, ranking and limit the agent applies shows in the activity log as it happens. Observable steps, not hidden reasoning.</p></article>
-      <article class="card reveal tilt"><span class="badge">03</span><h3>Operations, in control</h3><p>A live operations view shows each allowed and blocked action, and the security checks no one can switch off.</p><a class="more" href="/ops">Open operations view →</a></article>
+  <!-- Signature: one request seen from the three sides the demo shows side by side. -->
+  <section class="views wrap" id="views" aria-labelledby="views-title">
+    <div class="section-head">
+      <h2 id="views-title">One request, seen from every side</h2>
+      <p>The store shows all three at once, live. These panels are illustrations of those screens.</p>
+    </div>
+    <div class="trio">
+      <article class="view">
+        <h3>The customer</h3>
+        <p class="bubble">Gifts for my mom under ₹5,000</p>
+        <div class="pick" id="sample-pick"><div class="pick-art" aria-hidden="true"></div><div><b>The Body Shop Shea gift set</b><span>₹2,499, first pick for this request</span></div></div>
+        <p class="caption">Ranked picks, each with the saving and a budget check.</p>
+      </article>
+      <article class="view">
+        <h3>The agent</h3>
+        <ol class="steps">
+          <li>Understood your request</li>
+          <li>Searched the GHI catalog</li>
+          <li>Ranked the options for best value</li>
+          <li>Checked them against your budget</li>
+        </ol>
+        <p class="caption">Every step it takes, in plain words. Never hidden reasoning.</p>
+      </article>
+      <article class="view">
+        <h3>Operations</h3>
+        <ul class="checks">
+          <li><span class="ok">Allowed</span>Cart prepared for review</li>
+          <li><span class="no">Blocked</span>Payment without approval</li>
+          <li><span class="no">Blocked</span>A reused payment token</li>
+        </ul>
+        <p class="caption">Each allowed and blocked action, with checks no one can switch off.</p>
+        <a class="text-link" href="/ops">Open the operations view</a>
+      </article>
     </div>
   </section>
 
-  <section class="trust" id="trust" aria-labelledby="trust-title">
-    <h2 id="trust-title" class="reveal">Built so the agent can't overstep.</h2>
-    <ul class="trust-list">
-      <li class="reveal"><b>You approve every payment</b><span>The agent proposes. Only you can approve, in secure checkout.</span></li>
-      <li class="reveal"><b>Signed, single-use approvals</b><span>Each approval is tied to one cart and one amount, and can't be replayed.</span></li>
-      <li class="reveal"><b>A budget for every order</b><span>₹25,000 per order by default. The server checks every cart against it.</span></li>
-      <li class="reveal"><b>Catalog prices only</b><span>Prices and stock come from the catalog file, never from the AI or a message.</span></li>
+  <section class="safety wrap" id="safety" aria-labelledby="safety-title">
+    <div class="section-head">
+      <h2 id="safety-title">Built so the agent can't overstep</h2>
+    </div>
+    <ul class="rules">
+      <li><b>You approve every payment</b><span>The agent proposes. Only you approve, in secure checkout.</span></li>
+      <li><b>Signed, single-use approvals</b><span>Each approval fits one cart and one amount, and can't be replayed.</span></li>
+      <li><b>A budget for every order</b><span>₹25,000 by default. The server checks every cart against it.</span></li>
+      <li><b>Catalog prices only</b><span>Prices and stock come from the catalog, never from the AI.</span></li>
     </ul>
   </section>
 </main>
 
 <footer class="foot">
-  <p class="credit"><img class="mark" src="/frontend/img/accenove-mark.svg" alt="" width="18" height="18"><b>Accenove</b><span class="sep" aria-hidden="true"></span>Built for the Accenture × OpenAI Hackathon<span class="sep" aria-hidden="true"></span>AI by OpenAI</p>
-  <p>GHI Retail is a fictional store for a hackathon demonstration. Prices, stock, ratings and the wallet are synthetic; payments are simulated in Indian rupees.</p>
+  <div class="wrap">
+    <p class="credit"><img src="/frontend/img/accenove-logo.png" alt="" width="20" height="20"><b>Accenove</b> Built for the Accenture × OpenAI Hackathon. AI by OpenAI.</p>
+    <p>GHI Retail is a fictional store for a hackathon demonstration. Prices, stock, ratings and the wallet are synthetic; payments are simulated in Indian rupees.</p>
+  </div>
 </footer>
 </body>
 </html>

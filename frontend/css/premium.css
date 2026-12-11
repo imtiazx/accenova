@@ -615,7 +615,7 @@ body.store .ws-restore{display:flex;gap:8px;flex-wrap:wrap;padding:8px 16px 0}
 body.store .ws-restore button:not([hidden]){display:inline-flex}
 
 /* The Accenove mark replaces the plain orb. */
-.agent-glyph{background:url("/frontend/img/accenove-mark.svg") center/contain no-repeat!important;border-radius:28%!important;box-shadow:0 6px 16px -6px rgba(161,0,255,.7)!important;width:22px!important;height:22px!important}
+.agent-glyph{background:url("/frontend/img/accenove-logo.png") center/contain no-repeat!important;border-radius:50%!important;box-shadow:0 6px 16px -6px rgba(161,0,255,.7)!important;width:22px!important;height:22px!important}
 .agent-glyph.big{width:52px!important;height:52px!important}
 
 /* Product cards: the hover summary returns on the picture. */
@@ -689,10 +689,10 @@ body.product-body .catalog-tile strong{white-space:normal;display:-webkit-box;-w
 @media (max-width:560px){body.product-body .catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 body.store footer{flex-wrap:wrap}
 body.store .footer-credit{flex-basis:100%;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
-.credit .mark{border-radius:6px}
+.credit .mark{border-radius:50%}
 body.store #ws-review, body.store #ws-add-selected, body.store #checkout-review, body.store #ws-amount{align-items:center;justify-content:center;text-align:center}
 /* The banner's centre orb becomes the Accenove mark. */
-.assistant-orb i:nth-child(3){inset:66px;border-radius:30%;background:url("/frontend/img/accenove-mark.svg") center/contain no-repeat;box-shadow:0 0 70px rgba(161,0,255,.65)}
+.assistant-orb i:nth-child(3){inset:66px;border-radius:50%;background:url("/frontend/img/accenove-logo.png") center/contain no-repeat;box-shadow:0 0 70px rgba(161,0,255,.65)}
 @media (min-width:1800px){
   body.store main>section{max-width:1560px;margin-left:auto!important;margin-right:auto!important}
   body.store main>section.section{padding-left:0;padding-right:0}
@@ -720,3 +720,34 @@ body.store .order-card>footer, body.product-body .order-card>footer{display:flex
   body.store .header-actions .profile-button{padding:0 4px!important;flex:none;min-width:40px}
   body.store .header-actions #header-search{display:none}
 }
+/* Round 3: one rule for action rows. Buttons keep their natural width and line up on the left,
+   primary first, so no centred button of odd width floats in a panel. */
+body.store #ws-review, body.store #ws-add-selected, body.store #checkout-review, body.store #ws-amount{width:auto;max-width:none;margin-inline:0;padding-inline:26px}
+body.store .rec-actions, body.store .sc-actions{justify-content:flex-start;flex-wrap:wrap}
+body.store .rec-actions .button, body.store .rec-actions button, body.store .sc-actions .button, body.store #ws-review{min-height:44px;font-size:14.5px}
+body.store #ws-review{align-self:flex-start}
+/* One container width for every band on the store page: hero, categories, gift edit and grid
+   share the same left and right edges. Wider screens grow the gutters, not the content. */
+body.store .hero{margin-inline:max(24px,5vw)}
+body.store .featured-list{margin-inline:0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+@media (min-width:1800px){
+  body.store main>section, body.store main>section.hero{max-width:1680px;margin-left:auto!important;margin-right:auto!important}
+  body.store main>section.section{padding-left:0;padding-right:0}
+}
+/* Chat intro: what Accenove does (plain text with check marks) is set apart from the prompts
+   you can try (a separate box with its own label and tappable chips). */
+body.store .assurances{display:grid;gap:6px;margin:12px 0 0}
+body.store .assurances li{padding:0 0 0 24px;border:0;background:none;border-radius:0;font-size:13px;font-weight:550;color:var(--text);position:relative}
+body.store .assurances li::before{content:"";position:absolute;left:0;top:2px;width:16px;height:16px;border-radius:50%;background:color-mix(in srgb,var(--violet) 18%,transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.9' fill='none' stroke='%23a100ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
+body.store .prompt-box{margin-top:16px;padding:14px;border-radius:14px;background:var(--card);border:1px dashed var(--line)}
+body.store .prompts-label{margin:0 0 10px;font-size:13px;font-weight:650;color:var(--muted)}
+body.store .prompt-box .prompts{margin:0}
+body.store .prompt-box .prompts button{background:var(--soft)!important;border-color:transparent!important;text-align:left}
+body.store .prompt-box .prompts button:hover, body.store .prompt-box .prompts button:focus-visible{border-color:var(--violet)!important;outline:none}
+body.store #ws-review[hidden]{display:none!important}
+/* Labels in the checkout card read as plain sentence-case labels, not tracked capitals. */
+body.store .workspace-review .eyebrow, body.store .secure-checkout .eyebrow{display:block;text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:700;color:var(--violet);margin-bottom:6px}
+body.store .workspace-review .secure-checkout{margin-top:14px}
+[data-theme="dark"] body.store .workspace-review .eyebrow, [data-theme="dark"] body.store .secure-checkout .eyebrow{color:#d6a8ff}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) body.store .workspace-review .eyebrow, html:not([data-theme="light"]) body.store .secure-checkout .eyebrow{color:#d6a8ff}}
+body.store .rec-actions #ws-add-selected, body.store .rec-actions .primary-wide{flex:0 0 auto;width:auto!important;min-width:0}

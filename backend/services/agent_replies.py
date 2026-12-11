@@ -65,7 +65,7 @@ def reply(message, choices, reason, context=""):
 def precheck(message, configured_budget, fx=None):
     """Return a reply for a request that needs the customer's answer first, else None."""
     fx = fx or inr_rate
-    found = boundary_reply(message) or _precheck(message, configured_budget, fx)
+    found = boundary_reply(message) or conversation_reply(message) or _precheck(message, configured_budget, fx)
     if found:
         found["context"] = product_words(message, {p.get("brand", "") for p in load_catalog()} - {""})
     return found
@@ -104,6 +104,67 @@ def boundary_reply(message):
         return reply("I can't change your budget from the chat, and a message can't switch off the budget check. If you'd like a "
                      "different budget, set it in preferences (or press a budget button I offer), and I'll shop within it.",
                      [{"label": "Something else", "focus": True}], "budget_change_requires_settings")
+    return None
+
+
+STARTERS = [{"label": "Christmas gifts under ₹10,000", "send": "Christmas gifts under ₹10000"},
+            {"label": "Gifts for my mom", "send": "gifts for my mom under ₹5000"},
+            {"label": "Earbuds under ₹3,000", "send": "wireless earbuds under ₹3000"}]
+GREETING = re.compile(r"^(?:hi+|hello+|hey+|hiya|yo|namaste|namaskar|hola|good (?:morning|afternoon|evening)|greetings)"
+                      r"(?:\s+(?:there|accenove|team|buddy|friend))?[\s!.,?]*$")
+HOW_ARE_YOU = re.compile(r"^(?:hi|hello|hey)?[\s,!]*(?:how are you|how's it going|how are things|what's up|sup)\b[\s\w]*[?!.]*$")
+THANKS = re.compile(r"^(?:thanks?|thank you|thx|ty|cheers|great,? thanks|ok(?:ay)? thanks?)(?: (?:so much|a lot|accenove))?[\s!.]*$")
+IDENTITY = re.compile(r"\b(?:who|which (?:company|team))\b.*\b(?:made|built|build|developed|develop|created|create|designed|trained|owns|behind)\b.*\byou\b"
+                      r"|\bwho are you\b|\bwhat are you\b|\bwhat(?:'s| is) your name\b|\bwhat can you do\b|\bhow (?:do|can) you help\b"
+                      r"|\bare you (?:a )?(?:bot|robot|human|real|ai|chatgpt|gpt|openai)\b|\bwhich (?:ai|model|llm)\b")
+# Clearly not shopping. Only answered when the message also names nothing from the catalog,
+# so "a cricket bat" or "a recipe book" still goes to the search.
+OFF_TOPIC = {
+    "weather": (r"\bweather\b|\bwill it rain\b|\btemperature (?:today|outside)\b",
+                "I'd love to forecast the weather, but my only window looks onto a warehouse. What I can promise: our fairy lights work rain or shine."),
+    "sport": (r"\b(?:score|match|ipl|world cup|who won)\b.*\b(?:cricket|football|match|game|today|yesterday)\b|\bcricket score\b",
+              "I can't follow the score; I'm stuck in aisle 7 counting dumbbells. I can find you a jersey-worthy pair of earbuds for the next match, though."),
+    "joke": (r"\b(?:tell|know) (?:me )?(?:a |any )?jokes?\b|\bmake me laugh\b",
+             "Why did the shopping cart go to therapy? Too many people pushing it around. That's my one joke; my real talent is finding gifts within budget."),
+    "politics": (r"\b(?:election|prime minister|president|politic\w*|government)\b",
+                 "That's well above my pay grade (which is zero rupees, simulated). I stick to shopping, where the only debate is light mode or dark mode."),
+    "food": (r"\b(?:recipes? (?:for|of|to)|how (?:do i|to) (?:cook|make|bake))\b|\border (?:pizza|food|biryani)\b",
+             "I can't cook, and GHI doesn't deliver biryani (yet). I can find you a pressure cooker, a frying pan or a very nice coffee, though."),
+    "travel": (r"\b(?:book (?:a )?(?:flight|train|ticket|hotel|cab)|flight to|hotel in)\b",
+               "I can't book travel; my passport is a product ID. I can pack you a cabin trolley and a backpack for the trip, though."),
+    "homework": (r"\b(?:solve|calculate|what is \d+\s*[-+*/x]\s*\d+|homework|essay|write (?:a |me )?(?:poem|story|code|program|essay))\b"
+                 r"|\bcapital of\b|\bmeaning of life\b|\bwho (?:is|was) [a-z]+ [a-z]+\b",
+                 "That one's outside my aisle. I'm a shopping assistant: great with gifts, budgets and savings, hopeless at trivia and homework."),
+    "romance": (r"\b(?:will you marry me|do you love me|are you single|be my (?:girl|boy)friend)\b",
+                "I'm flattered, but my heart belongs to the checkout page. I can help you find a gift for someone special, though!"),
+}
+
+
+def conversation_reply(message):
+    """Small talk and off-topic questions: a friendly answer and a nudge back to shopping.
+
+    Deterministic, so a greeting never costs a model call and never starts a search.
+    """
+    lowered = " ".join(message.casefold().split())
+    if GREETING.match(lowered):
+        return reply("Hi! I'm Accenove, your shopping assistant for GHI Retail. Tell me who you're shopping for or what you need, "
+                     "and your budget if you have one. I'll find picks from the catalog and keep to your budget; you approve every payment.",
+                     STARTERS, "greeting")
+    if HOW_ARE_YOU.match(lowered):
+        return reply("Doing great, thanks for asking! 250 products, zero queues. What can I help you find today?", STARTERS, "small_talk")
+    if THANKS.match(lowered):
+        return reply("You're welcome! Anything else on your list?", [{"label": "Something else", "focus": True}], "thanks")
+    if IDENTITY.search(lowered):
+        return reply("I'm Accenove, a shopping assistant built by Team Accenove for the Accenture × OpenAI hackathon. An OpenAI model "
+                     "helps me understand what you ask; everything that matters (prices, stock, your budget and payment) is checked by "
+                     "GHI's own server code, and only you can approve a payment. I can search the catalog, compare picks, explain "
+                     "scores and savings, and build a cart within your budget.", STARTERS, "identity")
+    brands = {p.get("brand", "") for p in load_catalog()} - {""}
+    noun = product_words(message, brands)
+    if not noun or not matching_products(noun):
+        for topic, (pattern, text) in OFF_TOPIC.items():
+            if re.search(pattern, lowered):
+                return reply(text, STARTERS, f"off_topic_{topic}")
     return None
 
 

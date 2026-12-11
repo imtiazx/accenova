@@ -1,5 +1,17 @@
 # Backend walkthrough
 
+## Round 3: one-step checkout and conversation replies (12 Dec 2026)
+
+**backend/services/agent_replies.py.** `conversation_reply(message)` runs inside `precheck()`, after the safety refusals (card numbers, secrets, payment and budget requests) and before any search or model call. Input: the customer's message. Output: a clarification-style reply with starter choices, or None. It matches whole short messages for greetings, thanks and "how are you", identity questions anywhere in a message, and a small table of off-topic patterns (`OFF_TOPIC`). The off-topic table only applies when the message names nothing the catalog sells (`matching_products`), so "cricket bat" still searches. Security: replies are fixed text; nothing here can change the cart, budget or payment.
+
+**backend/services/recommendation_service.py.** `gift_recipient(message)` spots a gift for a person (mom, dad, partner, kids, friends). When the model named no products, `plan_turn` searches a short list of catalog gifts for that person; when there are results the reply opens with a warm line. These are broad requests, so the existing rule still shows them as picks to choose from.
+
+**frontend/js/checkout.js.** `SecureCheckout.render(host, {autoStart: true})` asks the server for the priced checkout one tick after rendering (the workspace attaches the panel to the page right after it calls render). Done, Back and Try again send `accenove:checkout-closed`, which returns the workspace to the cart view.
+
+**frontend/js/workspace.js.** "Review and check out" goes straight to the checkout stage: the address and the approval card appear together. The price breakdown starts open. The intro moves the prompts into a separate "Try asking" box.
+
+**frontend/home.html, css/home.css, js/home.js.** Rebuilt landing page. `samplePick()` fills the customer panel from the catalog file. The sign-in logic is unchanged.
+
 ## Invoices, delivery address and display polish (11 Dec 2026)
 
 **backend/services/invoice_pdf.py (new).** Input: the database, the session token and a payment ID. `load_order` reads the payment, its line items and the customer in one query that also checks ownership (`payment id AND customer id`), so one shopper cannot read another's invoice. `invoice_for` raises the existing `CheckoutBlocked` errors (401 not signed in, 404 not found). `render_invoice` lays out the page with a small `Canvas` helper (text with alignment using Helvetica width tables, rectangles, lines, watermark), and `build_pdf` writes the PDF objects by hand. Output: PDF bytes. Why no library: keeps the dependency list unchanged. Security: read only; amounts come from the settled payment, never from the browser.

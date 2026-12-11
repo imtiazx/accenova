@@ -20,9 +20,9 @@ applyTheme(localStorage.getItem('ghi-theme') || 'system');
 // ---------------------------------------------------------------- one step for returning and new customers
 const panel = $('access');
 const copy = {
-  signin: {title: 'Welcome back', note: 'Returning or new, it\'s the <strong>same single step</strong>: enter your name and password and press Continue.',
+  signin: {title: 'Welcome back', note: 'Returning or new, it\'s the <strong>same single step</strong>.',
            autocomplete: 'current-password'},
-  new: {title: 'New here? Same step.', note: 'There\'s <strong>no separate sign-up</strong>. Choose a name and a password and press Continue: if the name is new, your demo account is created and you\'re signed in at once.',
+  new: {title: 'New here? Same step.', note: 'Pick a name and password. A new name creates your demo account <strong>in the same step</strong>.',
         autocomplete: 'new-password'},
 };
 function setMode(mode) {
@@ -105,19 +105,21 @@ fetch('/data/Accenove_products_v3.json').then(r => r.ok ? r.json() : null).then(
   const set = (key, value) => { const el = document.querySelector(`[data-fact="${key}"]`); if (el) countUp(el, value); };
   set('products', data.products.length);
   set('categories', new Set(data.products.map(p => p.category)).size);
-  sideGallery(data.products);
+  samplePick(data.products);
 }).catch(() => {});
 
-// Wide screens only (CSS shows it from 2000px): drawn product cards float in the side margins,
-// so a large monitor does not look empty. Decorative, hidden from assistive technology.
-function sideGallery(products) {
-  if (!window.GHIVisuals) return;
+// The customer panel shows a real catalog product (name, price and drawn art from the catalog
+// file), so the illustration never invents a price.
+function samplePick(products) {
+  const product = products.find(p => p.title === 'The Body Shop Shea gift set' && p.stock_quantity > 0);
+  const host = $('sample-pick');
+  if (!product || !host) return;
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-  const byCategory = new Map();
-  products.filter(p => p.stock_quantity > 0).sort((a, b) => b.premium_score - a.premium_score).forEach(p => { if (!byCategory.has(p.category)) byCategory.set(p.category, p); });
-  const picks = [...byCategory.values()].slice(0, 8);
-  const tile = (p, i) => `<figure style="--i:${i}">${GHIVisuals.productArt(p, escape)}<figcaption>${escape(p.title)}</figcaption></figure>`;
-  document.querySelectorAll('.side-gallery').forEach((host, side) => { host.innerHTML = picks.filter((_, i) => i % 2 === side).map(tile).join(''); });
+  host.querySelector('b').textContent = product.title;
+  const saving = product.mrp_inr - product.sale_price_inr;
+  host.querySelector('span').textContent = `₹${product.sale_price_inr.toLocaleString('en-IN')}` +
+    (saving >= product.mrp_inr * 0.05 ? `, saves ₹${saving.toLocaleString('en-IN')} on MRP` : ', first pick for this request');
+  if (window.GHIVisuals) host.querySelector('.pick-art').innerHTML = GHIVisuals.productArt(product, escape);
 }
 function countUp(el, target) {
   if (reducedMotion.matches) { el.textContent = target; return; }
