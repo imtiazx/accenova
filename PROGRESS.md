@@ -6,7 +6,8 @@
 - **Checkpoints:** eight circles; the coloured glow sits only on the circle border and icon; +1 appears as a small circular badge on the checkpoint that changed; one small dot travels per order. Hovering or focusing a checkpoint explains what it does and why it matters, with its counts.
 - **Scope card:** same size in every scope ("Start a new session" keeps its place, only hidden). Events, Blocked and Lab runs follow the chosen scope and explain themselves on hover.
 - **Replay room:** a minimal ring of eight circular stations; the cat walks the ring, the travelled arc lights up, and the centre circle shows the step, reason code and a plain sentence. A blocked step rings its station red; a settled payment puts a fish in the centre.
-- **Checks:** new test `test_lab_feed_and_runs_need_sign_in`; see the project thread for this round's counts.
+- **Also locked:** `/api/ops/events`, `/api/ops/kpis`, `/api/ops/attack-suite` and `/api/observability/events` now return 401 when signed out (the old /ops page polled them; no current page uses them).
+- **Checks:** 336 tests pass, including `test_lab_feed_and_runs_need_sign_in` and `test_evidence_reads_need_sign_in`; in a browser, a signed-out Lab unlocked within 3.5 s of signing in.
 
 ## Lab round 2: test orders, chat attacks, attacker console, replay room (12 Dec 2026)
 

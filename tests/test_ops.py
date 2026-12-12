@@ -44,3 +44,10 @@ def test_ops_feed_and_page_are_local_and_read_only(client):
     moved = client.get('/ops', follow_redirects=False)
     assert moved.status_code == 307 and moved.headers['location'] == '/lab'
     assert not any(route.path.startswith('/api/ops') and 'POST' in route.methods for route in main.app.routes)
+
+
+def test_evidence_reads_need_sign_in(client):
+    stranger = TestClient(main.app, base_url='http://localhost')
+    for path in ('/api/ops/events', '/api/ops/kpis', '/api/ops/attack-suite', '/api/observability/events', '/api/lab/feed'):
+        assert stranger.get(path, headers=HEADERS).status_code == 401, path
+        assert client.get(path, headers=HEADERS).status_code == 200, path

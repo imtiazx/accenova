@@ -307,17 +307,27 @@ def agent_latency(body: LatencyReport, request: Request, accenove_demo: str | No
     return {'recorded': True}
 
 
+def require_signed_in(accenove_demo: str | None):
+    """Evidence and KPI reads are for signed-in customers only, never for a signed-out visitor."""
+    def check(db):
+        if not accenove_demo or foundation.customer(db, accenove_demo) is None:
+            raise HTTPException(401, 'Sign in to read evidence')
+    run_secure(check)
+
+
 @app.get('/api/ops/events')
-def ops_events(request: Request):
+def ops_events(request: Request, accenove_demo: str | None = Cookie(default=None)):
     """Read-only operations feed across local customers: every allow, block and agent step."""
     checkout_guard(request)
+    require_signed_in(accenove_demo)
     return {'events': run_secure(security.all_events)}
 
 
 @app.get('/api/ops/attack-suite')
-def ops_attack_suite(request: Request):
+def ops_attack_suite(request: Request, accenove_demo: str | None = Cookie(default=None)):
     """Summarise the last recorded attack-suite run (evidence/attack_results.jsonl), if any."""
     checkout_guard(request)
+    require_signed_in(accenove_demo)
     raw = ROOT / 'evidence' / 'attack_results.jsonl'
     if not raw.exists():
         return {'available': False}
@@ -330,6 +340,7 @@ def ops_attack_suite(request: Request):
 @app.get('/api/observability/events')
 def observability_events(request: Request, accenove_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
+    require_signed_in(accenove_demo)
     return {'events': run_secure(lambda db: security.recent_events(db, accenove_demo))}
 
 
@@ -377,9 +388,10 @@ def product_page(product_id: str) -> FileResponse:
 
 
 @app.get('/api/ops/kpis')
-def ops_kpis(request: Request):
-    """Read-only KPI counters from stored evidence. Local demo only."""
+def ops_kpis(request: Request, accenove_demo: str | None = Cookie(default=None)):
+    """Read-only KPI counters from stored evidence. Local demo, signed-in customers only."""
     checkout_guard(request)
+    require_signed_in(accenove_demo)
     return run_secure(security.kpi_snapshot)
 
 
