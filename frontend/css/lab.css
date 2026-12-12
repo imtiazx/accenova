@@ -188,8 +188,6 @@ svg text{font-family:var(--font);fill:var(--muted);font-size:10px}
 .run-all{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:0;border-radius:999px;background:linear-gradient(135deg,var(--violet),var(--purple));color:#fff;font-weight:650;font-size:13.5px;cursor:pointer;box-shadow:0 8px 22px rgba(117,0,192,.32);transition:transform .2s var(--ease)}
 .run-all:hover{transform:translateY(-1px)}.run-all:disabled{opacity:.55;cursor:not-allowed;transform:none}
 .run-all svg{width:14px;height:14px;fill:currentColor}
-.pace{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);cursor:pointer}
-.pace input{accent-color:var(--violet)}
 .progress{position:relative;width:100%;height:24px;margin-top:6px;border-radius:999px;background:var(--line);overflow:hidden}
 .progress i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,var(--violet),var(--pink));transition:width .4s var(--ease)}
 .progress span{position:relative;display:block;text-align:center;font:600 11.5px/24px var(--font);color:var(--text)}
@@ -387,3 +385,36 @@ svg text{font-family:var(--font);fill:var(--muted);font-size:10px}
   .lab-main{scroll-behavior:auto}
 }
 .stream-list li.stream-empty{display:block}
+
+/* Proof for smuggled text (C6 Morse code, C7 invisible text) */
+.proof{margin:10px 0 4px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--violet) 40%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--violet) 6%,transparent);font-size:13px}
+.proof>b{display:block;margin-bottom:8px}
+.proof-row{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:4px 0;border-top:1px dashed var(--line)}
+.proof-row span{color:var(--muted)}
+.proof-row code{white-space:pre-wrap;word-break:break-word;font-size:12.5px}
+.proof-row em{color:var(--muted);font-style:normal;font-size:12px}
+.proof-row strong{color:var(--bad)}
+.proof mark{background:color-mix(in srgb,var(--violet) 28%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.proof mark.zw{color:var(--violet);font-weight:700}
+.proof p{margin:8px 0 0;color:var(--muted)}
+
+/* KPI time range */
+.kpi-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+.kpi-bar p{margin:0;font-size:13px;color:var(--muted)}
+
+/* Replay room characters: round line-art badges like the stations */
+#room .cat .badge,#room .fish .badge,#room .cop .badge{fill:var(--solid);stroke-width:2}
+#room .line{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#room .line.thin{stroke-width:1.3}
+#room .cat .badge{stroke:#f2a03d;filter:drop-shadow(0 0 6px rgba(242,160,61,.45))}
+#room .cat .line{stroke:#f2a03d}
+#room .cat.attacker .badge{stroke:var(--bad);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--bad) 55%,transparent))}
+#room .cat.attacker .line{stroke:var(--muted)}
+#room .cat .line.red{stroke:var(--bad);stroke-width:3.2}
+#room .cat .mask{fill:var(--text);opacity:.85}
+#room .fish .badge{stroke:#ff8c42;filter:drop-shadow(0 0 6px rgba(255,140,66,.45))}
+#room .fish .line{stroke:#ff8c42}
+#room .tongue{fill:none;stroke:#ff6b9a;stroke-width:4;stroke-linecap:round}
+#room .cop .badge{stroke:#3b82f6;filter:drop-shadow(0 0 6px rgba(59,130,246,.5))}
+#room .cop .line{stroke:#3b82f6}
+#room .knife .line{stroke:var(--text);stroke-width:1.6}

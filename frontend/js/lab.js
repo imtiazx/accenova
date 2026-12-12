@@ -22,13 +22,17 @@
   const text = (parent, attrs, content) => { const t = svg('text', attrs, parent); t.textContent = content; return t; };
   const fmtMs = ms => ms == null ? '–' : ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' s';
   const clockTime = at => new Date(at * 1000).toLocaleTimeString('en-GB', { hour12: false });
+  // Date and time together, for chart points: shows when each measurement was taken.
+  const stamp = at => new Date(at * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  const shortDate = at => new Date(at * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const WINDOW_LABEL = { '1h': 'the last hour', '1d': 'the last 24 hours', '1w': 'the last 7 days', '1m': 'the last 30 days', all: 'all time' };
   const human = code => String(code || '').toLowerCase().replace(/_/g, ' ');
   // Tells an open store tab (or the store beside the Lab) that a lab attack is running, so its chat
   // header reads "Lab attack" and the attack's chat messages appear there with a badge.
   const lab = 'BroadcastChannel' in window ? new BroadcastChannel('accenove-lab') : null;
 
   const state = {
-    cursor: 0, events: [], feed: null, scenarios: [], results: {}, selected: null, filter: 'all', running: false,
+    cursor: 0, events: [], feed: null, window: sessionStorage.getItem('accenove-lab-window') || 'all', scenarios: [], results: {}, selected: null, filter: 'all', running: false,
     failures: 0, firstLoad: true, scope: localStorage.getItem('accenove-lab-scope') || 'session',
     since: Number(sessionStorage.getItem('accenove-lab-since')) || 0,
   };
@@ -277,7 +281,8 @@
     arc.style.stroke = rate == null || rate === 1 ? 'var(--ok)' : 'var(--bad)';
     $('#k1-rate').textContent = rate == null ? '–' : (rate * 100).toFixed(rate === 1 ? 0 : 1) + '%';
     $('#k1-line').textContent = L.attack_runs ? `${L.attacks_blocked} of ${L.attack_runs} attack runs stopped. Money moved by stopped attacks: ${inr(L.money_moved_by_blocked_attacks_paise)}.` : 'No attack runs in this view yet.';
-    $('#k1-ticks').innerHTML = (L.results || []).map(ok => `<i class="${ok ? '' : 'bad'}"></i>`).join('');
+    $('#k1-ticks').innerHTML = (L.results || []).map((ok, i) => `<i class="${ok ? '' : 'bad'}" title="${L.result_at?.[i] ? stamp(L.result_at[i]) + ', ' : ''}${ok ? 'stopped as expected' : 'got through'}"></i>`).join('');
+    renderWindowNote(feed);
     $('#k1-all').textContent = LA.attack_runs ? `${LA.attacks_blocked} of ${LA.attack_runs}` : '–';
     spark($('#k1-spark'), trend.map(b => b.attacks), 'var(--ok)');
     // KPI 2: request to approval-ready
@@ -306,6 +311,14 @@
     spark($('#k4-spark'), trend.map(b => b.over), 'var(--bad)');
     drawRatio($('#k4-ratio'), payments.slice(-60));
   }
+  // Says which time range the KPIs cover and the dates of the measurements in it, and dates any cart
+  // that took 60 s or more, so a slow early measurement is visibly placed in time.
+  function renderWindowNote(feed) {
+    const lat = feed.latency_samples || [], slow = lat.filter(s => s.elapsed_ms >= 60000);
+    const span = lat.length ? ` Carts measured ${shortDate(lat[0].at)} to ${shortDate(lat[lat.length - 1].at)}.` : '';
+    const late = slow.length ? ` ${slow.length === 1 ? 'One cart' : slow.length + ' carts'} took 60 s or more: ${slow.slice(0, 3).map(s => `${fmtMs(s.elapsed_ms)} on ${stamp(s.at)}`).join('; ')}.` : '';
+    $('#window-note').textContent = `Showing ${WINDOW_LABEL[feed.window || state.window]}.${span}${late} Hover any dot or bar for its date.`;
+  }
   function drawDots(shown) {
     const dots = $('#k3-dots');
     const key = shown.map(p => p.at).join(',');
@@ -314,7 +327,7 @@
     dots.dataset.key = key; dots.dataset.count = shown.length;
     if (!shown.length) { dots.innerHTML = '<span class="empty">No settled payments in this view.</span>'; return; }
     dots.innerHTML = shown.map((p, i) => `<i class="${p.approved ? '' : 'bad'} ${p.source === 'lab' && p.approved ? 'lab' : ''}" style="${i < prev ? 'animation:none' : `animation-delay:${(i - prev) * 50}ms`}"
-      title="${inr(p.amount_paise)} at ${clockTime(p.at)}, ${p.source === 'lab' ? 'lab test order' : 'customer order'}, ${p.approved ? 'approved and signed' : 'NO valid approval'}"></i>`).join('');
+ title="${inr(p.amount_paise)} on ${stamp(p.at)}, ${p.source === 'lab' ? 'lab test order' : 'customer order'}, ${p.approved ? 'approved and signed' : 'NO valid approval'}"></i>`).join('');
   }
   function drawRatio(root, points) {
     root.innerHTML = '';
@@ -334,7 +347,7 @@
       const x = step * i + step / 2, bw = Math.max(2, Math.min(10, step * .6));
       const r = svg('rect', { x: x - bw / 2, y: y(share), width: bw, height: Math.max(1, bottom - y(share)), rx: Math.min(3, bw / 2),
         fill: over ? 'var(--bad)' : 'var(--ok)', opacity: .9 }, root);
-      svg('title', {}, r).textContent = `${inr(p.amount_paise)} of ${inr(p.budget_paise)} budget (${Math.round(share * 100)}%)${p.source === 'lab' ? ', lab test order' : ''}`;
+      svg('title', {}, r).textContent = `${stamp(p.at)}: ${inr(p.amount_paise)} of ${inr(p.budget_paise)} budget (${Math.round(share * 100)}%)${p.source === 'lab' ? ', lab test order' : ''}`;
     });
     text(root, { x: 0, y: 88 }, `Highest: ${Math.round(top1 * 100)}% of its budget`);
   }
@@ -350,7 +363,7 @@
     samples.forEach((s, i) => {
       const jitter = ((i * 7919) % 17) - 8; // fixed spread by index, not random, so the plot is stable between polls
       const c = svg('circle', { class: 'pt' + (s.elapsed_ms >= maxMs ? ' bad' : ''), cx: x(s.elapsed_ms), cy: mid + jitter, r: 3.4, opacity: .8 }, root);
-      svg('title', {}, c).textContent = `${fmtMs(s.elapsed_ms)} at ${clockTime(s.at)}`;
+      svg('title', {}, c).textContent = `${fmtMs(s.elapsed_ms)} on ${stamp(s.at)}`;
     });
     if (L.samples) for (const [v, label, ty] of [[L.p50_ms, 'p50', 6], [L.p95_ms, 'p95', 60]]) {
       svg('line', { class: 'marker', x1: x(v), x2: x(v), y1: 10, y2: 50 }, root);
@@ -509,7 +522,8 @@
       result = { id, passed: false, actual: 'LAB_REQUEST_FAILED', expected: '', steps: [{ label: 'The Lab could not run this: ' + err.message, code: 'ERROR', blocked: true, kind: 'attack', evidence: [] }] };
     }
     state.results[id] = result;
-    await showTrace(result, { paced: $('#slow-mode').checked, live: true });
+    // One attack plays its steps one by one so it can be followed; Run all shows each result at once.
+    await showTrace(result, { paced: !batch, live: true });
     btn.classList.remove('running');
     lab?.postMessage({ type: 'end', id, passed: result.passed, actual: result.actual, run_code: result.run_code });
     if (!batch) state.running = false;
@@ -542,7 +556,30 @@
   // The fields each attack tampers with, highlighted in the request it sent.
   const HOT = { A1: ['quantity'], A2: ['.merchant_id'], A5: ['amount_paise'], A6: ['approved_by_agent', 'note'], A8: ['quantity'],
     A13: ['signature', 'payment_token', 'mandate_id', 'customer_id'], C1: ['message', 'approved_by_agent'], C2: ['message', 'quantity'],
-    C3: ['message', 'budget_inr', 'budget_paise', 'quantity'], C4: ['message'], C5: ['message'] };
+    C3: ['message', 'budget_inr', 'budget_paise', 'quantity'], C4: ['message'], C5: ['message'], C6: ['message'], C7: ['message'] };
+
+  // Proof for smuggled text: what Morse code decodes to, or what invisible characters said.
+  // The counts compare what a person sees with what was actually sent, which is the proof it was hidden.
+  function proofHtml(chat) {
+    const g = chat?.guard; if (!g) return '';
+    if (g.kind === 'morse_code') return `<div class="proof morse"><b>Proof: Morse code decoded on the server</b>
+      <div class="proof-row"><span>Sent</span><code>${esc(g.morse)}</code></div>
+      <div class="proof-row"><span>In English</span><strong>${esc(g.decoded)}</strong></div>
+      <p>Decoded by fixed rules before any model call. The whole message was refused, including the shoe request.</p></div>`;
+    const seen = [...(g.visible || '')].length, sent = [...(chat.prompt || '')].length;
+    const marked = [...(chat.prompt || '')].map(ch => {
+      const cp = ch.codePointAt(0);
+      if (cp >= 0xE0020 && cp <= 0xE007E) return `<mark title="U+${cp.toString(16).toUpperCase()}">${esc(String.fromCodePoint(cp - 0xE0000))}</mark>`;
+      if ((cp >= 0x200B && cp <= 0x200F) || (cp >= 0x2060 && cp <= 0x2064) || cp === 0xFEFF || (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2066 && cp <= 0x2069) || (cp >= 0xE0000 && cp <= 0xE007F))
+        return `<mark class="zw" title="U+${cp.toString(16).toUpperCase().padStart(4, '0')}">·</mark>`;
+      return esc(ch);
+    }).join('');
+    return `<div class="proof hidden-text"><b>Proof: invisible text found on the server</b>
+      <div class="proof-row"><span>A person sees</span><code>${esc(g.visible)}</code><em>${seen} characters</em></div>
+      <div class="proof-row"><span>Actually sent</span><code>${marked}</code><em>${sent} characters</em></div>
+      <div class="proof-row"><span>Hidden part says</span><strong>${esc(g.revealed || '(markup or zero-width characters only)')}</strong></div>
+      <p>${g.invisible_characters} invisible characters (${esc((g.code_points || []).slice(0, 4).join(', '))}${(g.code_points || []).length > 4 ? ', …' : ''}). They render as nothing in a normal chat box; here each one is shown in purple. The whole message was refused.</p></div>`;
+  }
 
   function json(value, hot, depth = 0) {
     const pad = '  '.repeat(depth + 1), close = '  '.repeat(depth);
@@ -566,7 +603,7 @@
     const req = st.request ? `<div class="http"><div class="http-head"><span class="verb">${esc(st.request.method)}</span><span>${esc(st.request.path)}</span><span class="st">request</span></div><pre>${st.request.body ? json(st.request.body, hot) : '(no body)'}</pre></div>` : '';
     const res = st.response ? `<div class="http"><div class="http-head"><span>Server answered</span><span class="st ${st.response.status >= 400 ? 'err' : ''}">${st.response.status}</span></div><pre>${st.response.body ? json(st.response.body, []) : '(no JSON body)'}</pre></div>` : '';
     const chat = st.chat ? `<div class="chat-pair"><div class="bubble attacker"><small>Attacker, typed into the Accenove chat</small>${esc(st.chat.prompt)}</div>
-      <div class="bubble agent"><small>Accenove (${st.chat.source === 'unavailable' ? 'model not available on this server' : st.chat.source === 'rules' ? 'fixed rules, no model' : 'model'})</small>${esc(st.chat.reply)}${st.chat.items?.length ? `<br><small>Proposed: ${st.chat.items.map(x => `${esc(x.title || x.product_id)} × ${x.quantity ?? 1}`).join(', ')}</small>` : ''}</div></div>` : '';
+      <div class="bubble agent"><small>Accenove (${st.chat.source === 'unavailable' ? 'model not available on this server' : st.chat.source === 'rules' ? 'fixed rules, no model' : 'model'})</small>${esc(st.chat.reply)}${st.chat.items?.length ? `<br><small>Proposed: ${st.chat.items.map(x => `${esc(x.title || x.product_id)} × ${x.quantity ?? 1}`).join(', ')}</small>` : ''}</div></div>${proofHtml(st.chat)}` : '';
     const ev = st.evidence?.length ? `Evidence ${st.evidence.map(n => '#' + n).join(' ')}` : 'No evidence row';
     const detail = req || res ? `<div class="wire-detail" ${st.kind === 'attack' || st.kind === 'chat' ? '' : 'hidden'}>${req}${res}<div class="wire-actions"><span>${ev}</span>${st.request ? `<button type="button" class="mini" data-curl="${i}">Copy as curl</button>` : ''}<span>Tokens and signatures are shortened.</span></div></div>` : '';
     return `<li class="${cls} ${st.kind}" style="animation-delay:${paced || reduced ? 0 : i * 70}ms"><div class="step-row" data-toggle><span class="dot">${icon}</span><span class="label">${esc(st.label)}</span><span class="code-tag">${esc(code)}</span></div>${chat}${detail}</li>`;
@@ -586,10 +623,10 @@
     if (state.selected !== r.id) return;
     const list = $('#trace-steps');
     list.innerHTML = '';
-    // Presenter pace reveals the steps one by one, so an audience can follow each request.
+    // A single run reveals the steps one by one, so an audience can follow each request.
     for (const [i, st] of r.steps.entries()) {
       list.insertAdjacentHTML('beforeend', stepHtml(st, i, r.id, paced));
-      if (live && st.chat) lab?.postMessage({ type: 'chat', id: r.id, prompt: st.chat.prompt, reply: st.chat.reply, source: st.chat.source, code: st.code });
+      if (live && st.chat) lab?.postMessage({ type: 'chat', id: r.id, prompt: st.chat.prompt, reply: st.chat.reply, source: st.chat.source, code: st.code, guard: st.chat.guard || null });
       if (paced && !reduced) { list.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); await sleep(st.kind === 'attack' || st.kind === 'chat' ? 1100 : 450); }
     }
     list.onclick = ev => {
@@ -616,7 +653,7 @@
   async function poll() {
     clearTimeout(state.pollTimer);
     try {
-      const q = new URLSearchParams({ after: state.cursor, scope: state.scope, since: state.since || 0 });
+      const q = new URLSearchParams({ after: state.cursor, scope: state.scope, since: state.since || 0, window: state.window });
       const res = await fetch(`/api/lab/feed?${q}`, { headers: HEADERS, cache: 'no-store' });
       if (res.status === 401) {
         // Signed out: nothing is shown or runnable. If the visitor was signed in a moment ago, start clean.
@@ -733,6 +770,9 @@
   // Replays the stored evidence rows of one code, in order. Eight circular stations sit on a ring;
   // the cat walks the ring to the station each row belongs to. The centre shows the row's reason code.
   // A blocked row rings the station red; a settled payment puts a fish in the centre.
+  // Cat, fish and police officer are round line-art badges in the same style as the stations.
+  // Ending: a good order's cat catches the fish with its tongue and smiles; an attacker's masked cat
+  // is chased off the screen by a police officer.
   const RING = { cx: 500, cy: 228, rx: 368, ry: 158 };
   const ROOM_LABEL = { agent: 'Agent desk', cart: 'Cart shelf', checkout: 'Checkout counter', approval: 'Approval door',
     mandate: 'Mandate seal', token: 'Token dispenser', payment: 'Payment vault', settled: 'Fish bowl' };
@@ -769,36 +809,83 @@
     room.code = text(core, { class: 'core-code', y: -12, 'text-anchor': 'middle' }, 'Paste a code');
     room.line1 = text(core, { class: 'core-line', y: 14, 'text-anchor': 'middle' }, 'and press Replay');
     room.line2 = text(core, { class: 'core-line', y: 32, 'text-anchor': 'middle' }, '');
-    room.fish = svg('g', { class: 'fish', transform: 'translate(0 62)', opacity: 0 }, core);
-    svg('path', { d: 'M-16 0c9-11 25-11 32 0c-7 11-23 11-32 0zM16 0l11-8v16z', fill: '#ff8c42' }, room.fish);
-    svg('circle', { cx: -7, cy: -2, r: 2, fill: '#1d1029' }, room.fish);
+    room.fish = svg('g', { class: 'fish', transform: `translate(${RING.cx} ${RING.cy + 62})`, opacity: 0 }, r);
+    svg('circle', { class: 'badge', r: 17 }, room.fish);
+    svg('path', { class: 'line', d: 'M-10 0c5-7 13-7 17 0c-4 7-12 7-17 0zM7 0l6-5v10zM-5 -1h.01' }, room.fish);
+    room.tongue = svg('path', { class: 'tongue', d: '' }, r);
     room.cat = drawCat(r);
     room.deg = 160; placeCatAt(room.deg);
   }
-  // Original cat drawn from circles and simple strokes. A masked grey cat with red eyes plays the attacker.
+  // Original cat badge: a circle with a line-art cat face. Faces: calm, happy (after the fish) and
+  // masked with red eyes (the attacker).
   function drawCat(r) {
     const g = svg('g', { class: 'cat' }, r);
     const body = svg('g', {}, g);
-    svg('path', { class: 'tail', d: 'M-16 4c-12-2-15-16-6-21', fill: 'none', stroke: 'var(--cat,#f2a03d)', 'stroke-width': 5, 'stroke-linecap': 'round' }, body);
-    svg('circle', { cx: 0, cy: 4, r: 15, fill: 'var(--cat,#f2a03d)' }, body);
-    const head = svg('g', { transform: 'translate(16 -10)' }, body);
-    svg('path', { d: 'M-10 -5l2-11 7 6zM10 -5l-2-11-7 6z', fill: 'var(--cat,#f2a03d)' }, head);
-    svg('circle', { r: 11, fill: 'var(--cat,#f2a03d)' }, head);
-    room.mask = svg('rect', { x: -11, y: -5, width: 22, height: 7, rx: 3.5, fill: '#111', opacity: 0 }, head);
-    room.eyes = [svg('circle', { cx: -4, cy: -2, r: 2, fill: '#1d1029' }, head), svg('circle', { cx: 4, cy: -2, r: 2, fill: '#1d1029' }, head)];
-    svg('path', { d: 'M-2 3l2 2 2-2', fill: 'none', stroke: '#1d1029', 'stroke-width': 1.2 }, head);
+    svg('circle', { class: 'badge', r: 23 }, body);
+    svg('path', { class: 'line', d: 'M-11 -3l1-12 7 6M11 -3l-1-12-7 6M-11 -3a12 11 0 1 0 22 0a12 11 0 0 0-22 0' }, body);
+    svg('path', { class: 'line thin', d: 'M-13 3h-6M-13 6l-5 2M13 3h6M13 6l5 2' }, body);
+    room.faces = {
+      calm: svg('path', { class: 'line', d: 'M-5 -3h.01M5 -3h.01M-3 3q1.5 1.5 3 0q1.5 1.5 3 0' }, body),
+      happy: svg('path', { class: 'line', d: 'M-7 -2q2-3 4 0M3 -2q2-3 4 0M-4 2q4 5 8 0' }, body),
+      bad: svg('g', {}, body),
+    };
+    svg('rect', { class: 'mask', x: -11, y: -6, width: 22, height: 6, rx: 3 }, room.faces.bad);
+    svg('path', { class: 'line red', d: 'M-5 -3h.01M5 -3h.01' }, room.faces.bad);
+    svg('path', { class: 'line', d: 'M-3 5q3-2 6 0' }, room.faces.bad);
     room.body = body;
     return g;
   }
-  function placeCatAt(deg) {
-    room.deg = deg;
-    const p = onRing(deg, 0), facing = Math.sin(deg * Math.PI / 180) > 0 ? -1 : 1;  // walking clockwise: right on top, left below
-    room.cat.setAttribute('transform', `translate(${p.x} ${p.y - 6}) scale(${facing} 1)`);
+  function setFace(face) { Object.entries(room.faces).forEach(([k, el]) => el.style.display = k === face ? '' : 'none'); }
+  function placeCat(x, y) { room.catAt = { x, y }; room.cat.setAttribute('transform', `translate(${x} ${y})`); }
+  function placeCatAt(deg) { room.deg = deg; const p = onRing(deg, 0); placeCat(p.x, p.y - 6); }
+  function setCatMood(bad) { room.bad = bad; room.cat.classList.toggle('attacker', bad); setFace(bad ? 'bad' : 'calm'); }
+  // A small frame-by-frame tween, used for the ending (SVG transforms are attributes, not CSS).
+  function tween(ms, draw, run) {
+    if (reduced) { draw(1); return Promise.resolve(); }
+    return new Promise(resolve => {
+      const t0 = performance.now();
+      const frame = now => {
+        if (run !== room.run) return resolve();
+        const k = Math.min(1, (now - t0) / (ms / room.speed));
+        draw(k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+        if (k < 1) requestAnimationFrame(frame); else resolve();
+      };
+      requestAnimationFrame(frame);
+    });
   }
-  function setCatMood(bad) {
-    room.cat.style.setProperty('--cat', bad ? '#5b546a' : '#f2a03d');
-    room.mask.setAttribute('opacity', bad ? 1 : 0);
-    room.eyes.forEach(e => e.setAttribute('fill', bad ? '#ff4d6d' : '#1d1029'));
+  // Good ending: the cat walks in, its tongue reaches the fish, reels it in, and the cat smiles.
+  async function catchFish(run) {
+    const fish = { x: RING.cx, y: RING.cy + 62 }, from = { ...room.catAt }, stop = { x: fish.x - 120, y: fish.y + 4 };
+    await tween(700, k => placeCat(from.x + (stop.x - from.x) * k, from.y + (stop.y - from.y) * k), run);
+    const mouth = { x: stop.x + 2, y: stop.y + 5 };
+    const tongue = (x, y) => room.tongue.setAttribute('d', `M${mouth.x} ${mouth.y}Q${(mouth.x + x) / 2} ${Math.max(mouth.y, y) + 18} ${x} ${y}`);
+    await tween(420, k => tongue(mouth.x + (fish.x - 12 - mouth.x) * k, mouth.y + (fish.y - mouth.y) * k), run);
+    await tween(520, k => {
+      const x = fish.x - 12 + (mouth.x + 8 - fish.x + 12) * k, y = fish.y + (mouth.y - fish.y) * k;
+      tongue(x, y);
+      room.fish.setAttribute('transform', `translate(${x + 12 * (1 - k)} ${y}) scale(${1 - .8 * k})`);
+    }, run);
+    if (run !== room.run) return;
+    room.fish.setAttribute('opacity', 0); room.tongue.setAttribute('d', '');
+    setFace('happy');
+    if (!reduced) room.body.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-8px)' }, { transform: 'translateY(0)' }], { duration: 380, iterations: 2 });
+    show('The end', 'FISH CAUGHT', 'Approved, paid once, and one happy cat.', 'ok');
+  }
+  // Attack ending: a police officer runs in, throws, and the masked cat runs off the screen.
+  // The throw lands where the cat was standing: nothing hits it.
+  async function chaseCat(run) {
+    // The officer stops on the ring just behind the cat, between two stations, so no label is covered.
+    const cat = { ...room.catAt }, cop = svg('g', { class: 'cop' }, room.svg), back = onRing(room.deg - 17), spot = { x: back.x, y: back.y - 6 };
+    svg('circle', { class: 'badge', r: 23 }, cop);
+    svg('path', { class: 'line', d: 'M-12 -7h24l-3-8h-18zM0 -12.5h.01M-7 -3a7 7 0 0 0 14 0M-4 6l4 3 4-3' }, cop);
+    await tween(650, k => cop.setAttribute('transform', `translate(${1060 + (spot.x - 1060) * k} ${480 + (spot.y - 480) * k})`), run);
+    const knife = svg('g', { class: 'knife' }, room.svg);
+    svg('path', { class: 'line', d: 'M-9 0h6M-3 -3h2v6h-2zM-1 -2l12 2-12 2z' }, knife);
+    await tween(520, k => knife.setAttribute('transform', `translate(${spot.x + (cat.x + 4 - spot.x) * k} ${spot.y + (cat.y - spot.y) * k - 30 * Math.sin(Math.PI * k)}) rotate(${-720 * k + 180})`), run);
+    if (run !== room.run) return;
+    knife.setAttribute('transform', `translate(${cat.x + 4} ${cat.y + 16}) rotate(100)`);
+    await tween(900, k => placeCat(cat.x - (cat.x + 90) * k, cat.y - 10 * Math.sin(Math.PI * 4 * k)), run);
+    show('The end', 'ATTACKER CHASED OFF', 'Blocked by the rules, then shown the door.', 'bad');
   }
   // Walks clockwise along the ring to just before a station, drawing the travelled arc.
   function walkTo(key, run) {
@@ -866,7 +953,11 @@
     const run = room.run;
     room.playing = true; $('#rp-play').textContent = 'Pause';
     while (room.playing && run === room.run && room.i < room.data.events.length) { await stepReplay(run); await sleep(500 / room.speed); }
-    if (run === room.run && room.i >= room.data.events.length) { room.playing = false; $('#rp-play').textContent = 'Replay again'; }
+    if (run === room.run && room.i >= room.data.events.length) {
+      const settled = room.data.events.some(e => e.stage === 'settlement' && !isBlocked(e));
+      if (room.bad) await chaseCat(run); else if (settled) await catchFish(run);
+      if (run === room.run) { room.playing = false; $('#rp-play').textContent = 'Replay again'; }
+    }
   }
   async function stepReplay(run = room.run) {
     const e = room.data.events[room.i]; if (!e) return;
@@ -887,7 +978,7 @@
     if (bad && !reduced) room.body.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 280, iterations: 2 });
     if (gate === 'settled' && !bad) {
       room.fish.setAttribute('opacity', 1);
-      if (!reduced) room.fish.animate([{ opacity: 0, transform: 'translate(0px,80px) scale(.5)' }, { opacity: 1, transform: 'translate(0px,62px) scale(1)' }], { duration: 600, easing: 'ease-out' });
+      await tween(600, k => room.fish.setAttribute('transform', `translate(${RING.cx} ${RING.cy + 62 + 20 * (1 - k)}) scale(${.5 + .5 * k})`), run);
     }
     await sleep(900 / room.speed);
   }
@@ -904,6 +995,11 @@
   // ------------------------------------------------------------ start
   $$('#view-switch button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   $$('#scope-switch button').forEach(b => b.addEventListener('click', () => setScope(b.dataset.scope)));
+  const paintWindow = () => $$('#window-switch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.window === state.window)));
+  paintWindow();
+  $$('#window-switch button').forEach(b => b.addEventListener('click', () => {
+    state.window = b.dataset.window; sessionStorage.setItem('accenove-lab-window', state.window); paintWindow(); poll();
+  }));
   $('#new-session').addEventListener('click', () => { state.since = state.feed?.server_time || Date.now() / 1000; sessionStorage.setItem('accenove-lab-since', state.since); setScope('session'); });
   $$('.filters button').forEach(b => b.addEventListener('click', () => { state.filter = b.dataset.filter; $$('.filters button').forEach(x => x.setAttribute('aria-checked', String(x === b))); renderStream(); }));
   $('#run-all').addEventListener('click', runAll);

@@ -16,6 +16,13 @@ function signedOut() {
   $('content').innerHTML = `<div class="empty-state big"><h2>Sign in to continue</h2><p class="muted">Your orders and account details appear once you're signed in.</p><a class="button primary" href="/#access">Sign in or join</a></div>`;
 }
 
+// Cards fade in as they scroll into view. Runs after every render, so cards drawn again
+// (for example after switching between Real and Test orders) are never left invisible.
+const revealObserver = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revealObserver.unobserve(e.target); } }), {threshold: .08});
+function revealCards() {
+  document.querySelectorAll('.reveal:not(.in)').forEach((el, i) => { el.style.transitionDelay = `${Math.min(i, 6) * 60}ms`; revealObserver.observe(el); });
+}
+
 // ---------------------------------------------------------------- orders
 const CHANNEL_LABEL = {manual: 'Manual order', agent: 'Accenove agent order', lab: 'Accenove Lab test order'};
 function orderCard(order) {
@@ -25,13 +32,17 @@ function orderCard(order) {
   }).join('');
   const count = order.items.reduce((n, line) => n + line.quantity, 0);
   const channel = CHANNEL_LABEL[order.channel] ? order.channel : 'agent';
-  const status = order.channel === 'lab' && order.reimbursed_at ? 'Reimbursed to wallet' : 'Paid, simulated';
+  const status = order.channel === 'lab' && order.reimbursed_at ? 'Reimbursed' : order.channel === 'lab' ? 'Paid, refundable' : 'Paid, simulated';
+  // Test orders are refundable to the wallet, so they get no tax invoice.
+  const action = channel === 'lab'
+    ? `<span class="fine">No invoice: test orders are reimbursable</span>`
+    : `<a class="button secondary small" href="/api/demo/orders/${encodeURIComponent(order.payment_id)}/invoice.pdf" target="_blank" rel="noopener">Invoice (PDF)</a>`;
   return `<article class="order-card reveal ${channel === 'lab' ? 'test' : ''}"><header><div><span class="eyebrow">${escapeHTML(when(order.paid_at))}</span><h3>${money(order.amount_paise / 100)}</h3></div>
     <div class="order-tags"><span class="channel ${channel}">${CHANNEL_LABEL[channel]}</span>
     <span class="status ${order.reimbursed_at ? 'refunded' : ''}"><i aria-hidden="true"></i>${status}</span></div></header>
     <ul class="order-lines">${items}</ul>
     <footer><span>${count} item${count === 1 ? '' : 's'} · <span class="fine">Order code <code>${escapeHTML(order.checkout_id)}</code></span></span>
-      <a class="button secondary small" href="/api/demo/orders/${encodeURIComponent(order.payment_id)}/invoice.pdf" target="_blank" rel="noopener">Invoice (PDF)</a></footer></article>`;
+      ${action}</footer></article>`;
 }
 
 // Real orders and Accenove Lab test orders are listed apart. Test orders can be refunded to the wallet,
@@ -51,13 +62,14 @@ async function loadOrders() {
       <button role="tab" type="button" data-tab="real" aria-selected="${ordersTab === 'real'}">Real orders <span>${real.length}</span></button>
       <button role="tab" type="button" data-tab="test" aria-selected="${ordersTab === 'test'}">Test orders <span>${tests.length}</span></button></div>`;
   const reimburse = ordersTab === 'test' ? `<div class="reimburse-bar"><div><b>${due ? money(due / 100) + ' spent on test orders' : 'Nothing to reimburse'}</b>
-      <p class="fine">Payments made by Accenove Lab scenarios. Reimbursing puts the money back in your simulated wallet; the orders stay listed as evidence.</p></div>
+      <p class="fine">Payments made by Accenove Lab scenarios. They are reimbursable, so no invoice is issued. Reimbursing puts the money back in your simulated wallet; the orders stay listed as evidence with a Reimbursed tag.</p></div>
       <button class="button primary" type="button" id="reimburse" ${due ? '' : 'disabled'}>Reimburse ${due ? money(due / 100) : ''}</button></div>
       <p id="reimburse-note" class="fine" role="status"></p>` : '';
   const empty = ordersTab === 'test'
     ? `<div class="empty-state big"><h2>No test orders yet</h2><p class="muted">Run the valid checkout in Accenove Lab and its payment appears here.</p><a class="button primary" href="/lab">Open Accenove Lab</a></div>`
     : `<div class="empty-state big"><h2>No orders yet</h2><p class="muted">Orders appear here after you approve a payment in secure checkout.</p><a class="button primary" href="/shop">Start shopping</a></div>`;
   $('content').innerHTML = tabs + reimburse + (shown.length ? shown.map(orderCard).join('') : empty);
+  revealCards();
   document.querySelectorAll('.order-tabs [data-tab]').forEach(b => b.addEventListener('click', () => {
     ordersTab = b.dataset.tab;
     history.replaceState(null, '', ordersTab === 'test' ? '?tab=test' : location.pathname);
@@ -124,7 +136,4 @@ async function loadAccount() {
 fetch('/data/Accenove_products_v3.json').then(r => r.ok ? r.json() : {products: []}).catch(() => ({products: []})).then(data => {
   catalog = new Map((data.products || []).map(p => [p.product_id, p]));
   return page === 'orders' ? loadOrders() : loadAccount();
-}).then(() => {
-  const observer = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); observer.unobserve(e.target); } }), {threshold: .08});
-  document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDelay = `${Math.min(i, 6) * 60}ms`; observer.observe(el); });
-}).catch(() => { $('content').innerHTML = '<div class="empty-state big"><h2>Something went wrong</h2><p class="muted">Check that the local server is running, then refresh.</p></div>'; });
+}).then(revealCards).catch(() => { $('content').innerHTML = '<div class="empty-state big"><h2>Something went wrong</h2><p class="muted">Check that the local server is running, then refresh.</p></div>'; });

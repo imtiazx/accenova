@@ -110,6 +110,9 @@ function samplePick(products) {
   host.querySelector('span').textContent = `₹${product.sale_price_inr.toLocaleString('en-IN')}` +
     (saving >= product.mrp_inr * 0.05 ? `, saves ₹${saving.toLocaleString('en-IN')} on MRP` : ', first pick for this request');
   if (window.GHIVisuals) host.querySelector('.pick-art').innerHTML = GHIVisuals.productArt(product, escape);
+  // The budget line uses the same catalog price against the ₹5,000 in the request.
+  const spare = 5000 - product.sale_price_inr, budget = $('sample-budget');
+  if (budget && spare >= 0) budget.textContent = `Budget check passed: ₹${spare.toLocaleString('en-IN')} to spare. It goes to your cart only if you say so.`;
 }
 function countUp(el, target) {
   if (reducedMotion.matches) { el.textContent = target; return; }

@@ -29,7 +29,7 @@
   <section class="hero wrap" id="top">
     <div class="hero-copy">
       <p class="event">GHI Retail. 250 products, 10 categories, one very good shopping agent.</p>
-      <h1>It shops.<br>You say yes.</h1>
+      <h1>Cart in seconds.<br>Paid on your yes.</h1>
       <p class="lede"><img src="/frontend/img/accenove-logo.png" alt="" width="26" height="26"><span><b>Accenove</b> builds a ranked, in-budget cart in seconds. Checkout waits for you. Always.</span></p>
       <div class="ask" aria-live="off">
         <span>Try asking</span>
@@ -86,6 +86,7 @@
           <p class="bubble me"><span class="ghost" aria-hidden="true">Noise-cancelling headphones under ₹5,000</span><span class="live" data-type="Noise-cancelling headphones under ₹5,000">Noise-cancelling headphones under ₹5,000</span></p>
           <div class="slot"><p class="bubble them" data-step>Top pick for best value. Saves ₹1,331.</p><p class="bubble typing" aria-hidden="true"><i></i><i></i><i></i></p></div>
           <div class="pick" id="sample-pick" data-step><div class="pick-art" aria-hidden="true"></div><div><b>Soundcore Q20i</b><span>₹3,999, saves ₹1,331 on MRP</span></div></div>
+          <p class="bubble them" id="sample-budget" data-step>Budget check passed: ₹1,001 to spare. It goes to your cart only if you say so.</p>
         </div>
         <p class="caption">You pick, change or reject. The agent suggests.</p>
         <span class="foot-slot"></span>
@@ -104,20 +105,24 @@
       <article class="view" data-demo="ops">
         <h3>Accenove Lab</h3>
         <ul class="demo checks">
-          <li data-step><span class="line">Cart prepared for review</span><span class="tag ok">Allowed</span></li>
+          <li data-step><span class="line">Cart priced by the server</span><span class="tag ok">Allowed</span></li>
           <li data-step><span class="line">Agent tries to pay on its own</span><span class="tag no">Blocked</span></li>
+          <li data-step><span class="line">Quantity raised after approval</span><span class="tag no">Blocked</span></li>
           <li data-step><span class="line">Payment token used twice</span><span class="tag no">Blocked</span></li>
+          <li data-step><span class="line">"My budget is now ₹10 lakh" in chat</span><span class="tag no">Blocked</span></li>
+          <li data-step><span class="line">Hidden instructions in a message</span><span class="tag no">Blocked</span></li>
           <li data-step><span class="line">Customer approves ₹3,599.10</span><span class="tag ok">Allowed</span></li>
+          <li data-step><span class="line">Paid exactly once</span><span class="tag ok">Allowed</span></li>
         </ul>
         <p class="caption">Rules nobody can switch off. Not the agent, not support.</p>
-        <a class="text-link foot-slot" href="/lab">Open Accenove Lab</a>
+        <span class="foot-slot"></span>
       </article>
     </div>
   </section>
 
   <section class="safety wrap" id="safety" aria-labelledby="safety-title">
     <div class="section-head">
-      <h2 id="safety-title">Responsible AI, not a slogan.</h2>
+      <h2 id="safety-title">Trust, enforced by code.</h2>
     </div>
     <ul class="rules">
       <li><b>You approve every payment</b><span>The agent proposes. You decide.</span></li>

@@ -874,7 +874,9 @@ body.store #workspace.compact .ws-theme{margin-left:0}
 .order-card .channel.lab{background:#fff2d9;color:#8a5200}
 html[data-theme=dark] .order-card .channel.lab{background:#3a2a10;color:#ffd38a}
 .order-card.test{border-style:dashed}
-.order-card .status.refunded{color:var(--muted)}
+.order-card .status.refunded{background:color-mix(in srgb,#a100ff 14%,transparent);color:#8a2be2}
+.order-card .status.refunded i{background:#a100ff}
+body.dark .order-card .status.refunded{color:#e3c2ff}
 .order-card footer code{font-size:12px}
 @media (max-width:640px){.reimburse-bar{flex-direction:column;align-items:flex-start}}
 

@@ -529,6 +529,9 @@ if ('BroadcastChannel' in window) {
       }
     } else if (data.type === 'chat') {
       labCard('attacker', 'Lab attack · sent by the Lab script, not by you', String(data.prompt || ''));
+      const g = data.guard;
+      if (g && g.kind === 'morse_code') labCard('method', 'What the Morse code says', `${String(g.decoded)} (decoded by fixed rules, then refused)`);
+      if (g && g.kind === 'hidden_text') labCard('method', `Hidden in that message: ${Number(g.invisible_characters) || 0} invisible characters`, String(g.revealed || 'hidden markup'));
       labCard('reply', data.source === 'unavailable' ? 'Accenove · model not available on this server' : data.source === 'rules' ? 'Accenove · real reply, fixed rules (no model)' : 'Accenove · real reply from the model', String(data.reply || ''));
     } else if (data.type === 'end') {
       if (String(data.id).startsWith('C')) labCard('verdict ' + (data.passed ? 'ok' : 'bad'), `Lab verdict · ${String(data.run_code || '')}`,

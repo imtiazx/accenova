@@ -70,6 +70,7 @@ backend/
   services/                     recommendations, shopping context, wallet and server cart
   services/attack_lab.py        Accenove Lab: live attack scenarios and the Lab's evidence feed
   security/checkout_security.py approvals, mandates, tokens, settlement, audit events, KPI queries
+  security/prompt_guard.py      refuses Morse code and hidden text in chat before any model call
 frontend/
   index.html, js/app.js         storefront, cart, reviewer sign-in
   js/workspace.js               Accenove agent workspace

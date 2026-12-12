@@ -1,5 +1,17 @@
 # Progress
 
+## Lab round 4: smuggled-text attacks, time filters, replay endings (12 Dec 2026)
+- Fixed: white flash between pages in dark mode. theme.js now paints a dark background and sets `body.dark` as soon as `<body>` exists, with transitions off until load.
+- Fixed: Real orders looked empty after switching back from Test orders (re-rendered cards were never revealed). Cards are revealed after every render.
+- Test orders get no invoice: the card says they are reimbursable, the invoice route returns 409 `TEST_ORDER_NO_INVOICE`, and reimbursed orders show a purple Reimbursed tag.
+- Landing: new headline "Cart in seconds. Paid on your yes.", safety heading "Trust, enforced by code.", a budget-check message from the agent (computed from the catalog price), and eight allowed and blocked examples instead of the Lab link.
+- New `backend/security/prompt_guard.py`: refuses Morse code and hidden text (Unicode tag characters, zero-width and bidi characters, hidden HTML) before any model call, even inside a legitimate order, with a humorous reply that shows the decoded or revealed text. Logged as `MORSE_CODE_REFUSED` / `HIDDEN_TEXT_REFUSED` without the message text.
+- New Lab attacks C6 (Morse code) and C7 (invisible text), with a proof panel: decoded English for Morse; visible text vs what was actually sent, character counts and the revealed hidden part for invisible text. 23 scenarios in total.
+- KPI time filter (1 h, 1 d, 1 w, 1 m, All) on `/api/lab/feed?window=`; every dot, bar and tick shows its date and time on hover, and the KPI bar lists the dates of any cart that took 60 s or more.
+- Replay room: cat, fish and a police officer are round line-art badges. Good order: the cat catches the fish with its tongue and smiles. Attack: the officer throws, the throw lands where the cat stood, and the masked cat runs off the screen.
+- Removed "Presenter pace": a single attack always plays step by step; Run all shows each result at once.
+- Checks: full suite 345 passed (new `tests/test_prompt_guard.py`, C6/C7 Lab test, test-order invoice test); `node --check` on changed JS; browser screenshots of the landing, C6 and C7 proofs, KPI bar, both replay endings and the order tabs.
+
 ## Lab round 3: sign-in lock, calmer visuals, hover help (12 Dec 2026)
 
 - **Fix (security):** signed-out visitors could open `/lab` and read all users' KPIs and evidence. `/api/lab/feed` now returns 401 without a signed-in session (runs and replays already did). Signed out, the Lab shows a "Sign in to open the Lab" panel and greys out every KPI, chart and control (made inert); it unlocks by itself after a sign-in in the store beside it.

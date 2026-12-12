@@ -147,6 +147,9 @@ def invoice_for(db, session_token, payment_id):
         raise CheckoutBlocked('NOT_SIGNED_IN', 401)
     if order is None:
         raise CheckoutBlocked('ORDER_NOT_FOUND', 404)
+    if order['channel'] == 'lab':
+        # Lab test orders are refundable to the wallet, so no tax invoice is issued for them.
+        raise CheckoutBlocked('TEST_ORDER_NO_INVOICE', 409)
     reviewer = db.execute('SELECT username FROM reviewers WHERE customer_id = ?', (customer['id'],)).fetchone()
     return render_invoice(order, customer, reviewer['username'] if reviewer else 'customer', catalog_lookup())
 

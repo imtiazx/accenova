@@ -25,6 +25,7 @@ from backend.services.recommendation_service import MAX_AGENT_BUDGET, plan_turn
 from backend.services import checkout_foundation as foundation
 from backend.security import checkout_security as security
 from backend.services import invoice_pdf
+from backend.security import prompt_guard
 from backend.services import attack_lab
 import re
 import unicodedata
@@ -415,11 +416,15 @@ async def lab_run(scenario_id: str, request: Request, accenove_demo: str | None 
     return await attack_lab.run_scenario(app, CHECKOUT_DB, scenario_id, accenove_demo)
 
 
+LAB_WINDOWS = {'1h': 3600, '1d': 86_400, '1w': 7 * 86_400, '1m': 30 * 86_400}
+
+
 @app.get('/api/lab/feed')
-def lab_feed(request: Request, after: int = 0, scope: str = 'all', since: float = 0,
+def lab_feed(request: Request, after: int = 0, scope: str = 'all', since: float = 0, window: str = 'all',
              accenove_demo: str | None = Cookie(default=None)):
     """Everything the Lab draws, from stored evidence only, for one scope:
-    'all' (every local customer), 'mine' (the signed-in customer) or 'session' (the signed-in customer since `since`)."""
+    'all' (every local customer), 'mine' (the signed-in customer) or 'session' (the signed-in customer since `since`),
+    and one time window: the last hour, day, week or 30 days, or all time."""
     checkout_guard(request)
     with closing(security.connect(CHECKOUT_DB)) as db:
         row = foundation.customer(db, accenove_demo) if accenove_demo else None
@@ -429,7 +434,10 @@ def lab_feed(request: Request, after: int = 0, scope: str = 'all', since: float 
         me = row['id']
         owner = me if scope in ('mine', 'session') else None
         start = since if scope == 'session' and owner else 0
-        return {'events': attack_lab.events_after(db, max(0, after), 300 if after == 0 else 200, me),
+        window = window if window in LAB_WINDOWS else 'all'
+        if window != 'all':
+            start = max(start, time.time() - LAB_WINDOWS[window])
+        return {'window': window,'events': attack_lab.events_after(db, max(0, after), 300 if after == 0 else 200, me),
                 'scope': scope if owner or scope == 'all' else 'all', 'signed_in': True,
                 'kpis': attack_lab.scoped_kpis(db, owner, start), 'all_time': attack_lab.scoped_kpis(db, owner, 0),
                 'lab': attack_lab.lab_stats(db, owner, start), 'lab_all_time': attack_lab.lab_stats(db, owner, 0),
@@ -528,6 +536,12 @@ def log_agent_turn(customer_id, result, started, failure=None):
             security.audit(db, "agent_model", "failed", "AGENT_REQUEST_FAILED", customer_id, actor="agent", error=str(failure), duration_ms=elapsed)
             return
         intent = result.get("intent", {})
+        guard = result.get("guard")
+        if guard:
+            # Stored without the message itself: only what kind of trick it was and how much was hidden.
+            security.audit(db, "agent_rules", "blocked", result["events"][0]["event"], customer_id, actor="agent",
+                           invisible_characters=guard.get("invisible_characters"), duration_ms=elapsed)
+            return
         if result.get("source") == "rules":
             security.audit(db, "agent_rules", "completed", "ANSWERED_WITHOUT_MODEL", customer_id, actor="agent")
         else:
@@ -548,6 +562,13 @@ async def recommend_turn(body, response, session_id, session):
     response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
     # Prices that cannot be a budget and self-contradicting brands are answered by fixed rules
     # before any model call: no tokens are spent and the model cannot reinterpret them.
+    # Hidden text and Morse code are refused before anything else reads the message, even when the
+    # visible part is a normal request: a message that hides something is not trusted at all.
+    smuggled = prompt_guard.check(body.message)
+    if smuggled:
+        event = 'HIDDEN_TEXT_REFUSED' if smuggled['kind'] == 'hidden_text' else 'MORSE_CODE_REFUSED'
+        return {"status": "clarification", "items": [], "events": [{"event": event}], "intent": {}, "usage": {}, "source": "rules",
+                "message": prompt_guard.refusal(smuggled), "choices": [], "guard": smuggled}
     # Control characters are never meaningful in a shopping request; drop them before anything reads it.
     body.message = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", body.message).strip()
     if not body.message:

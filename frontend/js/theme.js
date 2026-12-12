@@ -28,6 +28,7 @@
     root.classList.add('theme-instant');
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-instant')));
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
     if (document.body) document.body.classList.toggle('dark', dark);
     document.querySelectorAll('[data-theme-control] [data-theme-choice]').forEach(button => {
       const on = button.dataset.themeChoice === choice;
@@ -68,7 +69,24 @@
     paint(current());
   }
 
-  document.documentElement.dataset.theme = isDark(current()) ? 'dark' : 'light';
+  // First paint: the page background is dark before any stylesheet or the body exists, and
+  // body.dark is set the moment <body> is parsed (not at DOMContentLoaded), so moving between
+  // pages in dark mode never shows a white frame. Transitions stay off until the page has loaded.
+  const first = isDark(current());
+  const root = document.documentElement;
+  root.dataset.theme = first ? 'dark' : 'light';
+  root.style.colorScheme = first ? 'dark' : 'light';
+  root.classList.add('theme-instant');
+  const early = document.createElement('style');
+  early.textContent = 'html[data-theme="dark"],html[data-theme="dark"] body{background-color:#0b0612;color:#f3ecfb}';
+  document.head.appendChild(early);
+  if (document.body) document.body.classList.toggle('dark', first);
+  else new MutationObserver((_, watcher) => {
+    if (!document.body) return;
+    document.body.classList.toggle('dark', isDark(current()));
+    watcher.disconnect();
+  }).observe(root, {childList: true});
+  addEventListener('load', () => requestAnimationFrame(() => root.classList.remove('theme-instant')));
   systemDark.addEventListener('change', () => { if (current() === 'system') paint('system'); });
   addEventListener('storage', e => { if (e.key === KEY) paint(current()); });
   // A broadcast reaches other tabs and frames of this site immediately (the storage event can lag in frames).
