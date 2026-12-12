@@ -13,7 +13,18 @@ INSTRUCTIONS = (
     "Never use emoji or the long dash character. When prior context is supplied, "
     "interpret the latest message as an update. Extract only explicitly required "
     "product attributes, excluded brands, hard brand requirements, price changes, "
-    "and cart references in the update object. Do not invent attributes."
+    "and cart references in the update object. Do not invent attributes. "
+    "First decide what the latest message does, using recent_conversation and picks_on_screen when given, "
+    "and set turn: 'shopping' when it asks for products or changes the current search (new item, cheaper, "
+    "another brand, a budget); 'add_shown' when it asks to add one or more picks_on_screen to the cart, with "
+    "add_picks holding their numbers (empty means the picks already selected); 'decline' when the customer "
+    "turns the picks down or says they no longer want to buy (for example 'never mind', 'I already have one', "
+    "'not interested'); 'closing' when they thank you or say goodbye and ask for nothing new; 'chat' for "
+    "anything else that needs no search. A message that declines or thanks you but also asks for a product "
+    "is 'shopping'. For decline, closing and chat, write reply: one or two warm, natural sentences that "
+    "answer what they said; never name a price, never claim to add, remove or pay for anything, and never "
+    "describe products that are not on screen. For shopping and add_shown, set reply to null. For any turn "
+    "other than shopping, return no requested_items and set clarification_needed to false."
 )
 
 CHAT_INSTRUCTIONS = ("You are a friendly, casual shopping assistant. Use occasional gentle humor. "
@@ -33,7 +44,10 @@ def response_format():
                     "price_kind": {"type": "string", "enum": ["unspecified", "clear", "target", "maximum"]},
                     "price_inr": {"type": ["integer", "null"]},
                     "cart_reference": {"type": "string", "enum": ["none", "cheaper", "replace", "remaining"]}}
-    props = {"requested_items": {"type": "array", "items": item},
+    props = {"turn": {"type": "string", "enum": ["shopping", "add_shown", "decline", "closing", "chat"]},
+             "reply": {"type": ["string", "null"]},
+             "add_picks": {"type": "array", "items": {"type": "integer"}},
+             "requested_items": {"type": "array", "items": item},
              "budget_inr": {"type": ["integer", "null"]},
              "preference": {"type": "string", "enum": ["best_value", "premium_quality", "highest_rated", "maximum_savings"]},
              "clarification_needed": {"type": "boolean"}, "clarification_question": {"type": ["string", "null"]},
@@ -68,6 +82,15 @@ def validate_intent(raw):
                       "brand_preference": _short(item.get("brand_preference"), 80),
                       "category_hint": _short(item.get("category_hint"), 100)})
     data["requested_items"] = items
+    # The turn decides whether anything is searched; an unknown value is treated as a normal request.
+    if data.get("turn") not in {"shopping", "add_shown", "decline", "closing", "chat"}:
+        data["turn"] = "shopping"
+    data["reply"] = _short(data.get("reply"), 400)
+    picks = data.get("add_picks") if isinstance(data.get("add_picks"), list) else []
+    data["add_picks"] = [n for n in picks if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 10][:10]
+    if data["turn"] != "shopping":
+        data["requested_items"], items = [], []
+        data["clarification_needed"] = False
     data["budget_inr"] = _positive(data.get("budget_inr"))
     update = data.get("update")
     if isinstance(update, dict):
@@ -76,7 +99,7 @@ def validate_intent(raw):
             if isinstance(update.get(key), list):
                 update[key] = update[key][:10]
     question = _short(data.get("clarification_question"), 300)
-    if not items and not data.get("clarification_needed"):
+    if not items and not data.get("clarification_needed") and data["turn"] == "shopping":
         data["clarification_needed"] = True
     if data.get("clarification_needed") and not question:
         question = "Tell me a little more: what are you shopping for, and roughly how much would you like to spend?"

@@ -1,5 +1,13 @@
 # Progress
 
+## Conversation flow (13 Dec 2026)
+- The model now labels every message as a new request, an add of the picks on screen, a decline, a goodbye or a chat, reading it with the last four exchanges and the picks on screen (titles from the catalog, never from the browser). Only a new request searches. Declines, goodbyes and chats get a short natural reply; an add goes through the normal Add path (server prices, budget check, approval still needed).
+- Picks stay on screen until the reply says what the message meant. New picks show "Earlier picks: replaced", a no or goodbye shows "You passed on these picks", and anything else leaves them alone.
+- A no or a goodbye clears the current search, so an old filter ("keyboard") never sticks to the next request.
+- Plain declines ("never mind", "no thanks", "I already have one", "maybe later") are answered by fixed rules before the model, so they also work offline and cost nothing. A no that also asks for something ("never mind, show me headphones") still searches.
+- Stale "Find something else" buttons disappear when you type on, instead of saying "You moved on".
+- Checks: full suite 365 passed (new tests/test_conversation_turns.py, 18 tests, with stand-in model outputs); 28 of 28 varied phrasings handled as expected by the rules; browser replay of the reported conversation. Not yet run against the real model here (no key on this machine): run `scripts/eval_conversation_turns.py` with your key to see real results.
+
 ## Closing messages (13 Dec 2026)
 - A thank-you or goodbye that asks for nothing new (even a long one, such as "you found the perfect gift for my partner... I really want to thank") now gets a warm sign-off with a nudge to review the cart, plus "Review my cart" and "Something else" buttons. No search runs and no model is called. Before, such a message started a fresh gift search because it mentioned a person.
 - A thanks that also asks for something ("thanks, can you also find a card?", "thanks, now earbuds under 3000") still goes to the agent.

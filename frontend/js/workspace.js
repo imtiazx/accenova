@@ -111,6 +111,9 @@ const AGENT_STEPS={
   USER_CONFIRMATION_REQUIRED:['Waiting for your choice','These picks need your selection before anything is added.'],
   CLARIFICATION_REQUIRED:['Asked you a question','I needed one more detail before searching.'],
   CONVERSATION_CLOSED:['Said thanks and goodbye','No new search: nothing new was asked for.'],
+  PICKS_DECLINED:['Understood your no','You turned the picks down, so nothing was added.'],
+  CHAT_REPLY:['Replied in chat','The message needed an answer, not a search.'],
+  ADD_SHOWN_REQUESTED:['Understood: add the picks shown','Adding through the normal cart path, with server prices and your budget check.'],
   EMPTY_REQUEST:['Asked what you need','The message did not name anything to shop for.'],
   ITEMS_NOT_FOUND:['Some items not found','Part of your request had no match in the catalog.'],
   PRICED_OUT:['Checked your budget','The closest match costs more than your limit, so nothing was added.'],
@@ -169,7 +172,7 @@ function budgetSteps(){
 function scoreChips(p){return `<div class="chips"><span title="Rating weighted by verified reviews">★ ${Number(p.adjusted_rating||p.rating).toFixed(1)}</span><span title="Value score from the catalog, 0 to 100">Value ${Math.round(p.value_score)}</span><span title="Premium score from the catalog, 0 to 100">Premium ${Math.round(p.premium_score)}</span>${p.discount_pct>=1?`<span class="save" title="Saving against MRP">${Math.round(p.discount_pct)}% off</span>`:''}</div>`;}
 function renderRecommendations(){const area=$('ws-recommendations');if(!ws.recommendations.length){area.innerHTML='';return;}const locked=!!ws.recommendationsLocked;const count=ws.recommendations.filter(r=>r.selected).length;area.innerHTML=`<div class="recommendations${locked?' locked':''}"><div class="rec-head"><strong>${locked?'Added to your cart':ws.recommendations.length>1?'Choose what to add':'Ready to add'}</strong>${rankingHelp(ws.ranking)}${locked||ws.recommendations.length<2?'':`<button type="button" class="link" data-select="${count===ws.recommendations.length?'none':'all'}">${count===ws.recommendations.length?'Clear all':'Select all'}</button>`}</div>${locked?`<p class="locked-hint">${escapeHTML(LOCKED_HINT)}</p>`:''}<div class="rec-list">${ws.recommendations.map((r,index)=>{const p=byId(r.id);return `<label class="recommendation${r.selected?' selected':''}"><input type="checkbox" data-rec-check="${escapeHTML(r.id)}" ${r.selected?'checked':''} ${locked?'disabled':''} aria-label="Select ${escapeHTML(p.title)}"><span class="check-ui" aria-hidden="true"></span>${thumb(p)}<span class="rec-body"><span class="rec-top">${index===0&&!r.alternative?'<em class="top-pick">Top pick</em>':''}${r.alternative&&MATCH_LABELS[r.matchType]&&r.matchType!=='EXACT_MATCH'?`<em class="alt">${escapeHTML(MATCH_LABELS[r.matchType])}</em>`:''}</span><strong>${productLink(p)}</strong><span class="rec-price">${money(p.sale_price_inr)}${p.mrp_inr>p.sale_price_inr?` <del>${money(p.mrp_inr)}</del>`:''}</span>${scoreChips(p)}${r.relaxed.length?`<span class="rec-match">${escapeHTML(r.relaxed.map(x=>x.explanation).join('; '))}</span>`:''}</span><span class="qty"><span class="sr-only">Quantity</span><input type="number" min="1" max="${p.stock_quantity}" value="${r.qty}" data-rec-qty="${escapeHTML(r.id)}" ${locked?'disabled':''} aria-label="Quantity of ${escapeHTML(p.title)}"></span></label>`;}).join('')}</div>${budgetSteps()}${locked?'':`<div class="rec-actions"><button id="ws-add-selected" class="primary-wide" ${count?'':'disabled'}>Add ${count} to cart · ${money(projected())}</button><button id="ws-cancel-selected" type="button" class="button secondary">Not now</button></div>`}</div>`;}
 
-function archiveRecommendations(status){
+function archiveRecommendations(status,before){
   if(!ws.recommendations.length)return;
   const entry=document.createElement('div');entry.className='recommendation-history';
   const chosen=ws.recommendations.filter(r=>r.selected);
@@ -178,8 +181,10 @@ function archiveRecommendations(status){
   const others=ws.recommendations.filter(r=>!r.selected);
   entry.innerHTML=`<strong class="card-title">${escapeHTML(status)}</strong>`+chosen.map(line).join('')+(others.length?`<p class="muted">Other options shown, not added:</p>`+others.map(r=>`<p class="muted">○ ${productLink(byId(r.id))} · ${money(byId(r.id).sale_price_inr)}</p>`).join(''):'');
   if(status==='Cancelled')entry.innerHTML='<strong class="card-title">Not added</strong><p class="muted">You skipped these picks.</p>';
+  else if(status==='Declined')entry.innerHTML='<strong class="card-title">Not added</strong><p class="muted">You passed on these picks. Nothing went into your cart.</p>';
+  else if(status==='Replaced')entry.innerHTML='<strong class="card-title">Earlier picks</strong><p class="muted">Replaced by your new request. Nothing was added.</p>';
   else if(!chosen.length)entry.innerHTML='<strong class="card-title">Nothing selected</strong>';
-  $('ws-messages').append(entry);ws.recommendations=[];ws.recommendationsLocked=false;
+  if(before&&before.isConnected)before.before(entry);else $('ws-messages').append(entry);ws.recommendations=[];ws.recommendationsLocked=false;
 }
 // Track the cancellable, explicitly labeled preview animation.
 let timer;
@@ -263,8 +268,14 @@ async function submitShopping(message){
   try {
     const preference={'Best value':'best_value','Premium quality':'premium_quality','Highest rated':'highest_rated','Maximum savings':'maximum_savings'}[ws.preference];
     const categories=$('all-categories').checked?[]:[...document.querySelectorAll('#agent-categories input:checked')].map(x=>x.value);
-    const response=await fetch('/api/agent/recommend',{method:'POST',headers:demoHeaders,body:JSON.stringify({message,budget_inr:ws.budget,preference,categories,cart:[...cart].map(([product_id,quantity])=>({product_id,quantity}))})});
+    const response=await fetch('/api/agent/recommend',{method:'POST',headers:demoHeaders,body:JSON.stringify({message,budget_inr:ws.budget,preference,categories,shown:ws.recommendationsLocked?[]:ws.recommendations.map(r=>r.id).slice(0,10),cart:[...cart].map(([product_id,quantity])=>({product_id,quantity}))})});
     const result=await response.json();if(!response.ok){const failure=Error(result.detail||'Unable to request recommendations.');failure.status=response.status;throw failure;}
+    const said=new Set((result.events||[]).map(e=>e.event));
+    // New picks replace the old ones; a no or a goodbye lets them go. Anything else leaves them on screen.
+    if(!ws.recommendationsLocked&&ws.recommendations.length){
+      if(result.status==='ready'||result.status==='alternative')archiveRecommendations('Replaced',notice);
+      else if(result.release_picks||said.has('PICKS_DECLINED')||said.has('CONVERSATION_CLOSED'))archiveRecommendations('Declined',notice);
+    }
     await streamText(notice,result.message);
     showAgentReply(result);
     for(const event of result.events||[]){const [name,detail]=plainStep(event.event);ws.events.push({name,detail,time:new Date(),actor:'agent'});}renderActivity();
@@ -276,6 +287,18 @@ async function submitShopping(message){
       if(ws.autoAdd&&!result.confirmation_required&&result.status==='ready')addRecommendations(true);
       // KPI 2: time from sending the request to the cart proposal being painted for review.
       requestAnimationFrame(()=>requestAnimationFrame(()=>reportAgentLatency(performance.now()-requestStarted,result.status,result.backend_ms)));
+    }else if(result.status==='add_shown'){
+      // The customer asked to add picks on screen: the same path as the Add button (stock, budget, server prices).
+      ws.lastRequest=null;ws.clarificationContext=null;
+      const ids=result.add_product_ids||[];if(ids.length)ws.recommendations.forEach(r=>r.selected=ids.includes(r.id));
+      eventLog('Added from chat','You asked in chat to add the picks shown.',null,'agent');
+      if(ws.recommendations.length&&!ws.recommendationsLocked)addRecommendations();
+    }else if(result.status==='conversation'||said.has('PICKS_DECLINED')||said.has('CONVERSATION_CLOSED')){
+      // A no, a goodbye or a chat: nothing is searched. A no or goodbye lets go of the picks on screen.
+      ws.lastRequest=null;ws.clarificationContext=null;
+      const release=result.release_picks||said.has('PICKS_DECLINED')||said.has('CONVERSATION_CLOSED');
+      eventLog(said.has('PICKS_DECLINED')?'Picks declined':said.has('CONVERSATION_CLOSED')?'Conversation wrapped up':'Replied without a search',
+        release?'Nothing was added and the search was cleared, so your next request starts fresh.':'No search was needed for that message.',null,'agent');
     }else if(result.status==='increase_budget'||result.status==='alternative_needs_budget'){
       ws.requiredBudget=Math.ceil(result.required_budget);$('ws-settings').classList.add('needs-attention');eventLog('Budget change needed',result.message,'budget_change_needed','agent');
     }else if(result.status==='over_limit'||result.status==='out_of_stock'){ws.lastRequest=null;ws.clarificationContext=null;eventLog(result.status==='out_of_stock'?'Out of stock':'Over the limit',result.status==='out_of_stock'?'Nothing was added. The reply suggests what to do next.':'Nothing was added. The reply shows the maths and your options.','budget_change_needed','agent');
@@ -283,8 +306,7 @@ async function submitShopping(message){
       // A rule-answered question carries only the product words, so a typed answer such as "under 9000"
       // is read with "phone" rather than with the impossible amount again.
       ws.clarificationContext=result.status!=='clarification'?null:result.source==='rules'?{product:result.context||''}:message;
-      if((result.events||[]).some(e=>e.event==='CONVERSATION_CLOSED')){ws.clarificationContext=null;eventLog('Conversation wrapped up','Replied to your thanks. Your cart is unchanged.',null,'agent');}
-      else eventLog('More information needed',result.message,'clarification_needed','agent');}
+      eventLog('More information needed',result.message,'clarification_needed','agent');}
     renderWorkspace();
   }catch(error){
     // Customers see a friendly line; the technical detail goes to the activity log for the team.
@@ -322,7 +344,7 @@ function addFromMessage(message){
   eventLog('Added from chat','The customer asked in chat to add the picks shown.',null);
   return true;
 }
-$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;if(addFromMessage(message)){input.value='';return;}closeBudgetChoices();closeAgentChoices();archiveRecommendations(ws.recommendationsLocked?'Added to cart':'Cancelled');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=withContext(message);ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
+$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;if(addFromMessage(message)){input.value='';return;}closeBudgetChoices();closeAgentChoices();if(ws.recommendationsLocked)archiveRecommendations('Added to cart');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=withContext(message);ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
 root.addEventListener('click',e=>{if(e.target.closest('#ws-cancel-selected')){archiveRecommendations('Cancelled');renderWorkspace();}});
 $('ws-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ws-form').requestSubmit();}});
 // Synchronize collapsed panel state, restoration controls and the active responsive tab.
@@ -413,9 +435,11 @@ function showAgentReply(result){
   card.innerHTML=html;card.agentChoices=choices;
   $('ws-messages').append(card);
 }
-function closeAgentChoices(){document.querySelectorAll('.agent-choices .choice-buttons').forEach(c=>{if(c.querySelector('button'))c.innerHTML='<p class="muted">You moved on to a new request.</p>';});}
+function closeAgentChoices(){document.querySelectorAll('.agent-choices .choice-buttons').forEach(c=>{if(!c.querySelector('button'))return;
+  const card=c.closest('.agent-choices'),onlyShortcuts=(card.agentChoices||[]).every(x=>x.focus||x.open_cart);
+  if(onlyShortcuts&&card.children.length===1)card.remove();else if(onlyShortcuts)c.remove();else c.innerHTML='<p class="muted">You moved on to a new request.</p>';});}
 function sendAsCustomer(text){
-  closeBudgetChoices();closeAgentChoices();archiveRecommendations(ws.recommendationsLocked?'Added to cart':'Cancelled');
+  closeBudgetChoices();closeAgentChoices();if(ws.recommendationsLocked)archiveRecommendations('Added to cart');
   const node=document.createElement('p');node.className='user-message';node.textContent=text;$('ws-messages').append(node);
   ws.clarificationContext=null;submitShopping(text.slice(0,2000));
 }

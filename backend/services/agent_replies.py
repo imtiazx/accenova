@@ -191,6 +191,37 @@ RECIPIENT = re.compile(r"\bmy\b[\w ,]{0,12}?\b(partner|wife|husband|mom|mum|moth
 FAREWELL = re.compile(r"\b(?:bye+|goodbye|good night|see you|take care)\b")
 
 
+# Turning the picks down or deciding not to buy: "never mind", "I already have these", "not interested".
+# Only when no new request rides along ("never mind, show me headphones" is a new search).
+DECLINE = re.compile(r"\b(?:never ?mind|forget it|no,? thanks|no thank you|not interested|not for me|maybe later|not (?:right )?now"
+                     r"|i'?ll pass|i(?:'ll| will) (?:skip|leave) (?:it|them|this|that)|skip (?:it|them|these|this)|leave it"
+                     r"|i (?:already|actually) (?:have|own|got|bought)|(?:i )?(?:don'?t|do not) (?:want|need) (?:to buy )?(?:anything|it|them|these|those|that|this|any)"
+                     r"|i(?:'m| am) (?:just )?(?:browsing|looking around)|changed my mind"
+                     r"|i(?:'ll| will) (?:find|look for|get|buy|shop for) (?:something|it|one|them) (?:else|elsewhere|later|myself))\b")
+NEW_REQUEST = re.compile(r"\?|\b(?:show|search|recommend|suggest|compare|look for|can you|could you|would you|please|what about|how about"
+                         r"|do you have|instead|cheaper|under|below|budget)\b|\b(?:find|get|give) me\b"
+                         r"|\bi (?:want|need|'d like|would like) (?:a|an|some|to see|to buy (?:a|an|some))\b")
+
+
+def decline_reply(message):
+    """A friendly "no problem" when the customer turns the picks down. Nothing is searched or added."""
+    lowered = " ".join(message.casefold().replace("’", "'").split())
+    if not DECLINE.search(lowered) or NEW_REQUEST.search(GRATITUDE.sub(" ", lowered)):
+        return None
+    goodbye = FAREWELL.search(lowered) or re.search(r"\bhave a (?:nice|good|great|lovely) (?:day|evening|night|one)\b", lowered)
+    thanks = CLOSING.search(lowered) and not goodbye
+    text = "No problem at all, nothing was added."
+    if goodbye:
+        text += " Thanks for stopping by, and have a lovely day! I'm here whenever you want to shop again."
+    elif thanks:
+        text += " Thanks for chatting. Whenever something else comes to mind, just tell me and I'll find it."
+    else:
+        text += " If you'd like to look for something different, just tell me what you need."
+    found = reply(text, [{"label": "Find something else", "focus": True}], "declined")
+    found["events"] = [{"event": "PICKS_DECLINED", "reason": "declined"}]   # an answer, not a question
+    return found
+
+
 def closing_reply(message):
     """A warm sign-off for a thanks or goodbye that asks for nothing new. Never searches, never calls the model."""
     lowered = " ".join(message.casefold().replace("’", "'").split())
@@ -223,7 +254,7 @@ def conversation_reply(message):
         return reply("Doing great, thanks for asking! 250 products, zero queues. What can I help you find today?", STARTERS, "small_talk")
     if THANKS.match(lowered):
         return reply("You're welcome! Anything else on your list?", [{"label": "Something else", "focus": True}], "thanks")
-    closing = closing_reply(message)
+    closing = decline_reply(message) or closing_reply(message)
     if closing:
         return closing
     if IDENTITY.search(lowered):

@@ -46,6 +46,7 @@ Optional settings are listed in `.env.example` (placeholders only; it is documen
 .\.venv\Scripts\python scripts\audit_catalog.py             # catalog consistency check; fixes JSON + Excel, writes docs\CATALOG_AUDIT.md
 .\.venv\Scripts\python scripts\build_catalog_guides.py      # regenerate docs\catalog\ after a catalog change
 .\.venv\Scripts\python scripts\measure_agent_latency.py --runs 20   # live, billable -> evidence\LATENCY_RESULTS.md
+- `scripts/eval_conversation_turns.py`: checks how the real model reads follow-ups (decline, goodbye, add, new request).
 ```
 
 The latency script needs the server running with a key. Reports are generated from actual runs; nothing in `evidence/` is typed by hand.

@@ -55,6 +55,9 @@ class RecommendationRequest(ChatRequest):
     preference: str = "best_value"
     categories: list[str] = Field(default_factory=list, max_length=10)
     cart: list[CartLine] = Field(default_factory=list, max_length=100)
+    # Product IDs of the picks on screen that are not yet in the cart, so "add the second one" or
+    # "never mind" can refer to them. Only IDs: titles and prices are looked up in the catalog here.
+    shown: list[str] = Field(default_factory=list, max_length=10)
 
 
 class ActivityRequest(BaseModel):
@@ -588,8 +591,15 @@ async def _recommend_turn(body, response, session_id, session):
     available = body.budget_inr
     question = await asyncio.to_thread(precheck, body.message, available)
     if question:
+        if any(e.get("event") in {"CONVERSATION_CLOSED", "PICKS_DECLINED"} for e in question.get("events", [])) and session is not None:
+            session["shopping"] = {}   # a goodbye or a no ends the current search, so the next request starts fresh
+        remember_turn(session, body.message, question["message"])
         return {**question, "intent": {}, "usage": {}, "source": "rules"}
     result = await call_model(body, response, session_id, intent=True)
+    turn = conversation_turn(result, body, session)
+    if turn:
+        remember_turn(session, body.message, turn["message"])
+        return turn
     state, recommendation = plan_turn(session.get("shopping"), result["intent"], body.message,
                                       [line.model_dump() for line in body.cart], available, body.preference, body.categories,
                                       spent=0)
@@ -600,7 +610,65 @@ async def _recommend_turn(body, response, session_id, session):
         item.setdefault("relaxed_constraints", [])
     state["last_recommendations"] = [item["product_id"] for item in recommendation.get("items", [])]
     recommendation["message"] = clean_agent_text(recommendation["message"])
+    remember_turn(session, body.message, recommendation["message"])
     return {**recommendation, "intent": result["intent"], "usage": result["usage"], "source": "openai"}
+
+
+RECENT_TURNS = 4   # customer and agent lines kept per session, so a follow-up is read in context
+
+
+def remember_turn(session, customer, agent):
+    """Keep the last few exchanges (short, in memory only, never logged) for the model's context."""
+    if session is None:
+        return
+    recent = session.setdefault("recent", [])
+    recent.append({"customer": customer[:300], "agent": (agent or "")[:300]})
+    del recent[:-RECENT_TURNS]
+
+
+def shown_picks(body):
+    """The picks on screen as numbered catalog entries; unknown IDs are dropped, never trusted."""
+    catalog = {p["product_id"]: p for p in load_catalog()}
+    picks = [catalog[i] for i in dict.fromkeys(getattr(body, "shown", [])) if i in catalog]
+    return [{"number": n, "product_id": p["product_id"], "title": p["title"], "brand": p.get("brand", "")} for n, p in enumerate(picks, 1)]
+
+
+TURN_FALLBACK = {
+    "decline": "No problem at all, nothing was added. If you want to look for something else later, just tell me.",
+    "closing": "You're welcome, it was a pleasure! Anything in your cart waits for your approval whenever you're ready.",
+    "chat": "Happy to help. Tell me what you're shopping for whenever you're ready.",
+}
+
+
+def conversation_turn(result, body, session):
+    """Answer a message that is not a new search: add picks on screen, a decline, a goodbye or a chat.
+
+    The model only says which kind of turn it is. Adding still goes through the browser's normal cart
+    path with server prices and the budget check, a decline or goodbye clears the current search so an
+    old filter never sticks to the next request, and nothing here can pay or approve.
+    """
+    intent = result["intent"]
+    kind = intent.get("turn", "shopping")
+    if kind == "shopping":
+        return None
+    base = {"items": [], "intent": intent, "usage": result["usage"], "source": "openai", "choices": []}
+    picks = shown_picks(body)
+    if kind == "add_shown":
+        chosen = [p for p in picks if p["number"] in intent.get("add_picks", [])]
+        if not picks:
+            kind = "chat"   # nothing on screen to add: answer, never invent a product
+        else:
+            ids = [p["product_id"] for p in chosen]
+            names = " and ".join(p["title"] for p in chosen) if chosen else "your selected picks"
+            return {**base, "status": "add_shown", "add_product_ids": ids,
+                    "message": f"Sure, adding {names} to your cart now.", "events": [{"event": "ADD_SHOWN_REQUESTED"}]}
+    if kind in {"decline", "closing"} and session is not None:
+        session["shopping"] = {}
+    event = {"decline": "PICKS_DECLINED", "closing": "CONVERSATION_CLOSED", "chat": "CHAT_REPLY"}[kind]
+    text = clean_agent_text(intent.get("reply") or "") or TURN_FALLBACK[kind]
+    choices = ([{"label": "Review my cart", "open_cart": True}] if kind == "closing" and body.cart else [])
+    return {**base, "status": "conversation", "turn": kind, "release_picks": kind in {"decline", "closing"},
+            "message": text, "choices": choices + [{"label": "Find something else", "focus": True}], "events": [{"event": event}]}
 
 
 async def call_model(body, response, accenove_session, intent):
@@ -628,8 +696,15 @@ async def call_model(body, response, accenove_session, intent):
                 options = ({"instructions": INSTRUCTIONS + grounding, "text": response_format()} if intent
                            else {"instructions": CHAT_INSTRUCTIONS + grounding})
                 model_input = body.message
-                if intent and session.get("shopping"):
-                    model_input = json.dumps({"previous_shopping_context": session["shopping"], "latest_message": body.message}, ensure_ascii=True)
+                if intent:
+                    # The latest message is read with the current search, the last few exchanges and the
+                    # picks on screen, so "never mind", "the second one" or "thanks" mean what they should.
+                    shopping = session
+                    context = {"previous_shopping_context": shopping.get("shopping") or None,
+                               "recent_conversation": shopping.get("recent") or [],
+                               "picks_on_screen": [{k: p[k] for k in ("number", "title", "brand")} for p in shown_picks(body)]}
+                    if any(context.values()):
+                        model_input = json.dumps({**context, "latest_message": body.message}, ensure_ascii=True)
                 result = await client.responses.create(model=config["model"], input=model_input, store=False, **options)
         except AuthenticationError:
             raise HTTPException(503, "OpenAI credentials were rejected; check the server configuration.")
