@@ -164,6 +164,14 @@ h1{font-size:clamp(3rem,6vw,5.6rem);line-height:.98;letter-spacing:-.045em}
 .rules li{display:grid;gap:6px;padding:22px 24px;border-radius:var(--radius-m);background:var(--surface);border:1px solid var(--line)}
 .rules b{font-size:1.05rem}
 .rules span{color:var(--muted)}
+/* Responsible AI: seven linked boxes, four then three on wide screens. */
+.rules.rai{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.rules.rai li{padding:0}
+.rules.rai a{display:grid;gap:6px;align-content:start;height:100%;padding:20px 22px;border-radius:inherit;color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.rules.rai li:hover{border-color:var(--accent)}
+.rules.rai a:hover{transform:translateY(-2px)}
+.rules.rai a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rules.rai small{color:var(--accent);font-weight:650;font-size:.78rem;letter-spacing:.02em;text-transform:uppercase}
 
 .foot{margin-top:clamp(64px,10vh,112px);padding:32px 0 40px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
 .foot p{margin:0 0 8px}

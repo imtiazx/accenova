@@ -257,3 +257,7 @@ When no combination fits the requested limit, the recommendation service can ret
 - **lab.js**: `proofHtml` draws the proof panel (hidden characters shown as purple marks). `renderWindowNote` and the `window` state add the KPI time filter. `catchFish` and `chaseCat` are the replay endings, drawn with a small `tween` helper because SVG transforms are attributes.
 - **theme.js**: first-paint dark background and early `body.dark`, so navigation never flashes white.
 - **pages.js**: `revealCards` runs after each render (the tab bug); test orders show "No invoice" instead of the PDF link.
+
+## Responsible AI section (12 Dec 2026)
+- **frontend/home.html** `#rai`: seven `<li><a>` boxes in `.rules.rai` (styles in home.css: auto-fit grid, four then three on wide screens). Each box names its Accenture RAI principle, one real feature and a link. Keep the claims tied to code: approvals (checkout_security), catalog prices and ranking with no customer identity (recommendation_service), audit log and replay (Lab), fixed rules before the model (precheck and prompt_guard).
+- Home links were added to the nav of index, product, orders, account and lab pages.

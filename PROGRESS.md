@@ -1,5 +1,10 @@
 # Progress
 
+## Responsible AI section (12 Dec 2026)
+- Home: the "Safety" nav item is now "Responsible AI", and the safety section is replaced by seven short linked boxes, one per Accenture Responsible AI principle (human by design, fairness, transparency and accuracy, safety, accountability, privacy and security, sustainability). Each states what the app really does and links to where it can be seen (store, Lab, replay room).
+- Every page (store, product, orders, account, Lab) has a visible Home link back to the landing page; the logo already linked there.
+- Checks: full suite 345 passed; screenshots of the section (dark and hover) and the store nav.
+
 ## Lab round 4: smuggled-text attacks, time filters, replay endings (12 Dec 2026)
 - Fixed: white flash between pages in dark mode. theme.js now paints a dark background and sets `body.dark` as soon as `<body>` exists, with transitions off until load.
 - Fixed: Real orders looked empty after switching back from Test orders (re-rendered cards were never revealed). Cards are revealed after every render.
