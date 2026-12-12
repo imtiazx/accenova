@@ -673,9 +673,24 @@ def clean_agent_text(text):
                    and ord(c) not in {0xFE0E, 0xFE0F, 0x20E3})
 
 
+VOICE_SESSIONS_PER_BROWSER = 40   # each one is at most 90 seconds of audio (enforced in the chat)
+
+
 @app.post("/api/voice/session")
-async def voice_session(body: VoiceOffer, response: Response, accenove_session: str | None = Cookie(default=None)):
-    """Create a bounded local transcription connection; the server key stays server-side."""
+async def voice_session(body: VoiceOffer, request: Request, response: Response,
+                        accenove_session: str | None = Cookie(default=None), accenove_demo: str | None = Cookie(default=None)):
+    """Connect the chat microphone to OpenAI live transcription (WebRTC).
+
+    The browser sends its WebRTC offer here; this server forwards it to OpenAI with the server's own
+    key and returns OpenAI's answer, so no key or token ever reaches the browser. Audio goes from the
+    browser to OpenAI and is not stored here. The transcript lands in the chat box, and sending it goes
+    through /api/agent/recommend like typed text, so every chat guard (Morse code, hidden text,
+    prompt injection, budget rules) applies to spoken requests too."""
+    checkout_guard(request)
+    with closing(security.connect(CHECKOUT_DB)) as db:
+        customer_row = foundation.customer(db, accenove_demo)
+    if customer_row is None:
+        raise HTTPException(401, "Sign in to use voice input.")
     try:
         config = settings()
     except ValueError:
@@ -689,13 +704,19 @@ async def voice_session(body: VoiceOffer, response: Response, accenove_session: 
         sessions[session_id] = {"requests": 0, "tokens": 0, "lock": asyncio.Lock()}
     session = sessions[session_id]
     response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
+    model = os.environ.get("OPENAI_TRANSCRIBE_MODEL", "").strip() or "gpt-live-transcribe"
     async with session["lock"]:
+        if session.get("voice_requests", 0) >= VOICE_SESSIONS_PER_BROWSER:
+            raise HTTPException(429, "Voice limit reached for this session. Type your request instead.")
         session["voice_requests"] = session.get("voice_requests", 0) + 1
         try:
             async with httpx.AsyncClient(timeout=config["timeout"]) as client:
-                result = await client.post("https://api.openai.com/v1/realtime/calls", headers={"Authorization": f"Bearer {config['api_key']}"}, files={"sdp": (None, body.sdp), "session": (None, json.dumps({"type": "transcription", "audio": {"input": {"transcription": {"model": "gpt-live-transcribe"}, "turn_detection": None}}}), "application/json")})
+                result = await client.post("https://api.openai.com/v1/realtime/calls", headers={"Authorization": f"Bearer {config['api_key']}"}, files={"sdp": (None, body.sdp), "session": (None, json.dumps({"type": "transcription", "audio": {"input": {"transcription": {"model": model}, "turn_detection": None}}}), "application/json")})
             if result.status_code >= 400:
                 raise HTTPException(502, "OpenAI could not start voice transcription. Check model access and account credits.")
+            # Evidence that voice was used, never the audio or the words.
+            with closing(security.connect(CHECKOUT_DB)) as db, db:
+                security.audit(db, "agent_voice", "completed", "VOICE_TRANSCRIPTION_STARTED", customer_row["id"], actor="customer", model=model)
             return {"sdp": result.text}
         except httpx.TimeoutException:
             raise HTTPException(504, "Voice connection timed out.")

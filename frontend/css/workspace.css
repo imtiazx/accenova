@@ -43,7 +43,7 @@
 #agent-dialog #address-text{min-height:76px;resize:vertical}
 #agent-dialog #add-address{padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--purple);font-weight:700}
 /* Voice input is not demonstrated in this submission (untested end to end), so the button is hidden. */
-#ws-mic{display:none}
+
 /* Secure checkout panel (checkout.js) */
 .secure-checkout{display:grid;gap:10px;margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
 .secure-checkout .sc-lines{list-style:none;margin:0;padding:0;display:grid;gap:4px}

@@ -76,16 +76,35 @@ def test_default_session_allows_multiple_intent_reservations(monkeypatch):
         assert client.post("/api/agent/intent", json={"message": "hello"}).status_code == 200
 
 
-def test_voice_missing_credentials(monkeypatch):
+VOICE_HEADERS = {"X-Accenove-Demo": "1"}
+
+
+def voice_client(tmp_path, monkeypatch):
+    monkeypatch.setattr("backend.main.CHECKOUT_DB", tmp_path / "voice.sqlite3")
+    client = TestClient(app, base_url="http://localhost")
+    assert client.post("/api/demo/sign-in", headers=VOICE_HEADERS, json={
+        "username": "voice_tester", "password": "synthetic-pass", "create_account": True}).status_code == 200
+    return client
+
+
+def test_voice_needs_sign_in(tmp_path, monkeypatch):
+    monkeypatch.setattr("backend.main.CHECKOUT_DB", tmp_path / "voice.sqlite3")
+    stranger = TestClient(app, base_url="http://localhost")
+    assert stranger.post("/api/voice/session", headers=VOICE_HEADERS, json={"sdp": "demo"}).status_code == 401
+    assert stranger.post("/api/voice/session", json={"sdp": "demo"}).status_code == 403
+
+
+def test_voice_missing_credentials(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    result = TestClient(app).post("/api/voice/session", json={"sdp": "demo"})
+    result = voice_client(tmp_path, monkeypatch).post("/api/voice/session", headers=VOICE_HEADERS, json={"sdp": "demo"})
     assert result.status_code == 503
     assert "credentials" in result.json()["detail"]
 
 
-def test_voice_session_uses_server_key_without_session_cap(monkeypatch):
+def test_voice_session_uses_server_key_and_is_bounded(tmp_path, monkeypatch):
     sessions.clear()
     monkeypatch.setenv("OPENAI_API_KEY", "test-only-placeholder")
+    monkeypatch.setattr("backend.main.VOICE_SESSIONS_PER_BROWSER", 6)
     class FakeHTTP:
         def __init__(self, **kwargs): pass
         async def __aenter__(self): return self
@@ -96,9 +115,11 @@ def test_voice_session_uses_server_key_without_session_cap(monkeypatch):
             assert "gpt-live-transcribe" in kwargs["files"]["session"][1]
             return SimpleNamespace(status_code=200, text="answer")
     monkeypatch.setattr("backend.main.httpx.AsyncClient", FakeHTTP)
-    client = TestClient(app)
-    for _ in range(5):
-        result = client.post("/api/voice/session", json={"sdp": "offer"})
+    client = voice_client(tmp_path, monkeypatch)
+    for _ in range(6):
+        result = client.post("/api/voice/session", headers=VOICE_HEADERS, json={"sdp": "offer"})
         assert result.json() == {"sdp": "answer"}
         assert "test-only-placeholder" not in result.text
-    assert client.post("/api/voice/session", json={"sdp": "offer"}).status_code == 200
+    assert client.post("/api/voice/session", headers=VOICE_HEADERS, json={"sdp": "offer"}).status_code == 429
+    events = client.get("/api/ops/events", headers=VOICE_HEADERS).json()
+    assert any(e["reason_code"] == "VOICE_TRANSCRIPTION_STARTED" for e in events.get("events", events))

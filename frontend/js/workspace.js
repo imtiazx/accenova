@@ -40,29 +40,34 @@ function configSetup(){
   document.addEventListener('accenove:session',e=>{ws.autoAdd=e.detail.auto_add!==false;$('auto-add').checked=ws.autoAdd;
     const d=e.detail.delivery;ws.addresses=[d&&d.address?d:SAMPLE_ADDRESS];ws.addressIndex=0;fill();});
 }
-// One microphone control streams to OpenAI; audio and credentials are never saved here.
+// Voice input. The microphone streams to OpenAI live transcription over WebRTC; this server only
+// relays the connection offer (its key never reaches the browser) and audio is never saved here.
+// Words appear in the chat box as they are recognised. 10 seconds without speech or typing sends the
+// text; Enter or the send button sends it sooner. Sent text goes through the same agent endpoint and
+// guards as typed text. One voice turn is capped at 90 seconds to bound cost.
 const oldVoice=root.querySelectorAll('#ws-form button[disabled]');
-oldVoice[0].outerHTML='<button type="button" id="ws-mic" aria-label="Start voice input" title="Start voice input"></button>';
+oldVoice[0].outerHTML='<button type="button" id="ws-mic" aria-label="Start voice input" title="Speak your request"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>';
 oldVoice[1].remove();
 const voiceStatus=document.createElement('p');voiceStatus.className='fine';voiceStatus.setAttribute('role','status');$('ws-form').append(voiceStatus);
 let voice=null;
 function voiceTone(start){try{const audio=new AudioContext(),osc=audio.createOscillator(),gain=audio.createGain();osc.frequency.value=start?740:440;gain.gain.setValueAtTime(.08,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);osc.connect(gain).connect(audio.destination);osc.start();osc.stop(audio.currentTime+.18);osc.onended=()=>audio.close();}catch(_){/* Tone is optional if audio playback is unavailable. */}}
-function closeVoice(message){if(!voice)return;const v=voice;voice=null;clearTimeout(v.timeout);clearInterval(v.monitor);v.stream?.getTracks().forEach(t=>t.stop());v.peer?.close();v.audio?.close();$('ws-mic').setAttribute('aria-label','Start voice input');$('ws-mic').classList.remove('listening');if(v.startedListening)voiceTone(false);if(message)voiceStatus.textContent=message;}
+function closeVoice(message){if(!voice)return;const v=voice;voice=null;clearTimeout(v.timeout);clearTimeout(v.cap);clearInterval(v.monitor);v.stream?.getTracks().forEach(t=>t.stop());v.peer?.close();v.audio?.close();$('ws-mic').setAttribute('aria-label','Start voice input');$('ws-mic').classList.remove('listening','connecting');if(v.startedListening)voiceTone(false);if(message)voiceStatus.textContent=message;}
 function voiceActivity(){if(voice)voice.lastActivity=Date.now();}
 async function startVoice(){
   if(voice){closeVoice('Voice stopped.');return;}
   if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){voiceStatus.textContent='Microphone access is unavailable in this browser. Type your request instead.';return;}
   const v={lastActivity:Date.now(),started:Date.now(),partial:'',committing:false};voice=v;
   try{
-    voiceStatus.textContent='Allow microphone access, then speak. Audio is sent to OpenAI for transcription.';
+    voiceStatus.textContent='Allow microphone access, then speak. Audio is sent to OpenAI for transcription and is not stored.';$('ws-mic').classList.add('connecting');
     v.stream=await navigator.mediaDevices.getUserMedia({audio:true});if(voice!==v){v.stream.getTracks().forEach(t=>t.stop());return;}
     v.peer=new RTCPeerConnection();v.stream.getTracks().forEach(t=>v.peer.addTrack(t,v.stream));
     v.channel=v.peer.createDataChannel('oai-events');
     v.channel.onmessage=e=>{const event=JSON.parse(e.data);if(event.type==='conversation.item.input_audio_transcription.delta'){const delta=event.delta||'';$('ws-input').setRangeText(delta,$('ws-input').value.length,$('ws-input').value.length,'end');voiceActivity();}else if(event.type==='conversation.item.input_audio_transcription.completed'&&v.committing){closeVoice('Voice transcription complete.');if($('ws-input').value.trim())$('ws-form').requestSubmit();}else if(event.type==='error'||event.type==='conversation.item.input_audio_transcription.failed'){closeVoice('Voice transcription failed. Your text remains editable.');}};
     const offer=await v.peer.createOffer();await v.peer.setLocalDescription(offer);
-    const res=await fetch('/api/voice/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sdp:offer.sdp})});const data=await res.json();if(!res.ok)throw Error(data.detail||'Voice service unavailable.');if(voice!==v)return;await v.peer.setRemoteDescription({type:'answer',sdp:data.sdp});
+    const res=await fetch('/api/voice/session',{method:'POST',headers:{'Content-Type':'application/json','X-Accenove-Demo':'1'},body:JSON.stringify({sdp:offer.sdp})});const data=await res.json();if(!res.ok)throw Error(data.detail||'Voice service unavailable.');if(voice!==v)return;await v.peer.setRemoteDescription({type:'answer',sdp:data.sdp});
     v.audio=new AudioContext();const analyser=v.audio.createAnalyser();v.audio.createMediaStreamSource(v.stream).connect(analyser);const samples=new Uint8Array(analyser.fftSize);
-    v.channel.onopen=()=>{if(voice!==v)return;v.startedListening=true;voiceTone(true);$('ws-mic').classList.add('listening');v.lastActivity=Date.now();voiceStatus.textContent='Listening. Your request sends after 10 seconds of silence or inactivity.';$('ws-mic').setAttribute('aria-label','Stop voice input');v.monitor=setInterval(()=>{analyser.getByteTimeDomainData(samples);let energy=0;for(const n of samples)energy+=(n-128)*(n-128);if(Math.sqrt(energy/samples.length)>4)voiceActivity();if(Date.now()-v.lastActivity>=10000&&!v.committing){v.committing=true;v.stream.getTracks().forEach(t=>t.stop());v.channel.send(JSON.stringify({type:'input_audio_buffer.commit'}));voiceStatus.textContent='Finishing transcription…';v.timeout=setTimeout(()=>closeVoice('Transcription timed out. Review and send your text manually.'),10000);}},200);};
+    const commit=note=>{if(v.committing||voice!==v)return;v.committing=true;v.stream.getTracks().forEach(t=>t.stop());v.channel.send(JSON.stringify({type:'input_audio_buffer.commit'}));voiceStatus.textContent=note;v.timeout=setTimeout(()=>closeVoice('Transcription timed out. Review and send your text manually.'),10000);};
+    v.channel.onopen=()=>{if(voice!==v)return;v.startedListening=true;voiceTone(true);$('ws-mic').classList.remove('connecting');$('ws-mic').classList.add('listening');v.cap=setTimeout(()=>commit('90 second limit reached. Finishing transcription…'),90000);v.lastActivity=Date.now();voiceStatus.textContent='Listening. Your request sends after 10 seconds of silence or inactivity.';$('ws-mic').setAttribute('aria-label','Stop voice input');v.monitor=setInterval(()=>{analyser.getByteTimeDomainData(samples);let energy=0;for(const n of samples)energy+=(n-128)*(n-128);if(Math.sqrt(energy/samples.length)>4)voiceActivity();if(Date.now()-v.lastActivity>=10000)commit('10 seconds of quiet. Finishing transcription…');},200);};
   }catch(error){if(voice===v)closeVoice(error.name==='NotAllowedError'?'Microphone permission was denied. Allow access in browser settings.':`Voice could not start. ${error.message}`);}
 }
 $('ws-mic').addEventListener('click',startVoice);$('ws-input').addEventListener('input',voiceActivity);$('ws-form').addEventListener('submit',()=>closeVoice('Voice stopped.'));

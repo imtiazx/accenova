@@ -261,3 +261,9 @@ When no combination fits the requested limit, the recommendation service can ret
 ## Responsible AI section (12 Dec 2026)
 - **frontend/home.html** `#rai`: seven `<li><a>` boxes in `.rules.rai` (styles in home.css: auto-fit grid, four then three on wide screens). Each box names its Accenture RAI principle, one real feature and a link. Keep the claims tied to code: approvals (checkout_security), catalog prices and ranking with no customer identity (recommendation_service), audit log and replay (Lab), fixed rules before the model (precheck and prompt_guard).
 - Home links were added to the nav of index, product, orders, account and lab pages.
+
+## Voice input (12 Dec 2026)
+- **WebRTC** is the browser's built-in way to stream audio to a remote service. The browser writes an "offer" describing its microphone stream; the service replies with an "answer"; then audio flows directly from the browser to OpenAI.
+- **backend/main.py `voice_session`**: input `{sdp}` (the offer). It checks the demo header and sign-in, enforces `VOICE_SESSIONS_PER_BROWSER`, posts the offer and a transcription-only session config to `https://api.openai.com/v1/realtime/calls` with the server key, logs `VOICE_TRANSCRIPTION_STARTED`, and returns OpenAI's answer. The key never leaves the server.
+- **frontend/js/workspace.js `startVoice`**: asks for the microphone, sends the offer, appends `...input_audio_transcription.delta` text to the chat box, watches microphone loudness to detect 10 seconds of quiet, then sends `input_audio_buffer.commit` and submits when `...completed` arrives. Enter or Send submits right away; a 90 second timer bounds each turn. `voiceTone` plays the start and stop tones.
+- Security: the transcript is ordinary chat text, so `prompt_guard` and every agent rule apply before anything happens.

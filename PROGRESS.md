@@ -1,5 +1,13 @@
 # Progress
 
+## Voice input (12 Dec 2026)
+- The chat microphone, built earlier but hidden, is now enabled: a mic icon beside Send, the browser's own permission prompt, a short start tone, live words in the chat box, auto-send after 10 seconds of quiet (or Enter or Send sooner), a stop tone, and a 90 second cap per turn.
+- Transcription is OpenAI live transcription (`gpt-live-transcribe`, overridable with `OPENAI_TRANSCRIBE_MODEL`) over WebRTC. `/api/voice/session` relays the browser's connection offer with the server's key, so no key or token reaches the browser; audio is not stored.
+- `/api/voice/session` now needs sign-in and the local demo header, is capped at 40 voice turns per browser session, and records `VOICE_TRANSCRIPTION_STARTED` (no audio, no words). The Lab does not count it as a checkout step.
+- Spoken text is sent through `/api/agent/recommend` like typed text, so the Morse code, hidden-text and injection guards apply.
+- The Lab's store frame allows the microphone.
+- Checks: full suite 346 passed (voice sign-in, cap and audit tests). Headless Chrome with a fake microphone reached the voice endpoint and showed its error clearly; live transcription with a real microphone and key still needs a manual test.
+
 ## Responsible AI section (12 Dec 2026)
 - Home: the "Safety" nav item is now "Responsible AI", and the safety section is replaced by seven short linked boxes, one per Accenture Responsible AI principle (human by design, fairness, transparency and accuracy, safety, accountability, privacy and security, sustainability). Each states what the app really does and links to where it can be seen (store, Lab, replay room).
 - Every page (store, product, orders, account, Lab) has a visible Home link back to the landing page; the logo already linked there.

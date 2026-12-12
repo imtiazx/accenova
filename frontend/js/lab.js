@@ -64,6 +64,7 @@
   const TOKEN_CODES = new Set(['MISSING_TOKEN', 'INVALID_TOKEN', 'TOKEN_ALREADY_USED', 'TOKEN_EXPIRED']);
   function gateOf(row) {
     const s = row.stage;
+    if (s === 'agent_voice') return null;   // the microphone was used: not a checkout step
     if (s.startsWith('agent_')) return 'agent';
     if (s === 'cart_update') return 'cart';
     if (s === 'checkout_request') return 'checkout';

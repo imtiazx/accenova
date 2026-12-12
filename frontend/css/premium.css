@@ -375,11 +375,18 @@ body.store .recommendations.locked .recommendation{cursor:default}
 
 /* Composer */
 body.store #ws-form{position:relative;padding:10px 0 0}
-body.store #ws-form textarea{display:block;width:100%;min-height:50px;max-height:140px;padding:14px 60px 14px 18px;border:1px solid var(--line);border-radius:26px;background:var(--bg);color:var(--text);font:500 15px/1.4 var(--font);resize:none;outline:none;transition:border-color .2s,box-shadow .2s}
+body.store #ws-form textarea{display:block;width:100%;min-height:50px;max-height:140px;padding:14px 100px 14px 18px;border:1px solid var(--line);border-radius:26px;background:var(--bg);color:var(--text);font:500 15px/1.4 var(--font);resize:none;outline:none;transition:border-color .2s,box-shadow .2s}
 body.store #ws-form textarea:focus{border-color:var(--violet);box-shadow:0 0 0 4px color-mix(in srgb,var(--violet) 18%,transparent)}
 body.store #ws-form>div{position:absolute;right:8px;top:18px;display:flex;gap:6px}
 body.store #ws-form .ws-send{display:grid;place-items:center;width:36px;height:36px;padding:0!important;border:0!important;border-radius:50%!important;background:linear-gradient(135deg,var(--violet),var(--purple))!important;color:#fff!important;cursor:pointer}
-body.store #ws-mic{width:36px;height:36px;padding:0!important;border-radius:50%!important;border:0!important;background:var(--soft)!important}
+body.store #ws-mic{display:grid;place-items:center;width:36px;height:36px;padding:0!important;border-radius:50%!important;border:0!important;background:var(--soft)!important;color:var(--text)!important;cursor:pointer;transition:background-color .2s,box-shadow .2s}
+body.store #ws-mic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+body.store #ws-mic:hover{background:color-mix(in srgb,var(--violet) 18%,var(--soft))!important}
+body.store #ws-mic.connecting{animation:mic-wait 1s ease-in-out infinite}
+body.store #ws-mic.listening{background:linear-gradient(135deg,var(--violet),var(--purple))!important;color:#fff!important;animation:mic-live 1.4s ease-out infinite}
+@keyframes mic-live{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--violet) 55%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+@keyframes mic-wait{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){body.store #ws-mic.listening,body.store #ws-mic.connecting{animation:none}}
 body.store #ws-form>.fine{margin:6px 8px 0;min-height:0}
 body.store #ws-form>.fine:empty{display:none}
 
