@@ -17,28 +17,59 @@ function signedOut() {
 }
 
 // ---------------------------------------------------------------- orders
+const CHANNEL_LABEL = {manual: 'Manual order', agent: 'Accenove agent order', lab: 'Accenove Lab test order'};
 function orderCard(order) {
   const items = order.items.map(line => {
     const p = catalog.get(line.product_id) || {title: line.product_id, category: '', brand: ''};
     return `<li><span class="ws-thumb art-thumb">${art(p)}</span><a href="/product/${encodeURIComponent(line.product_id)}">${escapeHTML(p.title)}</a><span class="qty">× ${line.quantity}</span><b>${money((line.line_paise ?? (line.unit_paise || 0) * line.quantity) / 100)}</b></li>`;
   }).join('');
   const count = order.items.reduce((n, line) => n + line.quantity, 0);
-  return `<article class="order-card reveal"><header><div><span class="eyebrow">${escapeHTML(when(order.paid_at))}</span><h3>${money(order.amount_paise / 100)}</h3></div>
-    <div class="order-tags"><span class="channel ${order.channel === 'manual' ? 'manual' : 'agent'}">${order.channel === 'manual' ? 'Manual order' : 'Accenove agent order'}</span>
-    <span class="status"><i aria-hidden="true"></i>Paid, simulated</span></div></header>
+  const channel = CHANNEL_LABEL[order.channel] ? order.channel : 'agent';
+  const status = order.channel === 'lab' && order.reimbursed_at ? 'Reimbursed to wallet' : 'Paid, simulated';
+  return `<article class="order-card reveal ${channel === 'lab' ? 'test' : ''}"><header><div><span class="eyebrow">${escapeHTML(when(order.paid_at))}</span><h3>${money(order.amount_paise / 100)}</h3></div>
+    <div class="order-tags"><span class="channel ${channel}">${CHANNEL_LABEL[channel]}</span>
+    <span class="status ${order.reimbursed_at ? 'refunded' : ''}"><i aria-hidden="true"></i>${status}</span></div></header>
     <ul class="order-lines">${items}</ul>
-    <footer><span>${count} item${count === 1 ? '' : 's'} · <span class="fine">Receipt ${escapeHTML(order.payment_id.slice(0, 12))}</span></span>
+    <footer><span>${count} item${count === 1 ? '' : 's'} · <span class="fine">Order code <code>${escapeHTML(order.checkout_id)}</code></span></span>
       <a class="button secondary small" href="/api/demo/orders/${encodeURIComponent(order.payment_id)}/invoice.pdf" target="_blank" rel="noopener">Invoice (PDF)</a></footer></article>`;
 }
+
+// Real orders and Accenove Lab test orders are listed apart. Test orders can be refunded to the wallet,
+// so the Lab can be used as often as needed. Only orders the server's lab runner created count as tests.
+let ordersTab = new URLSearchParams(location.search).get('tab') === 'test' ? 'test' : 'real';
 async function loadOrders() {
   const response = await fetch('/api/demo/orders', {headers});
   if (response.status === 401) return signedOut();
   if (!response.ok) throw new Error('unavailable');
   const data = await response.json();
-  const total = data.orders.reduce((sum, o) => sum + o.amount_paise, 0) / 100;
-  $('summary').innerHTML = `<div><dt>Orders</dt><dd>${data.orders.length}</dd></div><div><dt>Spent in total</dt><dd>${money(total)}</dd></div><div><dt>Wallet</dt><dd>${money(data.balance_paise / 100)}</dd></div>`;
-  $('content').innerHTML = data.orders.length ? data.orders.map(orderCard).join('')
+  const real = data.orders.filter(o => o.channel !== 'lab'), tests = data.orders.filter(o => o.channel === 'lab');
+  const due = tests.filter(o => !o.reimbursed_at).reduce((sum, o) => sum + o.amount_paise, 0);
+  const shown = ordersTab === 'test' ? tests : real;
+  const total = real.reduce((sum, o) => sum + o.amount_paise, 0) / 100;
+  $('summary').innerHTML = `<div><dt>Orders</dt><dd>${real.length}</dd></div><div><dt>Spent in total</dt><dd>${money(total)}</dd></div><div><dt>Wallet</dt><dd>${money(data.balance_paise / 100)}</dd></div>`;
+  const tabs = `<div class="order-tabs" role="tablist" aria-label="Order type">
+      <button role="tab" type="button" data-tab="real" aria-selected="${ordersTab === 'real'}">Real orders <span>${real.length}</span></button>
+      <button role="tab" type="button" data-tab="test" aria-selected="${ordersTab === 'test'}">Test orders <span>${tests.length}</span></button></div>`;
+  const reimburse = ordersTab === 'test' ? `<div class="reimburse-bar"><div><b>${due ? money(due / 100) + ' spent on test orders' : 'Nothing to reimburse'}</b>
+      <p class="fine">Payments made by Accenove Lab scenarios. Reimbursing puts the money back in your simulated wallet; the orders stay listed as evidence.</p></div>
+      <button class="button primary" type="button" id="reimburse" ${due ? '' : 'disabled'}>Reimburse ${due ? money(due / 100) : ''}</button></div>
+      <p id="reimburse-note" class="fine" role="status"></p>` : '';
+  const empty = ordersTab === 'test'
+    ? `<div class="empty-state big"><h2>No test orders yet</h2><p class="muted">Run the valid checkout in Accenove Lab and its payment appears here.</p><a class="button primary" href="/lab">Open Accenove Lab</a></div>`
     : `<div class="empty-state big"><h2>No orders yet</h2><p class="muted">Orders appear here after you approve a payment in secure checkout.</p><a class="button primary" href="/shop">Start shopping</a></div>`;
+  $('content').innerHTML = tabs + reimburse + (shown.length ? shown.map(orderCard).join('') : empty);
+  document.querySelectorAll('.order-tabs [data-tab]').forEach(b => b.addEventListener('click', () => {
+    ordersTab = b.dataset.tab;
+    history.replaceState(null, '', ordersTab === 'test' ? '?tab=test' : location.pathname);
+    loadOrders();
+  }));
+  $('reimburse')?.addEventListener('click', async event => {
+    event.currentTarget.disabled = true;
+    const result = await fetch('/api/demo/orders/reimburse-tests', {method: 'POST', headers});
+    const body = result.ok ? await result.json() : null;
+    $('reimburse-note').textContent = body ? `${money(body.amount_paise / 100)} from ${body.reimbursed_orders} test order${body.reimbursed_orders === 1 ? '' : 's'} is back in your wallet.` : 'Could not reimburse right now. Try again.';
+    if (body) setTimeout(loadOrders, 900);
+  });
 }
 
 // ---------------------------------------------------------------- account

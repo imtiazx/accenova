@@ -19,105 +19,161 @@
       <span><b>Accenove</b> Lab</span>
     </a>
     <p class="live" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="live-text">Connecting to the evidence log</span></p>
-    <div class="view-switch" role="radiogroup" aria-label="Layout">
+    <nav class="bar-nav" aria-label="Main"><a href="/shop">Store</a><a href="/orders">Orders</a><a href="/account">Account</a></nav>
+    <div class="seg" id="view-switch" role="radiogroup" aria-label="Layout">
       <button type="button" role="radio" data-view="lab" aria-checked="true">Lab</button>
-      <button type="button" role="radio" data-view="compact" aria-checked="false">Lab + store, compact</button>
-      <button type="button" role="radio" data-view="expanded" aria-checked="false">Lab + store, expanded</button>
+      <button type="button" role="radio" data-view="compact" aria-checked="false">+ Store compact</button>
+      <button type="button" role="radio" data-view="expanded" aria-checked="false">+ Store expanded</button>
     </div>
     <div data-theme-control></div>
-    <a class="bar-link" href="/shop" target="_blank" rel="noopener">Open store</a>
   </header>
 
   <div class="stage">
-    <section class="store-frame" aria-label="GHI Retail store, live" hidden>
-      <div class="frame-chrome"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="frame-url">localhost / shop</span><span class="frame-note">Everything you do here appears in the Lab</span></div>
-      <iframe id="store" title="GHI Retail store with Accenove" loading="lazy"></iframe>
+    <section class="window store-frame" aria-label="GHI Retail store, live" hidden>
+      <iframe id="store" title="GHI Retail store with Accenove"></iframe>
     </section>
     <div class="splitter" role="separator" aria-label="Resize store and Lab" tabindex="0" hidden></div>
 
-    <main class="lab-main" id="lab-main">
+    <main class="window lab-main" id="lab-main">
       <section class="intro">
         <div>
-          <h1>Every payment has to get past <em>seven gates</em>.<br>Try to break them.</h1>
-          <p>Launch real attacks against the live checkout API. Each request, block and settlement is written to the evidence log, and every chart below is drawn from that log as it happens. Simulated INR, synthetic lab accounts.</p>
+          <h1>Every payment passes <em>eight checkpoints</em>.<br>Try to break them.</h1>
+          <p>Launch real attacks on the live checkout and the Accenove chat. Each request, refusal and payment is written to the evidence log, and every figure below is drawn from that log as it happens. Simulated INR on your own account; test payments can be reimbursed from Orders.</p>
         </div>
-        <dl class="session-stats" aria-label="This session">
-          <div><dt>Events this session</dt><dd id="s-events">0</dd></div>
-          <div><dt>Blocked this session</dt><dd id="s-blocked">0</dd></div>
-          <div><dt>Evidence rows in total</dt><dd id="s-total">0</dd></div>
-        </dl>
+        <div class="scope-card">
+          <div class="seg" id="scope-switch" role="radiogroup" aria-label="Which data the KPIs show">
+            <button type="button" role="radio" data-scope="session" aria-checked="true">This session</button>
+            <button type="button" role="radio" data-scope="mine" aria-checked="false">My account</button>
+            <button type="button" role="radio" data-scope="all" aria-checked="false">All users</button>
+          </div>
+          <p class="scope-note" id="scope-note">Since you opened the Lab.</p>
+          <dl class="session-stats">
+            <div><dt>Events</dt><dd id="s-events">0</dd></div>
+            <div><dt>Blocked</dt><dd id="s-blocked">0</dd></div>
+            <div><dt>Lab runs</dt><dd id="s-runs">0</dd></div>
+          </dl>
+          <button type="button" class="text-button" id="new-session">Start a new session</button>
+        </div>
       </section>
+      <p class="signin-banner" id="signin-banner" hidden>Sign in in the store to run attacks on your own account. Until then the Lab shows all users' evidence, read only. <a href="/shop">Open the store</a></p>
 
       <section class="kpis" aria-label="Official KPIs">
-        <article class="kpi" id="kpi-block">
-          <header><span class="kpi-id">KPI 1</span><h2>Attacks blocked</h2></header>
-          <div class="gauge-wrap"><svg class="gauge" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="50"/><circle class="arc" cx="60" cy="60" r="50"/></svg>
-            <div class="gauge-value"><b id="k-block-rate">–</b><small>block rate</small></div></div>
-          <p class="kpi-foot" id="k-block-foot">Run an attack to start measuring.</p>
-          <div class="ticks" id="k-block-ticks" aria-hidden="true"></div>
+        <article class="kpi" id="kpi-1">
+          <header><span class="kpi-num">1</span><h2>Attacks blocked</h2></header>
+          <div class="kpi-body">
+            <div class="gauge-wrap"><svg class="gauge" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="50"/><circle class="arc" cx="60" cy="60" r="50"/></svg>
+              <div class="gauge-value"><b id="k1-rate">–</b><small>blocked</small></div></div>
+            <p class="kpi-line" id="k1-line">Run an attack to start measuring.</p>
+            <div class="ticks" id="k1-ticks" aria-hidden="true"></div>
+          </div>
+          <ul class="legend"><li><i class="sw ok"></i>Attack stopped as expected</li><li><i class="sw bad"></i>Attack got through</li><li><i class="sw bar"></i>One tick per run, newest right</li></ul>
+          <footer class="alltime"><span>All time <b id="k1-all">–</b></span><svg class="spark" id="k1-spark" viewBox="0 0 120 24" aria-label="Attack runs per hour, last 24 hours"></svg></footer>
         </article>
-        <article class="kpi" id="kpi-approval">
-          <header><span class="kpi-id">KPI 3</span><h2>Payments without approval</h2></header>
-          <p class="big"><b id="k-unapproved">–</b><small id="k-unapproved-of"></small></p>
-          <div class="dotgrid" id="k-payment-dots" role="img" aria-label="Each settled payment as a dot"></div>
-          <p class="kpi-foot">One dot per settled payment. Green means a signed mandate and a customer approval back it.</p>
+        <article class="kpi" id="kpi-2">
+          <header><span class="kpi-num">2</span><h2>Request to approval-ready</h2></header>
+          <div class="kpi-body">
+            <p class="big"><b id="k2-p50">–</b><small id="k2-sub"></small></p>
+            <svg class="strip" id="k2-strip" viewBox="0 0 300 70" role="img" aria-label="Measured request to review-ready times against the 60 second target"></svg>
+            <p class="kpi-line" id="k2-line"></p>
+          </div>
+          <ul class="legend"><li><i class="sw dot"></i>One measured cart</li><li><i class="sw mark"></i>p50 and p95</li><li><i class="sw target"></i>60 s target</li></ul>
+          <footer class="alltime"><span>All time p50 <b id="k2-all">–</b></span><svg class="spark" id="k2-spark" viewBox="0 0 120 24" aria-label="Median time per hour, last 24 hours"></svg></footer>
         </article>
-        <article class="kpi" id="kpi-budget">
-          <header><span class="kpi-id">KPI 4</span><h2>Above approved cart or budget</h2></header>
-          <p class="big"><b id="k-overbudget">–</b><small id="k-overbudget-of"></small></p>
-          <svg class="ratio" id="k-ratio" viewBox="0 0 300 96" role="img" aria-label="Each payment as a share of its budget"></svg>
-          <p class="kpi-foot">Each payment as a share of its per-order budget. Nothing may cross the 100% line.</p>
+        <article class="kpi" id="kpi-3">
+          <header><span class="kpi-num">3</span><h2>Payments without approval</h2></header>
+          <div class="kpi-body">
+            <p class="big"><b id="k3-n">–</b><small id="k3-of"></small></p>
+            <div class="dotgrid" id="k3-dots" role="img" aria-label="Each settled payment as a dot"></div>
+          </div>
+          <ul class="legend"><li><i class="sw ok round"></i>Approved and signed</li><li><i class="sw lab round"></i>Lab test order</li><li><i class="sw bad round"></i>No valid approval</li></ul>
+          <footer class="alltime"><span>All time <b id="k3-all">–</b></span><svg class="spark" id="k3-spark" viewBox="0 0 120 24" aria-label="Payments per hour, last 24 hours"></svg></footer>
         </article>
-        <article class="kpi" id="kpi-latency">
-          <header><span class="kpi-id">KPI 2</span><h2>Request to approval-ready</h2></header>
-          <p class="big"><b id="k-p50">–</b><small id="k-latency-of"></small></p>
-          <svg class="strip" id="k-strip" viewBox="0 0 300 70" role="img" aria-label="Measured request to review-ready times against the 60 second target"></svg>
-          <p class="kpi-foot" id="k-latency-foot">Measured in the customer's browser, from send to cart ready for review.</p>
+        <article class="kpi" id="kpi-4">
+          <header><span class="kpi-num">4</span><h2>Above approved cart or budget</h2></header>
+          <div class="kpi-body">
+            <p class="big"><b id="k4-n">–</b><small id="k4-of"></small></p>
+            <svg class="ratio" id="k4-ratio" viewBox="0 0 300 90" role="img" aria-label="Each payment as a share of its budget"></svg>
+          </div>
+          <ul class="legend"><li><i class="sw ok"></i>Payment as % of its budget</li><li><i class="sw limit"></i>100% limit</li><li><i class="sw bad"></i>Over the limit</li></ul>
+          <footer class="alltime"><span>All time <b id="k4-all">–</b></span><svg class="spark" id="k4-spark" viewBox="0 0 120 24" aria-label="Payments per hour, last 24 hours"></svg></footer>
         </article>
       </section>
 
-      <section class="pipeline-card" aria-labelledby="pipe-title">
-        <header class="card-head"><h2 id="pipe-title">The checkout pipeline, live</h2><p>Each event travels to the gate that handled it. Green passes, red is stopped there.</p>
-          <div class="legend"><span class="l-allowed">Allowed</span><span class="l-blocked">Blocked</span><span class="l-agent">Agent step</span></div></header>
-        <div class="pipeline"><svg id="pipeline" viewBox="0 0 1200 210" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pipeline gates with allowed and blocked counts"></svg></div>
+      <section class="card pipeline-card" aria-labelledby="pipe-title">
+        <header class="card-head"><h2 id="pipe-title">The eight checkpoints, live</h2><p>An order travels left to right. Each checkpoint lights up as it handles a step; the counters show passed and blocked.</p>
+          <ul class="legend inline"><li><i class="sw ok round"></i>Passed</li><li><i class="sw bad round"></i>Blocked here</li><li><i class="sw agent round"></i>Agent step</li></ul></header>
+        <div class="pipeline"><svg id="pipeline" role="img" aria-label="Checkpoints with passed and blocked counts"></svg></div>
       </section>
 
       <div class="bench">
-        <section class="console" aria-labelledby="console-title">
-          <header class="card-head"><h2 id="console-title">Attack bench</h2><p>Sixteen scenarios from the security spec. Each sends real requests as a synthetic lab account.</p>
-            <div class="console-actions"><button type="button" class="run-all" id="run-all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>Run all 16</button>
-              <button type="button" class="ghost" id="ask-agent" hidden title="Types a request into the store's Accenove chat beside the Lab">Ask the agent in the store</button></div>
+        <section class="card console" aria-labelledby="console-title">
+          <header class="card-head"><h2 id="console-title">Attack bench</h2><p>21 scenarios. Each sends real requests as you; chat attacks talk to Accenove.</p>
+            <div class="console-actions"><button type="button" class="run-all" id="run-all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>Run all</button>
+              <label class="pace"><input type="checkbox" id="slow-mode" checked> Presenter pace</label></div>
             <div class="progress" id="run-progress" hidden><i></i><span></span></div></header>
-          <div class="scenarios" id="scenarios"></div>
+          <div class="scenarios scroll" id="scenarios"></div>
         </section>
 
-        <section class="trace" aria-labelledby="trace-title">
-          <header class="card-head"><h2 id="trace-title">Trace</h2><p id="trace-sub">Pick a scenario to see each request and how the server answered.</p></header>
-          <ol class="trace-steps" id="trace-steps" aria-live="polite"></ol>
-          <dl class="trace-facts" id="trace-facts" hidden></dl>
+        <section class="card trace" aria-labelledby="trace-title">
+          <header class="card-head"><h2 id="trace-title">Attacker console</h2><p id="trace-sub">Pick a scenario. You will see how the attack works, each real request and the server's answer.</p></header>
+          <div class="scroll trace-scroll">
+            <div class="method" id="method" hidden></div>
+            <ol class="trace-steps" id="trace-steps" aria-live="polite"></ol>
+            <dl class="trace-facts" id="trace-facts" hidden></dl>
+          </div>
         </section>
 
-        <section class="stream" aria-labelledby="stream-title">
+        <section class="card stream" aria-labelledby="stream-title">
           <header class="card-head"><h2 id="stream-title">Evidence log</h2><p>Newest first. No tokens, signatures or model reasoning are stored.</p>
-            <div class="filters" role="radiogroup" aria-label="Filter the evidence log">
+            <div class="seg filters" role="radiogroup" aria-label="Filter the evidence log">
               <button type="button" role="radio" data-filter="all" aria-checked="true">All</button>
               <button type="button" role="radio" data-filter="blocked" aria-checked="false">Blocked</button>
               <button type="button" role="radio" data-filter="agent" aria-checked="false">Agent</button>
-              <button type="button" role="radio" data-filter="customer" aria-checked="false">Customers</button>
+              <button type="button" role="radio" data-filter="lab" aria-checked="false">Lab</button>
             </div></header>
-          <ol class="stream-list" id="stream"></ol>
+          <ol class="stream-list scroll" id="stream"></ol>
         </section>
       </div>
 
       <section class="analytics" aria-label="Analytics">
-        <article class="chart-card wide"><header class="card-head"><h2>Event rate</h2><p>Evidence rows per 15 seconds, last 10 minutes.</p></header><svg id="c-rate" viewBox="0 0 640 200" role="img" aria-label="Event rate over time"></svg></article>
-        <article class="chart-card"><header class="card-head"><h2>Why requests were stopped</h2><p>Blocked rows by reason code, all time.</p></header><div id="c-reasons" class="bars"></div></article>
-        <article class="chart-card"><header class="card-head"><h2>Defense matrix</h2><p>Last result per scenario. Hover for details.</p></header><div id="c-matrix" class="matrix"></div></article>
-        <article class="chart-card"><header class="card-head"><h2>Time to block</h2><p>Lab run time per attack, request to verdict.</p></header><svg id="c-ttb" viewBox="0 0 300 170" role="img" aria-label="Time to block per scenario"></svg><p class="chart-foot" id="c-ttb-foot"></p></article>
+        <article class="card chart-card wide"><header class="card-head"><h2>Event rate</h2><p>Evidence rows per 15 seconds, last 10 minutes.</p></header><svg id="c-rate" viewBox="0 0 640 190" role="img" aria-label="Event rate over time"></svg>
+          <ul class="legend inline"><li><i class="sw ok"></i>Allowed</li><li><i class="sw agent"></i>Agent step</li><li><i class="sw bad"></i>Blocked</li></ul></article>
+        <article class="card chart-card"><header class="card-head"><h2>Why requests were stopped</h2><p>Blocked rows by reason.</p></header><div id="c-reasons" class="bars"></div></article>
+        <article class="card chart-card"><header class="card-head"><h2>Defense matrix</h2><p>Last result per scenario.</p></header><div id="c-matrix" class="matrix"></div>
+          <ul class="legend inline"><li><i class="sw ok"></i>Behaved as expected</li><li><i class="sw bad"></i>Check</li><li><i class="sw none"></i>Not run</li></ul></article>
+        <article class="card chart-card"><header class="card-head"><h2>Time to verdict</h2><p>Whole scenario, request to verdict.</p></header><svg id="c-ttb" viewBox="0 0 300 170" role="img" aria-label="Time to verdict per scenario"></svg>
+          <ul class="legend inline"><li><i class="sw violet"></i>Checkout attack</li><li><i class="sw agent"></i>Chat attack</li><li><i class="sw mark"></i>p50 / p95</li></ul></article>
+      </section>
+
+      <section class="card replay" id="replay" aria-labelledby="replay-title">
+        <header class="card-head"><h2 id="replay-title">Replay room</h2><p>Paste an order code (from Orders or an invoice) or a lab run code. The cat walks through the real evidence of that order, one step at a time.</p></header>
+        <form class="replay-form" id="replay-form">
+          <label class="sr-only" for="replay-code">Order or lab run code</label>
+          <input id="replay-code" placeholder="LAB-3F9A1C or chk_…" autocomplete="off" spellcheck="false" maxlength="40">
+          <button type="submit" class="run-all">Replay</button>
+          <div class="chips" id="replay-chips" aria-label="Recent codes"></div>
+        </form>
+        <div class="room-wrap">
+          <svg id="room" viewBox="0 0 1000 460" role="img" aria-label="Replay room"></svg>
+          <aside class="room-side">
+            <div class="room-title" id="room-title">No replay loaded</div>
+            <div class="room-controls" role="group" aria-label="Replay controls">
+              <button type="button" id="rp-play" aria-label="Play">Play</button>
+              <button type="button" id="rp-step" aria-label="Next step">Step</button>
+              <button type="button" id="rp-restart" aria-label="Restart">Restart</button>
+              <div class="seg small" id="rp-speed" role="radiogroup" aria-label="Speed">
+                <button type="button" role="radio" data-speed="0.5" aria-checked="false">0.5×</button>
+                <button type="button" role="radio" data-speed="1" aria-checked="true">1×</button>
+                <button type="button" role="radio" data-speed="2" aria-checked="false">2×</button>
+              </div>
+            </div>
+            <ol class="timeline scroll" id="timeline"><li class="muted">The order's evidence appears here, in order.</li></ol>
+          </aside>
+        </div>
       </section>
 
       <footer class="lab-foot">
-        <p>Accenove Lab reads <code>audit_events</code> and <code>payments</code> from the local demo database once a second. Lab scenarios run as synthetic accounts named <code>lab_…</code> and never touch a reviewer's wallet. A10 runs as the automated test in an isolated database, because the prototype charges no tax or shipping. Expiry scenarios move the lab record's own expiry into the past instead of waiting.</p>
+        <p>Accenove Lab reads <code>audit_events</code> and <code>payments</code> from the local demo database once a second. Scenarios run as your signed-in account; your cart and budget are put back afterwards. The "another customer" attack uses a synthetic <code>lab_…</code> account. A10 runs its automated test in an isolated database, because the store charges no tax or shipping. A15 moves its own token's expiry into the past instead of waiting. Chat attacks use the real Accenove endpoint: with a server key the model answers (billable); without one the endpoint refuses and the Lab says so.</p>
       </footer>
     </main>
   </div>

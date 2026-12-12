@@ -1,5 +1,19 @@
 # Progress
 
+## Lab round 2: test orders, chat attacks, attacker console, replay room (12 Dec 2026)
+
+- **Runs as you:** Lab scenarios now run on the signed-in customer's own account. The cart and budget are saved first and put back afterwards (the budget is raised to at least ₹25,000 during a run so attacks reach the checkpoint they target). Only A7 ("another customer") uses a synthetic `lab_` intruder. Works for every signed-in account.
+- **Test orders:** lab payments are marked channel `lab` (set only by the server, from a per-process lab key; a customer sending "lab" gets a 422). Orders has Real orders and Test orders tabs; test orders have invoices ("Accenove Lab TEST order") and order codes. Reimburse refunds all unrefunded test orders to the wallet once, atomically, with a `TEST_ORDERS_REIMBURSED` evidence row.
+- **AI attacks (C1 to C5):** prompt injection, poisoned review, budget override, API key extraction and tool hijack, sent as real messages to `/api/agent/recommend`, then followed by the real tampered request. With a server key the model answers (billable); without one the Lab shows the endpoint's real refusal.
+- **Attacker console:** every step shows the actual request (method, path, JSON with the tampered field highlighted), the server's answer, the evidence row numbers it wrote, and "Copy as curl". Tokens and signatures are shortened. Each scenario explains how attackers do it, what the Lab sends and what stops it.
+- **Store chat:** while an attack runs, the Accenove header reads "Lab attack · ID" and the attack's messages appear with a badge (BroadcastChannel, display only); the cart is reloaded afterwards.
+- **Lab page:** scope switch (this session, my account, all users) with an all-time figure and a 24-hour trend line under each KPI; KPIs numbered 1 to 4 with legends; eight numbered checkpoints, a single comet per order, stronger glow and +1 counters; equal-height bench panels; the store frame without fake window buttons; "Ask the agent" removed.
+- **Replay room:** paste an order code or lab run code (`/api/lab/replay/{code}`, owner only). An original SVG cat walks the real evidence through eight stations; a masked cat is stopped by a laser showing the reason code; a settled order earns a fish. Play, pause, step, restart, 0.5x to 2x, clickable timeline.
+- **Also:** `/ops` removed (307 to `/lab`; `ops.html`, `ops.js`, `ops.css` deleted at the team's request; `/api/ops/*` kept); Lab link on every page; overlapping home links fixed; theme changes apply instantly in every open tab.
+- **Checks:** see the latest report in the project thread for the exact test counts of this round.
+- **Known limits:** a lab run on an account with a tiny wallet ends with `INSUFFICIENT_BALANCE` and says so; the payment gate logs only refusals, so a settlement is counted as its pass.
+- **Next:** rehearse the demo with the split view and the replay room; record the submission video.
+
 ## Accenove Lab, compact mode fix and theme icons (12 Dec 2026)
 
 - **Accenove Lab (`/lab`):** 16 scenarios (the valid path V1 and attacks A1 to A15) run as real HTTP requests against this API, in-process through httpx, as synthetic `lab_` accounts that cannot touch a reviewer's wallet. Each run returns its steps with HTTP status and reason code, expected vs actual, wallet before and after and run time, and writes one `lab` summary row. A10 runs its automated test in an isolated database (no tax or shipping exists live); A15 moves the lab token's own expiry into the past. People cannot register `lab_` names.

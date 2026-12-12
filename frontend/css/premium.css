@@ -862,3 +862,42 @@ body.store #workspace.compact .preview-label,body.store #workspace.compact .work
 body.store #workspace.compact #ws-mode span{display:none}
 body.store #workspace .ws-theme{margin-left:auto}
 body.store #workspace.compact .ws-theme{margin-left:0}
+
+/* Orders: real vs Accenove Lab test orders */
+.order-tabs{display:inline-flex;gap:4px;padding:4px;margin:0 0 18px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.order-tabs button{border:0;background:none;padding:9px 16px;border-radius:999px;font:inherit;font-weight:650;font-size:14px;color:var(--muted);cursor:pointer}
+.order-tabs button span{margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--line);font-size:12px}
+.order-tabs button[aria-selected="true"]{background:linear-gradient(135deg,#a100ff,#7500c0);color:#fff}
+.order-tabs button[aria-selected="true"] span{background:rgba(255,255,255,.22)}
+.reimburse-bar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px;margin:0 0 10px;border-radius:var(--r-m);background:var(--card);border:1px dashed color-mix(in srgb,#c77700 55%,transparent)}
+.reimburse-bar p{margin:4px 0 0;max-width:640px}
+.order-card .channel.lab{background:#fff2d9;color:#8a5200}
+html[data-theme=dark] .order-card .channel.lab{background:#3a2a10;color:#ffd38a}
+.order-card.test{border-style:dashed}
+.order-card .status.refunded{color:var(--muted)}
+.order-card footer code{font-size:12px}
+@media (max-width:640px){.reimburse-bar{flex-direction:column;align-items:flex-start}}
+
+/* Workspace header: name, status and the budget pill stay together on the left; controls sit on the right. */
+body.store .workspace-header strong{margin-right:0}
+body.store .workspace-header #ws-summary{margin-left:2px}
+body.store .workspace-header .ws-theme{margin-left:auto}
+/* Status pill while Accenove Lab drives this window. */
+body.store .preview-label.lab-live{white-space:nowrap;background:color-mix(in srgb,#f59e0b 18%,transparent);color:#b45309}
+body.store .preview-label.lab-live i{background:#f59e0b;animation:labBlink 1s steps(2) infinite}
+html[data-theme=dark] body.store .preview-label.lab-live{color:#fcd34d}
+@keyframes labBlink{50%{opacity:.25}}
+body.store .workspace-header .preview-label{margin-right:0}
+body.store #workspace.compact .preview-label.lab-live{display:inline-flex!important}
+
+/* Lab attack messages in the Accenove chat (sent by the Lab script, never by the customer). */
+body.store .lab-bubble{display:grid;gap:4px;max-width:90%;margin:0;padding:10px 13px;border-radius:16px;font-size:13.5px;line-height:1.42;animation:bubble-in .35s var(--ease) both}
+body.store .lab-bubble small{font-size:10.5px;font-weight:750;letter-spacing:.02em;color:#b45309}
+body.store .lab-bubble.attacker{align-self:flex-end;background:color-mix(in srgb,#f59e0b 14%,transparent);border:1px dashed color-mix(in srgb,#f59e0b 55%,transparent)}
+body.store .lab-bubble.reply{align-self:flex-start;background:var(--soft);border:1px solid color-mix(in srgb,#f59e0b 35%,transparent)}
+body.store .lab-bubble.method{align-self:stretch;max-width:100%;background:color-mix(in srgb,#a100ff 7%,transparent);border-left:3px solid #f59e0b}
+body.store .lab-bubble.method em{font-style:normal;font-size:12.5px;color:var(--muted,#6e6280)}
+body.store .lab-bubble.verdict{align-self:stretch;max-width:100%;font-weight:600}
+body.store .lab-bubble.verdict.ok{background:color-mix(in srgb,#0f9d63 12%,transparent)}
+body.store .lab-bubble.verdict.bad{background:color-mix(in srgb,#e11d48 12%,transparent)}
+html[data-theme=dark] body.store .lab-bubble small{color:#fcd34d}

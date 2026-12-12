@@ -185,7 +185,7 @@ def render_invoice(order, customer, username, catalog):
     buyer = [c.fit(name, 9, col - 12, 'F2')] + wrap(c, address, 8.5, col - 12)[:3] + [f'Account: {username}']
     details = [f'Invoice no: INV-{order["id"][:10].upper()}', f'Date: {paid_at:%d %b %Y, %I:%M %p} IST',
                f'Order ref: {order["checkout_id"][:14]}', f'Payment ref: {order["id"][:14]}',
-               'Order type: ' + ('Manual order' if order['channel'] == 'manual' else 'Accenove agent order')]
+               'Order type: ' + {'manual': 'Manual order', 'lab': 'Accenove Lab TEST order'}.get(order['channel'], 'Accenove agent order')]
     for i, value in enumerate(seller):
         c.text(left, y + 15 + i * 12, value, 8.5, 'F2' if i == 0 else 'F1', INK if i == 0 else MUTED)
     for i, value in enumerate(buyer):

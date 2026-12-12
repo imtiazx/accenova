@@ -17,8 +17,16 @@
   const current = () => localStorage.getItem(KEY) || 'system';
   const isDark = choice => choice === 'dark' || (choice === 'system' && systemDark.matches);
 
+  // Many store surfaces animate their colours. During a theme change those transitions are switched off
+  // for two frames, so every page, the Accenove chat and the Lab's store frame change at the same instant.
+  const instant = document.createElement('style');
+  instant.textContent = 'html.theme-instant *,html.theme-instant *::before,html.theme-instant *::after{transition:none!important}';
+  document.head.appendChild(instant);
   function paint(choice) {
     const dark = isDark(choice);
+    const root = document.documentElement;
+    root.classList.add('theme-instant');
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-instant')));
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     if (document.body) document.body.classList.toggle('dark', dark);
     document.querySelectorAll('[data-theme-control] [data-theme-choice]').forEach(button => {
@@ -33,6 +41,7 @@
     if (!CHOICES.some(c => c.id === choice)) choice = 'system';
     localStorage.setItem(KEY, choice);
     paint(choice);
+    channel?.postMessage(choice);
   }
 
   // Render a segmented radio group into any element marked data-theme-control.
@@ -62,6 +71,9 @@
   document.documentElement.dataset.theme = isDark(current()) ? 'dark' : 'light';
   systemDark.addEventListener('change', () => { if (current() === 'system') paint('system'); });
   addEventListener('storage', e => { if (e.key === KEY) paint(current()); });
+  // A broadcast reaches other tabs and frames of this site immediately (the storage event can lag in frames).
+  const channel = 'BroadcastChannel' in window ? new BroadcastChannel('ghi-theme') : null;
+  if (channel) channel.onmessage = e => paint(e.data);
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-theme-control]').forEach(mount);
     paint(current());

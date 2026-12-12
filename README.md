@@ -11,11 +11,10 @@ All prices, ratings, stock and payments are synthetic. Money is simulated INR. B
 | View | URL | Who it is for |
 |---|---|---|
 | Customer storefront + Accenove agent | `http://127.0.0.1:8001/` | Shopper: browse, ask the agent, approve or reject payment |
-| Accenove Lab | `http://127.0.0.1:8001/lab` | Judges and the team: launch the A1 to A15 attacks live, watch each one stopped at its gate, KPIs drawn from the evidence log every second, store side by side |
-| Operations control room | `http://127.0.0.1:8001/ops` | Human operations: live KPIs, agent activity, payments and an exception queue (read-only) |
+| Accenove Lab | `http://127.0.0.1:8001/lab` | Judges and the team: run 21 real attacks on your own account (15 on the checkout, 5 through the Accenove chat) plus the valid path, see each actual request and the server's answer, KPIs for this session, your account or all users, replay any order by its code. `/ops` now redirects here |
 | Evidence | `evidence/ATTACK_RESULTS.md`, `evidence/LATENCY_RESULTS.md` | Reviewers: expected versus actual results from real runs |
 
-In `/lab`, pick **Lab + store, compact** or **expanded** to see the store and the Lab in one window. Open the storefront and `/ops` side by side; every agent step, approval and block appears in the control room within two seconds.
+In `/lab`, pick **Lab + store, compact** or **expanded** to see the store and the Lab in one window. While an attack runs, the Accenove chat in the store shows "Lab attack" and the attack's real messages with a badge. Lab payments are saved as test orders: see them under Orders, Test orders, and press Reimburse to refund them to the wallet.
 
 ## Run it on Windows
 
@@ -35,7 +34,7 @@ $env:OPENAI_MODEL = 'gpt-5.4-mini'
 .\.venv\Scripts\python -m uvicorn backend.main:app --host 127.0.0.1 --port 8001
 ```
 
-Open `http://127.0.0.1:8001/` for the home page: enter a name and a password of at least 5 characters and press Continue (a new name creates the account; it is the same step). You land in the store at `/shop`; the operations view is at `/ops`. Without a key the storefront, cart and secure checkout still work; only the agent returns a clear "not configured" message.
+Open `http://127.0.0.1:8001/` for the home page: enter a name and a password of at least 5 characters and press Continue (a new name creates the account; it is the same step). You land in the store at `/shop`; the Lab is at `/lab`. Without a key the storefront, cart and secure checkout still work; only the agent returns a clear "not configured" message.
 
 Optional settings are listed in `.env.example` (placeholders only; it is documentation, not loaded automatically). `ACCENOVE_MANDATE_SECRET` sets the mandate signing secret; if unset, a random one is generated at each start. `ACCENOVE_DB_PATH` points a rehearsal at a separate database.
 
@@ -59,7 +58,7 @@ The latency script needs the server running with a key. Reports are generated fr
 4. **Customer approves.** `POST /api/checkout/{id}/approve` must carry the exact cart hash and amount the customer saw. The server re-checks the live cart and budget, then issues an **HMAC-SHA256 mandate** and a **single-use payment token** (only its hash is stored; valid 5 minutes). Rejection (`/reject`) is final.
 5. **Settlement.** `POST /api/checkout/pay` runs in one SQLite write transaction: verify signature, mandate, identity, token (unused, unexpired, scoped to this merchant and amount), approval status, current cart hash, the per-order budget and balance; then consume the token, debit the wallet, record the receipt. Any failure rolls back and is logged with a reason code.
 
-The agent has no route to steps 3 to 5. Support staff see everything on `/ops` but have no override.
+The agent has no route to steps 3 to 5. Support staff and the Lab see everything through the evidence log but have no override.
 
 ## Project layout
 
@@ -75,8 +74,7 @@ frontend/
   index.html, js/app.js         storefront, cart, reviewer sign-in
   js/workspace.js               Accenove agent workspace
   js/checkout.js                secure checkout panel (approve / reject / receipt), latency reporting
-  ops.html, js/ops.js           operations control room
-  lab.html, js/lab.js           Accenove Lab: live KPIs, gate pipeline, attack bench, split view with the store
+  lab.html, js/lab.js           Accenove Lab: scoped KPIs, eight checkpoints, attacker console, replay room, split view with the store
   js/theme.js                   shared light / dark / device theme control
 data/Accenove_products_v3.json  synthetic catalog (250 products, 10 categories)
 scripts/                        attack suite, latency measurement, catalog audit and catalog guides

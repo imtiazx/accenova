@@ -40,6 +40,7 @@ def test_ops_feed_and_page_are_local_and_read_only(client):
     events = client.get('/api/ops/events', headers=HEADERS).json()['events']
     assert events[0]['reason_code'] == 'APPROVAL_REQUIRED'
     assert 'customer_id' not in events[0] and len(events[0]['customer']) <= 6
-    assert client.get('/ops').status_code == 200
-    assert client.get('/frontend/js/ops.js').status_code == 200
+    # The operations page was replaced by the Accenove Lab; the old address forwards there.
+    moved = client.get('/ops', follow_redirects=False)
+    assert moved.status_code == 307 and moved.headers['location'] == '/lab'
     assert not any(route.path.startswith('/api/ops') and 'POST' in route.methods for route in main.app.routes)

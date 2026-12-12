@@ -2,7 +2,7 @@
    Rules this file keeps:
    - Every number comes from /api/lab/feed (stored rows) or from a scenario result the server returned.
    - Nothing is estimated, smoothed into fake values or pre-filled. Empty data shows as empty.
-   - Animations only replay events that really arrived. */
+   - Animations replay only events that really arrived, one order at a time so they stay readable. */
 (() => {
   'use strict';
   const $ = (s, el = document) => el.querySelector(s);
@@ -12,23 +12,28 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const inr = paise => '₹' + Math.round(paise / 100).toLocaleString('en-IN');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   const svg = (tag, attrs = {}, parent) => {
     const el = document.createElementNS(NS, tag);
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
     if (parent) parent.appendChild(el);
     return el;
   };
+  const text = (parent, attrs, content) => { const t = svg('text', attrs, parent); t.textContent = content; return t; };
   const fmtMs = ms => ms == null ? '–' : ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' s';
   const clockTime = at => new Date(at * 1000).toLocaleTimeString('en-GB', { hour12: false });
   const human = code => String(code || '').toLowerCase().replace(/_/g, ' ');
+  // Tells an open store tab (or the store beside the Lab) that a lab attack is running, so its chat
+  // header reads "Lab attack" and the attack's chat messages appear there with a badge.
+  const lab = 'BroadcastChannel' in window ? new BroadcastChannel('accenove-lab') : null;
 
   const state = {
-    cursor: 0, events: [], feed: null, scenarios: [], results: {}, selected: null,
-    session: { events: 0, blocked: 0 }, filter: 'all', running: false, failures: 0, firstLoad: true,
+    cursor: 0, events: [], feed: null, scenarios: [], results: {}, selected: null, filter: 'all', running: false,
+    failures: 0, firstLoad: true, scope: localStorage.getItem('accenove-lab-scope') || 'session',
+    since: Number(sessionStorage.getItem('accenove-lab-since')) || 0,
   };
 
-  // ------------------------------------------------------------ pipeline gates
-  // Each evidence row is drawn at the gate that handled it. Payment-time refusals are split by what failed.
+  // ------------------------------------------------------------ checkpoints
   const GATES = [
     { key: 'agent', title: 'Agent', sub: 'proposes only', icon: 'M12 3l2.2 4.6L19 9l-3.5 3.4.8 4.9L12 15l-4.3 2.3.8-4.9L5 9l4.8-1.4z' },
     { key: 'cart', title: 'Cart', sub: 'server prices', icon: 'M5 7h14l-1.5 9h-11zM9 7a3 3 0 0 1 6 0' },
@@ -39,6 +44,7 @@
     { key: 'payment', title: 'Payment gate', sub: 'scope + budget', icon: 'M4 7h16v10H4zM4 11h16M8 15h3' },
     { key: 'settled', title: 'Settled', sub: 'atomic, once', icon: 'M5 12l4 4 10-10' },
   ];
+  const GATE_INDEX = Object.fromEntries(GATES.map((g, i) => [g.key, i]));
   const MANDATE_CODES = new Set(['MISSING_MANDATE', 'MANDATE_MALFORMED', 'INVALID_SIGNATURE', 'MANDATE_UNKNOWN', 'MANDATE_EXPIRED', 'MANDATE_REPLAY', 'IDENTITY_MISMATCH']);
   const TOKEN_CODES = new Set(['MISSING_TOKEN', 'INVALID_TOKEN', 'TOKEN_ALREADY_USED', 'TOKEN_EXPIRED']);
   function gateOf(row) {
@@ -51,63 +57,65 @@
     if (s === 'token_issue') return 'token';
     if (s === 'settlement') return 'settled';
     if (s === 'payment_gate') return MANDATE_CODES.has(row.reason_code) ? 'mandate' : TOKEN_CODES.has(row.reason_code) ? 'token' : 'payment';
-    return null; // lab summaries and latency measurements are not pipeline steps
+    return null; // lab summaries, latency and refunds are not checkout steps
   }
   const isBlocked = row => row.decision === 'blocked' || row.decision === 'failed';
+  const inScope = e => state.scope === 'all' || (e.mine && (state.scope === 'mine' || e.at >= state.since));
 
-  // Wide: one row of eight gates. Narrow (split view): two rows that snake, so every gate stays readable.
-  const pipe = { svg: null, nodes: {}, layer: null, pts: {}, cols: 0 };
+  // Wide: one row of eight. Narrow (split view): two rows that snake, so every checkpoint stays readable.
+  const pipe = { nodes: {}, layer: null, pts: {}, cols: 0, shown: {} };
   function buildPipeline() {
     const root = $('#pipeline');
     const cols = root.parentElement.clientWidth < 760 ? 4 : 8;
     if (cols === pipe.cols) return;
     pipe.cols = cols;
     root.innerHTML = '';
-    pipe.svg = root;
     const defs = svg('defs', {}, root);
     const grad = svg('linearGradient', { id: 'wireGrad', x1: 0, x2: 1 }, defs);
     svg('stop', { offset: '0', 'stop-color': '#a100ff' }, grad);
     svg('stop', { offset: '1', 'stop-color': '#ff4fd8' }, grad);
-    const glow = svg('filter', { id: 'glow', x: '-1', y: '-1', width: '3', height: '3' }, defs);
-    svg('feGaussianBlur', { stdDeviation: '2.4', result: 'b' }, glow);
-    const merge = svg('feMerge', {}, glow);
-    svg('feMergeNode', { in: 'b' }, merge);
-    svg('feMergeNode', { in: 'SourceGraphic' }, merge);
+    const glow = svg('filter', { id: 'nodeGlow', x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs);
+    svg('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 6, result: 'b' }, glow);
+    const m = svg('feMerge', {}, glow); svg('feMergeNode', { in: 'b' }, m); svg('feMergeNode', { in: 'SourceGraphic' }, m);
+    const comet = svg('filter', { id: 'comet', x: '-2', y: '-2', width: '5', height: '5' }, defs);
+    svg('feGaussianBlur', { stdDeviation: 3.2 }, comet);
 
-    const W = cols === 8 ? 1200 : 620, rowH = 170, top = 84;
+    const W = cols === 8 ? 1200 : 620, rowH = 180, top = 80;
     const left = 70, right = W - 70, step = (right - left) / (cols - 1);
     GATES.forEach((g, i) => {
       const row = Math.floor(i / cols), col = i % cols;
-      const x = left + (row % 2 ? cols - 1 - col : col) * step;  // second row runs right to left
-      pipe.pts[g.key] = { x, y: top + row * rowH, i };
+      pipe.pts[g.key] = { x: left + (row % 2 ? cols - 1 - col : col) * step, y: top + row * rowH, i };
     });
-    const rows = Math.ceil(GATES.length / cols), H = top + (rows - 1) * rowH + 126;
+    const rows = Math.ceil(GATES.length / cols), H = top + (rows - 1) * rowH + 112;
     root.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const d = GATES.map((g, i) => `${i ? 'L' : 'M'}${pipe.pts[g.key].x} ${pipe.pts[g.key].y}`).join('');
-    const wire = d; // straight segments; in two rows the change of row is a vertical drop
-    svg('path', { class: 'wire', d: wire, 'stroke-linejoin': 'round' }, root);
-    svg('path', { class: 'wire-glow', d: wire, 'stroke-linejoin': 'round' }, root);
+    svg('path', { class: 'wire', d }, root);
+    svg('path', { class: 'wire-glow', d }, root);
     pipe.layer = svg('g', {}, root);
-    GATES.forEach(g => {
+    GATES.forEach((g, i) => {
       const { x, y } = pipe.pts[g.key];
       const node = svg('g', { class: 'node', transform: `translate(${x} ${y})` }, root);
-      svg('rect', { x: -52, y: -38, width: 104, height: 76, rx: 18 }, node);
+      svg('rect', { class: 'halo', x: -58, y: -44, width: 116, height: 88, rx: 24 }, node);
+      svg('rect', { class: 'box', x: -52, y: -38, width: 104, height: 76, rx: 18 }, node);
+      svg('circle', { class: 'num-bg', cx: -40, cy: -26, r: 9 }, node);
+      text(node, { class: 'num', x: -40, y: -22, 'text-anchor': 'middle' }, String(i + 1));
       svg('path', { class: 'icon', d: g.icon, transform: 'translate(-12 -30)' }, node);
-      const t = svg('text', { class: 'title', 'text-anchor': 'middle', y: 14 }, node); t.textContent = g.title;
-      const s = svg('text', { class: 'sub', 'text-anchor': 'middle', y: 28 }, node); s.textContent = g.sub;
-      const ok = svg('text', { class: 'count-ok', 'text-anchor': 'middle', x: -24, y: 66 }, node); ok.textContent = '0';
-      const okl = svg('text', { class: 'count-label', 'text-anchor': 'middle', x: -24, y: 79 }, node); okl.textContent = 'passed';
-      const bad = svg('text', { class: 'count-bad', 'text-anchor': 'middle', x: 24, y: 66 }, node); bad.textContent = '0';
-      const badl = svg('text', { class: 'count-label', 'text-anchor': 'middle', x: 24, y: 79 }, node); badl.textContent = 'blocked';
+      text(node, { class: 'title', 'text-anchor': 'middle', y: 14 }, g.title);
+      text(node, { class: 'sub', 'text-anchor': 'middle', y: 28 }, g.sub);
+      const ok = text(node, { class: 'count-ok', 'text-anchor': 'middle', x: -24, y: 64 }, '0');
+      text(node, { class: 'count-label', 'text-anchor': 'middle', x: -24, y: 77 }, 'passed');
+      const bad = text(node, { class: 'count-bad', 'text-anchor': 'middle', x: 24, y: 64 }, '0');
+      text(node, { class: 'count-label', 'text-anchor': 'middle', x: 24, y: 77 }, 'blocked');
+      for (const t of [ok, bad]) { t.style.transformBox = 'fill-box'; t.style.transformOrigin = 'center'; }
       const tip = svg('title', {}, node); tip.textContent = g.title;
       pipe.nodes[g.key] = { node, ok, bad, tip };
     });
-    const note = svg('text', { x: W / 2, y: H - 8, 'text-anchor': 'middle', class: 'count-label' }, root);
-    note.textContent = cols === 8 ? 'All-time counts from audit_events. The agent gate counts proposals and tool steps; it has no payment authority.'
-      : 'All-time counts from audit_events. The agent proposes only.';
-    if (state.feed) renderGateCounts(state.feed.gates);
+    for (const [key, v] of Object.entries(pipe.shown)) { pipe.nodes[key].ok.textContent = v.ok; pipe.nodes[key].bad.textContent = v.bad; }
   }
 
+  // Counters show the server's totals. While a journey animates, a checkpoint's counter ticks up (+1)
+  // when the comet reaches it, and the totals are reconciled with the server once the queue is empty.
+  let gateTotals = {};
   function renderGateCounts(rows) {
     const totals = Object.fromEntries(GATES.map(g => [g.key, { ok: 0, bad: 0, reasons: {} }]));
     for (const r of rows) {
@@ -115,29 +123,65 @@
       if (!gate) continue;
       const t = totals[gate];
       if (isBlocked(r)) { t.bad += r.n; t.reasons[r.reason_code] = (t.reasons[r.reason_code] || 0) + r.n; } else t.ok += r.n;
+      // The payment gate writes a row only when it refuses. A settlement row proves the gate passed it,
+      // so each settled payment also counts as one pass at the payment gate.
+      if (gate === 'settled' && !isBlocked(r)) totals.payment.ok += r.n;
     }
+    gateTotals = totals;
     for (const g of GATES) {
-      const n = pipe.nodes[g.key], t = totals[g.key];
-      tween(n.ok, t.ok); tween(n.bad, t.bad);
-      const reasons = Object.entries(t.reasons).sort((a, b) => b[1] - a[1]).map(([c, k]) => `${c} ${k}`).join(', ');
-      n.tip.textContent = `${g.title}: ${t.ok} passed, ${t.bad} blocked${reasons ? ' (' + reasons + ')' : ''}`;
+      const reasons = Object.entries(totals[g.key].reasons).sort((a, b) => b[1] - a[1]).map(([c, k]) => `${c} ${k}`).join(', ');
+      pipe.nodes[g.key].tip.textContent = `${g.title}: ${totals[g.key].ok} passed, ${totals[g.key].bad} blocked${reasons ? ' (' + reasons + ')' : ''}`;
     }
+    if (!journeys.length && !journeyRunning) reconcileCounts();
+  }
+  function reconcileCounts() {
+    for (const g of GATES) {
+      const t = gateTotals[g.key]; if (!t) continue;
+      pipe.nodes[g.key].ok.textContent = t.ok; pipe.nodes[g.key].bad.textContent = t.bad;
+      pipe.shown[g.key] = { ok: t.ok, bad: t.bad };
+    }
+  }
+  function bump(key, kind) {
+    const shown = pipe.shown[key] || { ok: 0, bad: 0 };
+    shown[kind] += 1; pipe.shown[key] = shown;
+    const n0 = pipe.nodes[key], target = kind === 'ok' ? n0.ok : n0.bad;
+    target.textContent = shown[kind];
+    if (reduced) return;
+    const { x, y } = pipe.pts[key];
+    const plus = text(pipe.layer, { class: 'plus', x: x + (kind === 'ok' ? -24 : 24), y: y + 48, 'text-anchor': 'middle', fill: kind === 'ok' ? 'var(--ok)' : 'var(--bad)' }, '+1');
+    plus.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(-4px)', offset: .25 }, { opacity: 0, transform: 'translateY(-18px)' }],
+      { duration: 1300, easing: 'ease-out' }).onfinish = () => plus.remove();
+    target.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
   }
 
-  // A particle runs from the start of the pipeline to the gate of the row, then passes or bursts.
-  let particleQueue = [], particleTimer = null;
-  function queueParticles(rows) {
-    for (const r of rows) { const gate = gateOf(r); if (gate) particleQueue.push({ gate, blocked: isBlocked(r), code: r.reason_code, agent: gate === 'agent' }); }
-    if (particleQueue.length > 40) particleQueue = particleQueue.slice(-40);
-    if (!particleTimer) drainParticles();
+  // A journey is one burst of related rows (one order or one attack). A single comet travels through
+  // the checkpoints those rows touched, in order; it lights each one and bursts red where it was stopped.
+  const journeys = []; let journeyRunning = false;
+  function queueJourney(rows) {
+    const steps = rows.flatMap(r => {
+      const step = { gate: gateOf(r), blocked: isBlocked(r), code: r.reason_code };
+      return step.gate === 'settled' && !step.blocked ? [{ gate: 'payment', blocked: false, code: 'PASSED' }, step] : [step];
+    }).filter(s => s.gate);
+    if (!steps.length) return;
+    journeys.push(steps.slice(0, 24));
+    if (journeys.length > 4) journeys.splice(0, journeys.length - 4); // never fall far behind the real feed
+    if (!journeyRunning) runJourneys();
   }
-  function drainParticles() {
-    const p = particleQueue.shift();
-    if (!p) { particleTimer = null; return; }
-    fireParticle(p);
-    particleTimer = setTimeout(drainParticles, reduced ? 0 : Math.max(70, 260 - particleQueue.length * 12));
+  async function runJourneys() {
+    journeyRunning = true;
+    while (journeys.length) {
+      const steps = journeys.shift();
+      let from = 'agent';
+      for (const step of steps) {
+        if (GATE_INDEX[step.gate] < GATE_INDEX[from]) from = 'agent';   // a new attempt starts again at the agent
+        await travel(from, step);
+        from = step.gate;
+      }
+      await sleep(reduced ? 0 : 250);
+    }
+    journeyRunning = false;
+    reconcileCounts();
   }
-  // Position along the wire after travelling `dist` units from the first gate.
   function along(dist) {
     let prev = pipe.pts.agent;
     for (const g of GATES.slice(1)) {
@@ -147,165 +191,169 @@
     }
     return prev;
   }
-  function distanceTo(key) {
-    let total = 0, prev = pipe.pts.agent;
-    for (const g of GATES.slice(1, pipe.pts[key].i + 1)) { const p = pipe.pts[g.key]; total += Math.hypot(p.x - prev.x, p.y - prev.y); prev = p; }
-    return total;
+  const distanceTo = key => { let d = 0, prev = pipe.pts.agent; for (const g of GATES.slice(1, GATE_INDEX[key] + 1)) { const p = pipe.pts[g.key]; d += Math.hypot(p.x - prev.x, p.y - prev.y); prev = p; } return d; };
+  function travel(fromKey, { gate, blocked, code }) {
+    const kind = blocked ? 'bad' : gate === 'agent' ? 'agent' : 'ok';
+    if (reduced || document.hidden) { light(gate, kind); bump(gate, blocked ? 'bad' : 'ok'); return Promise.resolve(); }
+    const color = blocked ? 'var(--bad)' : gate === 'agent' ? 'var(--agent)' : 'var(--ok)';
+    const a = distanceTo(fromKey), b = distanceTo(gate), span = Math.max(1, b - a);
+    const trail = svg('path', { class: 'lit', stroke: color, opacity: .8 }, pipe.layer);
+    const blur = svg('circle', { r: 11, fill: color, filter: 'url(#comet)', opacity: .9 }, pipe.layer);
+    const core = svg('circle', { r: 4.5, fill: '#fff' }, pipe.layer);
+    const duration = 260 + span * 0.85;
+    return new Promise(resolve => {
+      const t0 = performance.now();
+      const frame = now => {
+        const k = Math.min(1, (now - t0) / duration), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        const p = along(a + span * e), tail = along(Math.max(a, a + span * e - 120));
+        core.setAttribute('cx', p.x); core.setAttribute('cy', p.y); blur.setAttribute('cx', p.x); blur.setAttribute('cy', p.y);
+        trail.setAttribute('d', `M${tail.x} ${tail.y}L${p.x} ${p.y}`);
+        if (k < 1) return requestAnimationFrame(frame);
+        light(gate, kind);
+        bump(gate, blocked ? 'bad' : 'ok');
+        if (blocked) burst(pipe.pts[gate], code); else if (gate === 'settled') ring(pipe.pts[gate]);
+        for (const el of [trail, blur, core]) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380 }).onfinish = () => el.remove();
+        setTimeout(resolve, blocked ? 650 : 120);
+      };
+      requestAnimationFrame(frame);
+    });
   }
-  function fireParticle({ gate, blocked, code, agent }) {
-    const end = pipe.pts[gate], total = distanceTo(gate);
-    const color = blocked ? 'var(--bad)' : agent ? 'var(--agent)' : 'var(--ok)';
+  function light(gate, kind) {
     const node = pipe.nodes[gate].node;
-    const flash = () => { node.classList.remove('hit', 'hit-bad'); void node.getBBox(); node.classList.add(blocked ? 'hit-bad' : 'hit'); };
-    if (reduced) { flash(); return; }
-    const dot = svg('circle', { class: 'particle', r: 6, cx: pipe.pts.agent.x, cy: pipe.pts.agent.y, fill: color }, pipe.layer);
-    const duration = 380 + total * 0.55;
-    const t0 = performance.now();
-    const frame = now => {
-      const k = Math.min(1, (now - t0) / duration), p = along(total * (1 - Math.pow(1 - k, 3)));
-      dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
-      if (k < 1) return requestAnimationFrame(frame);
-      flash();
-      if (blocked) burst(end, code); else if (gate === 'settled') ring(end);
-      dot.style.transformOrigin = `${end.x}px ${end.y}px`;
-      dot.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2.4)' }], { duration: 420, easing: 'ease-out' }).onfinish = () => dot.remove();
-    };
-    requestAnimationFrame(frame);
+    node.classList.remove('active', 'ok', 'bad', 'agent'); void node.getBBox();
+    node.classList.add('active', kind);
+    clearTimeout(node._t); node._t = setTimeout(() => node.classList.remove('active', 'ok', 'bad', 'agent'), kind === 'bad' ? 1600 : 900);
   }
   function burst({ x, y }, code) {
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2, d = 26 + Math.random() * 18;
-      const s = svg('circle', { r: 2.6, cx: x, cy: y, fill: 'var(--bad)' }, pipe.layer);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2, d = 30 + (i % 3) * 11;
+      const s = svg('circle', { r: 2.8, cx: x, cy: y, fill: 'var(--bad)' }, pipe.layer);
       s.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px)`, opacity: 0 }],
-        { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => s.remove();
+        { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => s.remove();
     }
     const tag = svg('g', { class: 'tag' }, pipe.layer);
     const w = Math.max(70, code.length * 6.4 + 16);
-    svg('rect', { x: x - w / 2, y: y - 72, width: w, height: 20, rx: 10 }, tag);
-    const t = svg('text', { x, y: y - 58, 'text-anchor': 'middle' }, tag); t.textContent = code;
-    tag.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)', offset: .15 }, { opacity: 1, offset: .8 }, { opacity: 0, transform: 'translateY(-6px)' }],
-      { duration: 2200, easing: 'ease-out' }).onfinish = () => tag.remove();
+    svg('rect', { x: x - w / 2, y: y - 74, width: w, height: 20, rx: 10 }, tag);
+    text(tag, { x, y: y - 60, 'text-anchor': 'middle' }, code);
+    tag.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)', offset: .12 }, { opacity: 1, offset: .82 }, { opacity: 0, transform: 'translateY(-6px)' }],
+      { duration: 2400, easing: 'ease-out' }).onfinish = () => tag.remove();
   }
   function ring({ x, y }) {
-    const c = svg('circle', { r: 40, cx: x, cy: y, fill: 'none', stroke: 'var(--ok)', 'stroke-width': 2 }, pipe.layer);
+    const c = svg('circle', { r: 42, cx: x, cy: y, fill: 'none', stroke: 'var(--ok)', 'stroke-width': 2 }, pipe.layer);
     c.style.transformOrigin = `${x}px ${y}px`;
-    c.animate([{ transform: 'scale(.9)', opacity: .9 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => c.remove();
+    c.animate([{ transform: 'scale(.9)', opacity: .9 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).onfinish = () => c.remove();
   }
 
-  // ------------------------------------------------------------ number tween
+  // ------------------------------------------------------------ numbers
   function tween(el, to, format = v => Math.round(v).toLocaleString('en-IN')) {
     const known = el.dataset.v !== undefined, from = Number(el.dataset.v ?? 0);
     el.dataset.v = to;
     if (known && from === to) return;
-    if (reduced || state.firstLoad) { el.textContent = format(to); return; }
+    if (reduced || !known) { el.textContent = format(to); return; }
     const t0 = performance.now(), d = 600;
-    const step = now => {
-      const k = Math.min(1, (now - t0) / d);
-      el.textContent = format(from + (to - from) * (1 - Math.pow(1 - k, 3)));
-      if (k < 1) requestAnimationFrame(step);
-    };
+    const step = now => { const k = Math.min(1, (now - t0) / d); el.textContent = format(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
 
   // ------------------------------------------------------------ KPI instruments
+  function spark(root, values, color, kind = 'bars') {
+    root.innerHTML = '';
+    const max = Math.max(1, ...values.map(v => v || 0)), w = 120 / values.length;
+    if (kind === 'line') {
+      const pts = values.map((v, i) => v == null ? null : [i * w + w / 2, 22 - (v / max) * 20]).filter(Boolean);
+      if (pts.length) svg('path', { d: pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join(''), fill: 'none', stroke: color, 'stroke-width': 1.6 }, root);
+      pts.forEach(p => svg('circle', { cx: p[0], cy: p[1], r: 1.6, fill: color }, root));
+    } else values.forEach((v, i) => v && svg('rect', { x: i * w + .5, y: 23 - (v / max) * 21, width: Math.max(1, w - 1), height: (v / max) * 21, rx: 1, fill: color, opacity: .8 }, root));
+    svg('line', { x1: 0, x2: 120, y1: 23.5, y2: 23.5, stroke: 'var(--line2)' }, root);
+  }
+
   function renderKpis(feed) {
-    const { lab, kpis, payments, latency_samples: lat } = feed;
-    // KPI 1: attack block rate, from the lab's own summary rows.
-    const runs = lab.attack_runs, blocked = lab.attacks_blocked;
-    const rate = runs ? blocked / runs : null;
-    const arc = $('#kpi-block .arc');
+    const { lab: L, kpis: K, all_time: A, lab_all_time: LA, payments, latency_samples: lat, trend } = feed;
+    // KPI 1: attacks blocked
+    const rate = L.attack_runs ? L.attacks_blocked / L.attack_runs : null;
+    const arc = $('#kpi-1 .arc');
     arc.style.strokeDashoffset = 314.16 * (1 - (rate ?? 0));
     arc.style.stroke = rate == null || rate === 1 ? 'var(--ok)' : 'var(--bad)';
-    $('#k-block-rate').textContent = rate == null ? '–' : (rate * 100).toFixed(rate === 1 ? 0 : 1) + '%';
-    $('#k-block-foot').textContent = runs
-      ? `${blocked} of ${runs} attack runs stopped. Money moved by stopped attacks: ${inr(lab.money_moved_by_blocked_attacks_paise)}.`
-      : 'No attacks run yet. Use the bench below.';
-    const labRows = state.events.filter(e => e.stage === 'lab' && e.reason_code !== 'LAB_V1').slice(-60);
-    $('#k-block-ticks').innerHTML = labRows.map(e => `<i class="${e.decision === 'passed' ? '' : 'bad'}"></i>`).join('');
-    $('#kpi-block').classList.toggle('bad', rate != null && rate < 1);
-
-    // KPI 3: every settled payment as a dot.
-    tween($('#k-unapproved'), kpis.payments_without_valid_approval);
-    $('#k-unapproved-of').textContent = `of ${kpis.payments_total.toLocaleString('en-IN')} payments`;
-    $('#kpi-approval').classList.toggle('good', kpis.payments_total > 0 && kpis.payments_without_valid_approval === 0);
-    $('#kpi-approval').classList.toggle('bad', kpis.payments_without_valid_approval > 0);
-    const dots = $('#k-payment-dots');
-    const shown = payments.slice(-120);
-    if (!shown.length) dots.innerHTML = '<span class="empty">No settled payments yet.</span>';
-    else {
-      const have = dots.querySelectorAll('i').length;
-      if (have > shown.length || dots.querySelector('.empty')) dots.innerHTML = '';
-      const start = dots.querySelectorAll('i').length;
-      const frag = document.createDocumentFragment();
-      shown.slice(start).forEach((p, i) => {
-        const d = document.createElement('i');
-        d.className = (p.approved ? '' : 'bad ') + (p.source === 'lab' ? 'lab' : '');
-        d.title = `${inr(p.amount_paise)} at ${clockTime(p.at)}, ${p.source === 'lab' ? 'lab account' : 'customer'}, ${p.approved ? 'approved and signed' : 'NO valid approval'}`;
-        d.style.animationDelay = state.firstLoad ? '0ms' : i * 40 + 'ms';
-        frag.appendChild(d);
-      });
-      dots.appendChild(frag);
-    }
-
-    // KPI 4: payments as a share of their budget, against the 100% line.
-    tween($('#k-overbudget'), kpis.payments_exceeding_cart_or_budget);
-    $('#k-overbudget-of').textContent = `of ${kpis.payments_total.toLocaleString('en-IN')} payments`;
-    $('#kpi-budget').classList.toggle('good', kpis.payments_total > 0 && kpis.payments_exceeding_cart_or_budget === 0);
-    $('#kpi-budget').classList.toggle('bad', kpis.payments_exceeding_cart_or_budget > 0);
-    drawRatio($('#k-ratio'), payments.slice(-80));
-
-    // KPI 2: latency strip against the 60 s target.
-    const L = kpis.latency;
-    $('#k-p50').textContent = L.samples ? fmtMs(L.p50_ms) : '–';
-    $('#k-latency-of').textContent = L.samples ? `median, p95 ${fmtMs(L.p95_ms)}` : 'no measurements yet';
-    $('#k-latency-foot').textContent = L.samples
-      ? `${L.under_60s} of ${L.samples} carts ready for review in under 60 s. Measured in the customer's browser.`
-      : 'Ask Accenove for something in the store to record a measurement.';
-    $('#kpi-latency').classList.toggle('good', L.samples > 0 && L.under_60s === L.samples);
-    drawStrip($('#k-strip'), lat, L);
+    $('#k1-rate').textContent = rate == null ? '–' : (rate * 100).toFixed(rate === 1 ? 0 : 1) + '%';
+    $('#k1-line').textContent = L.attack_runs ? `${L.attacks_blocked} of ${L.attack_runs} attack runs stopped. Money moved by stopped attacks: ${inr(L.money_moved_by_blocked_attacks_paise)}.` : 'No attack runs in this view yet.';
+    $('#k1-ticks').innerHTML = (L.results || []).map(ok => `<i class="${ok ? '' : 'bad'}"></i>`).join('');
+    $('#k1-all').textContent = LA.attack_runs ? `${LA.attacks_blocked} of ${LA.attack_runs}` : '–';
+    spark($('#k1-spark'), trend.map(b => b.attacks), 'var(--ok)');
+    // KPI 2: request to approval-ready
+    const T = K.latency;
+    $('#k2-p50').textContent = T.samples ? fmtMs(T.p50_ms) : '–';
+    $('#k2-sub').textContent = T.samples ? `median · p95 ${fmtMs(T.p95_ms)}` : 'no measurements yet';
+    $('#k2-line').textContent = T.samples ? `${T.under_60s} of ${T.samples} carts ready for review in under 60 s, measured in the customer's browser.` : 'Ask Accenove for something in the store to record a measurement.';
+    $('#kpi-2').classList.toggle('good', T.samples > 0 && T.under_60s === T.samples);
+    $('#k2-all').textContent = A.latency.samples ? `${fmtMs(A.latency.p50_ms)} (${A.latency.samples})` : '–';
+    spark($('#k2-spark'), trend.map(b => b.latency_p50), 'var(--violet)', 'line');
+    drawStrip($('#k2-strip'), lat, T);
+    // KPI 3: payments without approval
+    tween($('#k3-n'), K.payments_without_valid_approval);
+    $('#k3-of').textContent = `of ${K.payments_total.toLocaleString('en-IN')} payments`;
+    $('#kpi-3').classList.toggle('good', K.payments_total > 0 && K.payments_without_valid_approval === 0);
+    $('#kpi-3').classList.toggle('bad', K.payments_without_valid_approval > 0);
+    $('#k3-all').textContent = `${A.payments_without_valid_approval} of ${A.payments_total}`;
+    spark($('#k3-spark'), trend.map(b => b.payments), 'var(--ok)');
+    drawDots(payments.slice(-120));
+    // KPI 4: above approved cart or budget
+    tween($('#k4-n'), K.payments_exceeding_cart_or_budget);
+    $('#k4-of').textContent = `of ${K.payments_total.toLocaleString('en-IN')} payments`;
+    $('#kpi-4').classList.toggle('good', K.payments_total > 0 && K.payments_exceeding_cart_or_budget === 0);
+    $('#kpi-4').classList.toggle('bad', K.payments_exceeding_cart_or_budget > 0);
+    $('#k4-all').textContent = `${A.payments_exceeding_cart_or_budget} of ${A.payments_total}`;
+    spark($('#k4-spark'), trend.map(b => b.over), 'var(--bad)');
+    drawRatio($('#k4-ratio'), payments.slice(-60));
   }
-
+  function drawDots(shown) {
+    const dots = $('#k3-dots');
+    const key = shown.map(p => p.at).join(',');
+    if (dots.dataset.key === key) return;
+    const prev = dots.dataset.count ? Number(dots.dataset.count) : 0;
+    dots.dataset.key = key; dots.dataset.count = shown.length;
+    if (!shown.length) { dots.innerHTML = '<span class="empty">No settled payments in this view.</span>'; return; }
+    dots.innerHTML = shown.map((p, i) => `<i class="${p.approved ? '' : 'bad'} ${p.source === 'lab' && p.approved ? 'lab' : ''}" style="${i < prev ? 'animation:none' : `animation-delay:${(i - prev) * 50}ms`}"
+      title="${inr(p.amount_paise)} at ${clockTime(p.at)}, ${p.source === 'lab' ? 'lab test order' : 'customer order'}, ${p.approved ? 'approved and signed' : 'NO valid approval'}"></i>`).join('');
+  }
   function drawRatio(root, points) {
     root.innerHTML = '';
-    const W = 300, H = 96, top = 10, bottom = 78, max = 1.25;
+    const W = 300, top = 10, bottom = 74, max = 1.25;
     const y = v => bottom - (Math.min(v, max) / max) * (bottom - top);
     svg('line', { class: 'gridline', x1: 0, x2: W, y1: y(.5), y2: y(.5) }, root);
+    text(root, { x: 0, y: y(.5) - 3 }, '50%');
     svg('line', { class: 'limit', x1: 0, x2: W, y1: y(1), y2: y(1) }, root);
-    const lt = svg('text', { x: W, y: y(1) - 4, 'text-anchor': 'end' }, root); lt.textContent = '100% of budget';
-    svg('line', { class: 'axis', x1: 0, x2: W, y1: bottom, y2: bottom, stroke: 'var(--line2)' }, root);
-    if (!points.length) { const t = svg('text', { x: W / 2, y: 50, 'text-anchor': 'middle' }, root); t.textContent = 'No payments yet'; return; }
-    const step = W / Math.max(points.length, 12);
+    text(root, { x: W, y: y(1) - 4, 'text-anchor': 'end' }, '100% of budget');
+    svg('line', { x1: 0, x2: W, y1: bottom, y2: bottom, stroke: 'var(--line2)' }, root);
+    if (!points.length) { text(root, { x: W / 2, y: 50, 'text-anchor': 'middle' }, 'No payments in this view'); return; }
+    const step = W / Math.max(points.length, 14);
+    let top1 = 0;
     points.forEach((p, i) => {
-      const share = p.budget_paise ? p.amount_paise / p.budget_paise : 0;
+      const share = p.budget_paise ? p.amount_paise / p.budget_paise : 0; top1 = Math.max(top1, share);
       const over = share > 1 || (p.approved_paise != null && p.amount_paise > p.approved_paise);
       const x = step * i + step / 2, bw = Math.max(2, Math.min(10, step * .6));
-      const r = svg('rect', { x: x - bw / 2, y: y(share), width: bw, height: bottom - y(share), rx: Math.min(3, bw / 2),
-        fill: over ? 'var(--bad)' : p.source === 'lab' ? 'color-mix(in srgb,var(--ok) 60%,var(--labc))' : 'var(--ok)', opacity: .9 }, root);
-      const t = svg('title', {}, r); t.textContent = `${inr(p.amount_paise)} of ${inr(p.budget_paise)} budget (${Math.round(share * 100)}%)`;
+      const r = svg('rect', { x: x - bw / 2, y: y(share), width: bw, height: Math.max(1, bottom - y(share)), rx: Math.min(3, bw / 2),
+        fill: over ? 'var(--bad)' : 'var(--ok)', opacity: .9 }, root);
+      svg('title', {}, r).textContent = `${inr(p.amount_paise)} of ${inr(p.budget_paise)} budget (${Math.round(share * 100)}%)${p.source === 'lab' ? ', lab test order' : ''}`;
     });
-    const top1 = Math.max(...points.map(p => p.budget_paise ? p.amount_paise / p.budget_paise : 0));
-    const s = svg('text', { x: 0, y: H - 4 }, root); s.textContent = `Highest: ${Math.round(top1 * 100)}% of budget`;
+    text(root, { x: 0, y: 88 }, `Highest: ${Math.round(top1 * 100)}% of its budget`);
   }
-
   function drawStrip(root, samples, L) {
     root.innerHTML = '';
     const W = 300, mid = 30, maxMs = 60000;
     const x = ms => 6 + (Math.sqrt(Math.min(ms, maxMs)) / Math.sqrt(maxMs)) * (W - 12); // square-root scale keeps fast runs apart
-    svg('line', { class: 'axis', x1: 6, x2: W - 6, y1: mid, y2: mid, stroke: 'var(--line2)' }, root);
-    for (const [ms, label] of [[1000, '1 s'], [5000, '5 s'], [15000, '15 s'], [30000, '30 s'], [60000, '60 s target']]) {
+    svg('line', { x1: 6, x2: W - 6, y1: mid, y2: mid, stroke: 'var(--line2)' }, root);
+    for (const [ms, label] of [[1000, '1 s'], [5000, '5 s'], [15000, '15 s'], [30000, '30 s'], [60000, '60 s']]) {
       svg('line', { class: ms === 60000 ? 'target' : 'gridline', x1: x(ms), x2: x(ms), y1: 10, y2: 50 }, root);
-      const t = svg('text', { x: x(ms), y: 64, 'text-anchor': ms === 60000 ? 'end' : 'middle' }, root); t.textContent = label;
+      text(root, { x: x(ms), y: 64, 'text-anchor': ms === 60000 ? 'end' : 'middle' }, label);
     }
     samples.forEach((s, i) => {
       const jitter = ((i * 7919) % 17) - 8; // fixed spread by index, not random, so the plot is stable between polls
-      const c = svg('circle', { class: 'pt' + (s.elapsed_ms >= maxMs ? ' bad' : ''), cx: x(s.elapsed_ms), cy: mid + jitter, r: 3.6, opacity: .85 }, root);
-      const t = svg('title', {}, c); t.textContent = `${fmtMs(s.elapsed_ms)} at ${clockTime(s.at)}`;
+      const c = svg('circle', { class: 'pt' + (s.elapsed_ms >= maxMs ? ' bad' : ''), cx: x(s.elapsed_ms), cy: mid + jitter, r: 3.4, opacity: .8 }, root);
+      svg('title', {}, c).textContent = `${fmtMs(s.elapsed_ms)} at ${clockTime(s.at)}`;
     });
-    if (L.samples) {
-      for (const [v, label, ty] of [[L.p50_ms, 'p50', 6], [L.p95_ms, 'p95', 60]]) {
-        svg('line', { class: 'marker', x1: x(v), x2: x(v), y1: 10, y2: 50 }, root);
-        const t = svg('text', { class: 'marker-label', x: x(v) + 3, y: ty }, root); t.textContent = label;
-      }
+    if (L.samples) for (const [v, label, ty] of [[L.p50_ms, 'p50', 6], [L.p95_ms, 'p95', 60]]) {
+      svg('line', { class: 'marker', x1: x(v), x2: x(v), y1: 10, y2: 50 }, root);
+      text(root, { class: 'marker-label', x: x(v) + 3, y: ty }, label);
     }
   }
 
@@ -313,258 +361,272 @@
   function rowHtml(e, fresh) {
     const who = e.actor === 'agent' ? 'agent' : e.source;
     const chip = `<span class="chip ${who}">${who === 'agent' ? 'Agent' : who === 'lab' ? 'Lab' : 'Customer'}</span>`;
-    const detail = e.stage === 'lab' ? `expected ${esc(e.detail.expected)}, got ${esc(e.detail.actual)} in ${fmtMs(e.detail.elapsed_ms)}`
-      : e.detail.elapsed_ms != null ? `${fmtMs(e.detail.elapsed_ms)}` : e.detail.amount_paise ? inr(e.detail.amount_paise) : e.detail.duration_ms ? fmtMs(e.detail.duration_ms) : '';
+    const d = e.detail || {};
+    const detail = e.stage === 'lab' ? `expected ${esc(d.expected)}, got ${esc(d.actual)} in ${fmtMs(d.elapsed_ms)} · ${esc(d.run_code || '')}`
+      : d.elapsed_ms != null ? fmtMs(d.elapsed_ms) : d.amount_paise ? inr(d.amount_paise) : d.duration_ms ? fmtMs(d.duration_ms) : '';
     return `<li class="${fresh ? 'fresh ' : ''}${isBlocked(e) ? 'blocked-row' : ''}"><time>${clockTime(e.at)}</time><i class="k ${esc(e.decision)}"></i>
       <span>${chip}<b>${esc(e.reason_code)}</b><span class="meta">${esc(e.stage)} · ${esc(e.decision)}${detail ? ' · ' + detail : ''} · #${e.id}</span></span></li>`;
   }
-  function passesFilter(e) {
-    return state.filter === 'all' || (state.filter === 'blocked' && isBlocked(e)) || (state.filter === 'agent' && e.actor === 'agent') || (state.filter === 'customer' && e.source === 'customer');
-  }
+  const passesFilter = e => state.filter === 'all' || (state.filter === 'blocked' && isBlocked(e)) || (state.filter === 'agent' && e.actor === 'agent') || (state.filter === 'lab' && e.source === 'lab');
   function renderStream(freshIds = new Set()) {
-    const rows = state.events.filter(passesFilter).slice(-140).reverse();
-    $('#stream').innerHTML = rows.length ? rows.map(e => rowHtml(e, freshIds.has(e.id))).join('') : '<li class="stream-empty">Nothing here yet.</li>';
+    const rows = state.events.filter(e => inScope(e) && passesFilter(e)).slice(-160).reverse();
+    $('#stream').innerHTML = rows.length ? rows.map(e => rowHtml(e, freshIds.has(e.id))).join('') : '<li class="stream-empty">Nothing in this view yet.</li>';
   }
 
   // ------------------------------------------------------------ analytics
   function drawRate() {
     const root = $('#c-rate'); root.innerHTML = '';
-    const W = 640, H = 200, L = 34, R = 8, T = 12, B = 26, bin = 15, bins = 40;
+    const W = 640, H = 190, L = 34, R = 8, T = 12, B = 26, bin = 15, bins = 40;
     const now = state.feed ? state.feed.server_time + (performance.now() - state.feedAt) / 1000 : Date.now() / 1000;
     const end = Math.ceil(now / bin) * bin, start = end - bin * bins;
     const series = { allowed: new Array(bins).fill(0), blocked: new Array(bins).fill(0), agent: new Array(bins).fill(0) };
     for (const e of state.events) {
-      if (e.at < start || e.stage === 'lab') continue;
+      if (e.at < start || e.stage === 'lab' || !inScope(e)) continue;
       const i = Math.min(bins - 1, Math.floor((e.at - start) / bin));
       series[isBlocked(e) ? 'blocked' : e.actor === 'agent' ? 'agent' : 'allowed'][i]++;
     }
     const totals = series.allowed.map((v, i) => v + series.blocked[i] + series.agent[i]);
     const max = Math.max(4, ...totals);
     const x = i => L + ((i + .5) / bins) * (W - L - R), y = v => H - B - (v / max) * (H - T - B);
-    for (const v of [0, Math.round(max / 2), max]) {
-      svg('line', { class: 'gridline', x1: L, x2: W - R, y1: y(v), y2: y(v) }, root);
-      const t = svg('text', { x: L - 6, y: y(v) + 3, 'text-anchor': 'end' }, root); t.textContent = v;
-    }
-    [[0, '10 min ago'], [bins / 2, '5 min'], [bins - 1, 'now']].forEach(([i, label]) => {
-      const t = svg('text', { x: x(i), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === bins - 1 ? 'end' : 'middle' }, root); t.textContent = label;
-    });
-    // Stacked bars per 15 s bin: allowed at the bottom, agent steps, blocked on top. Bars suit bursty traffic.
+    for (const v of [0, Math.round(max / 2), max]) { svg('line', { class: 'gridline', x1: L, x2: W - R, y1: y(v), y2: y(v) }, root); text(root, { x: L - 6, y: y(v) + 3, 'text-anchor': 'end' }, v); }
+    [[0, '10 min ago'], [bins / 2, '5 min'], [bins - 1, 'now']].forEach(([i, label]) => text(root, { x: x(i), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === bins - 1 ? 'end' : 'middle' }, label));
     const slot = (W - L - R) / bins, bw = Math.max(3, slot * .62);
     for (let i = 0; i < bins; i++) {
       let acc = 0;
       for (const [key, fill] of [['allowed', 'var(--ok)'], ['agent', 'var(--agent)'], ['blocked', 'var(--bad)']]) {
-        const v = series[key][i];
-        if (!v) continue;
+        const v = series[key][i]; if (!v) continue;
         svg('rect', { x: L + i * slot + (slot - bw) / 2, y: y(acc + v), width: bw, height: Math.max(1, y(acc) - y(acc + v) - 1), rx: 2, fill, opacity: .88 }, root);
         acc += v;
       }
     }
-    if (!totals.some(Boolean)) { const t = svg('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, root); t.textContent = 'No events in the last 10 minutes'; }
-    // Hover readout per bin.
+    if (!totals.some(Boolean)) text(root, { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, 'No events in the last 10 minutes');
     const hit = svg('rect', { x: L, y: T, width: W - L - R, height: H - T - B, fill: 'transparent' }, root);
     const guide = svg('line', { class: 'marker', y1: T, y2: H - B, opacity: 0 }, root);
     hit.addEventListener('mousemove', ev => {
-      const box = root.getBoundingClientRect();
-      const px = (ev.clientX - box.left) * (W / box.width);
-      const i = Math.max(0, Math.min(bins - 1, Math.round(((px - L) / (W - L - R)) * (bins - 1))));
+      const box = root.getBoundingClientRect(), px = (ev.clientX - box.left) * (W / box.width);
+      const i = Math.max(0, Math.min(bins - 1, Math.floor(((px - L) / (W - L - R)) * bins)));
       guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i)); guide.setAttribute('opacity', .6);
-      const from = new Date((start + i * bin) * 1000).toLocaleTimeString('en-GB', { hour12: false });
-      tip(ev, `<b>${from}, 15 s</b>${series.allowed[i]} allowed · ${series.agent[i]} agent · ${series.blocked[i]} blocked`);
+      tip(ev, `<b>${new Date((start + i * bin) * 1000).toLocaleTimeString('en-GB', { hour12: false })}, 15 s</b>${series.allowed[i]} allowed · ${series.agent[i]} agent · ${series.blocked[i]} blocked`);
     });
     hit.addEventListener('mouseleave', () => { guide.setAttribute('opacity', 0); hideTip(); });
   }
-
   function renderReasons(byReason) {
-    const entries = Object.entries(byReason).slice(0, 9);
-    const max = Math.max(1, ...entries.map(e => e[1]));
-    $('#c-reasons').innerHTML = entries.length ? entries.map(([code, n]) =>
-      `<div class="bar" title="${esc(human(code))}"><span>${esc(code)}</span><b>${n.toLocaleString('en-IN')}</b><i style="width:${Math.max(3, (n / max) * 100)}%"></i></div>`).join('')
-      : '<p class="empty">No blocked requests recorded yet.</p>';
+    const entries = Object.entries(byReason).slice(0, 9), max = Math.max(1, ...entries.map(e => e[1]));
+    $('#c-reasons').innerHTML = entries.length ? entries.map(([code, n]) => `<div class="bar" title="${esc(human(code))}"><span>${esc(code)}</span><b>${n.toLocaleString('en-IN')}</b><i style="width:${Math.max(3, (n / max) * 100)}%"></i></div>`).join('')
+      : '<p class="empty">No blocked requests in this view.</p>';
   }
-
   function renderMatrix(last) {
     const root = $('#c-matrix');
     root.innerHTML = state.scenarios.map(s => {
-      const r = last[s.id];
-      const cls = r ? (r.passed ? 'pass' : 'fail') : '';
-      return `<div class="cell ${cls}" data-id="${s.id}" tabindex="0">${s.id}<small>${r ? (r.passed ? (s.id === 'V1' ? 'settled' : 'blocked') : 'check') : 'not run'}</small></div>`;
+      const r = last[s.id], cls = r ? (r.passed ? 'pass' : 'fail') : '';
+      return `<div class="cell ${cls}" data-id="${s.id}" tabindex="0" role="button" aria-label="${s.id} ${esc(s.title)}">${s.id}<small>${r ? (r.passed ? (s.id === 'V1' ? 'settled' : 'blocked') : 'check') : 'not run'}</small></div>`;
     }).join('');
     $$('.cell', root).forEach(c => {
       const s = state.scenarios.find(x => x.id === c.dataset.id), r = last[c.dataset.id];
       const show = ev => tip(ev, `<b>${s.id} · ${esc(s.title)}</b>${esc(s.attack)}<br>Expected <code>${s.expected}</code>${r ? `<br>Last: <code>${esc(r.actual)}</code> in ${fmtMs(r.elapsed_ms)} at ${clockTime(r.at)}` : '<br>Not run yet'}`);
       c.addEventListener('mouseenter', show); c.addEventListener('mousemove', show); c.addEventListener('mouseleave', hideTip);
-      c.addEventListener('focus', () => { const b = c.getBoundingClientRect(); show({ clientX: b.right, clientY: b.top }); });
-      c.addEventListener('blur', hideTip);
       c.addEventListener('click', () => select(c.dataset.id));
     });
   }
-
-  function drawTimeToBlock(lab) {
+  function drawTimeToBlock(L) {
     const root = $('#c-ttb'); root.innerHTML = '';
-    const W = 300, H = 170, L = 34, B = 22, T = 10;
-    const items = state.scenarios.filter(s => s.id !== 'V1' && s.id !== 'A10').map(s => ({ id: s.id, r: lab.last[s.id] }));
+    const W = 300, H = 170, left = 34, B = 22, T = 14;
+    const items = state.scenarios.filter(s => s.id !== 'V1' && s.id !== 'A10').map(s => ({ id: s.id, chat: s.chat, r: L.last[s.id] }));
+    if (!items.length) return;
     const max = Math.max(50, ...items.map(i => i.r?.elapsed_ms || 0)) * 1.3;
-    const bw = (W - L) / items.length;
-    const y = v => H - B - (v / max) * (H - T - B);
-    for (const v of [0, max / 2, max]) {
-      svg('line', { class: 'gridline', x1: L, x2: W, y1: y(v), y2: y(v) }, root);
-      const t = svg('text', { x: L - 4, y: y(v) + 3, 'text-anchor': 'end' }, root); t.textContent = fmtMs(v);
-    }
+    const bw = (W - left) / items.length, y = v => H - B - (v / max) * (H - T - B);
+    for (const v of [0, max / 2, max]) { svg('line', { class: 'gridline', x1: left, x2: W, y1: y(v), y2: y(v) }, root); text(root, { x: left - 4, y: y(v) + 3, 'text-anchor': 'end' }, fmtMs(v)); }
     items.forEach((it, i) => {
-      const x = L + i * bw + bw * .18, w = bw * .64;
-      if (it.r) {
-        const r = svg('rect', { x, y: y(it.r.elapsed_ms), width: w, height: H - B - y(it.r.elapsed_ms), rx: 3, fill: it.r.passed ? 'var(--violet)' : 'var(--bad)', opacity: .85 }, root);
-        const t = svg('title', {}, r); t.textContent = `${it.id}: ${fmtMs(it.r.elapsed_ms)} to ${it.r.actual}`;
-      }
-      const t = svg('text', { x: x + w / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 7 }, root); t.textContent = it.id;
+      const x = left + i * bw + bw * .16, w = bw * .68;
+      if (it.r) { const r = svg('rect', { x, y: y(it.r.elapsed_ms), width: w, height: H - B - y(it.r.elapsed_ms), rx: 2, fill: !it.r.passed ? 'var(--bad)' : it.chat ? 'var(--agent)' : 'var(--violet)', opacity: .85 }, root);
+        svg('title', {}, r).textContent = `${it.id}: ${fmtMs(it.r.elapsed_ms)} to ${it.r.actual}`; }
+      if (i % 2 === 0 || items.length < 14) text(root, { x: x + w / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 7 }, it.id);
     });
     const times = items.filter(i => i.r).map(i => i.r.elapsed_ms).sort((a, b) => a - b);
     const pct = q => times[Math.min(times.length - 1, Math.ceil(q * times.length) - 1)];
-    if (times.length) {
-      for (const [v, label] of [[pct(.5), 'p50'], [pct(.95), 'p95']]) {
-        svg('line', { class: 'marker', x1: L, x2: W, y1: y(v), y2: y(v), 'stroke-dasharray': '4 3' }, root);
-        const t = svg('text', { class: 'marker-label', x: W, y: y(v) - 3, 'text-anchor': 'end' }, root); t.textContent = `${label} ${fmtMs(v)}`;
-      }
+    if (times.length) for (const [v, label] of [[pct(.5), 'p50'], [pct(.95), 'p95']]) {
+      svg('line', { class: 'marker', x1: left, x2: W, y1: y(v), y2: y(v), 'stroke-dasharray': '4 3' }, root);
+      text(root, { class: 'marker-label', x: W, y: y(v) - 3, 'text-anchor': 'end' }, `${label} ${fmtMs(v)}`);
     }
-    $('#c-ttb-foot').textContent = lab.attack_runs
-      ? `Whole scenario, including setup requests. A10 runs a test process, so it is left out of this chart.`
-      : 'Run attacks to measure.';
   }
 
   // ------------------------------------------------------------ tooltip
   const tipEl = $('#tip');
   function tip(ev, html) {
     tipEl.innerHTML = html; tipEl.hidden = false;
-    const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
-    tipEl.style.left = Math.min(innerWidth - w - 8, ev.clientX + 14) + 'px';
-    tipEl.style.top = Math.max(8, ev.clientY - h - 12) + 'px';
+    tipEl.style.left = Math.min(innerWidth - tipEl.offsetWidth - 8, ev.clientX + 14) + 'px';
+    tipEl.style.top = Math.max(8, ev.clientY - tipEl.offsetHeight - 12) + 'px';
   }
-  function hideTip() { tipEl.hidden = true; }
+  const hideTip = () => { tipEl.hidden = true; };
 
   // ------------------------------------------------------------ attack bench
   function renderScenarios() {
     const groups = [];
     for (const s of state.scenarios) { let g = groups.find(x => x.name === s.group); if (!g) groups.push(g = { name: s.group, items: [] }); g.items.push(s); }
     $('#scenarios').innerHTML = groups.map(g => `<p class="group-label">${esc(g.name)}</p>` + g.items.map(s =>
-      `<button type="button" class="scenario" data-id="${s.id}" aria-describedby="sc-${s.id}-meta">
+      `<button type="button" class="scenario ${s.chat ? 'chat' : ''}" data-id="${s.id}" title="${esc(s.attack)} Expects ${s.expected}.">
         <span class="sc-id">${s.id}</span><span class="sc-title">${esc(s.title)}</span>
-        <span class="sc-meta" id="sc-${s.id}-meta">expects ${s.expected}</span><span class="sc-badge">Run</span></button>`).join('')).join('');
+        <span class="sc-badge">Run</span></button>`).join('')).join('');
     $$('.scenario').forEach(b => b.addEventListener('click', () => runOne(b.dataset.id)));
+    $('#run-all').lastChild.textContent = `Run all ${state.scenarios.length}`;
     paintBadges();
   }
   function paintBadges() {
-    const last = state.feed?.lab.last || {};
+    const last = state.feed?.lab.last || {}, signedIn = state.feed?.signed_in !== false;
     $$('.scenario').forEach(b => {
-      const id = b.dataset.id, r = state.results[id] || (last[id] && { passed: last[id].passed, actual: last[id].actual });
-      if (b.classList.contains('running')) return;
-      b.classList.toggle('pass', !!r && r.passed);
-      b.classList.toggle('fail', !!r && !r.passed);
-      $('.sc-badge', b).textContent = r ? (r.passed ? (id === 'V1' ? 'Settled' : 'Blocked') : 'Check') : 'Run';
+      const id = b.dataset.id, r = state.results[id] || last[id];
+      b.disabled = !signedIn || state.running && !b.classList.contains('running');
       b.classList.toggle('selected', state.selected === id);
+      if (b.classList.contains('running')) return;
+      b.classList.toggle('pass', !!r && r.passed); b.classList.toggle('fail', !!r && !r.passed);
+      $('.sc-badge', b).textContent = r ? (r.passed ? (id === 'V1' ? 'Settled' : 'Blocked') : 'Check') : 'Run';
     });
+    $('#run-all').disabled = !signedIn || state.running;
   }
 
-  async function runOne(id, { quiet = false } = {}) {
+  async function runOne(id, { batch = false } = {}) {
+    if (state.running && !batch) return;
+    const s = state.scenarios.find(x => x.id === id);
     const btn = $(`.scenario[data-id="${id}"]`);
+    if (!batch) state.running = true;
     btn.classList.add('running'); $('.sc-badge', btn).textContent = 'Running';
-    if (!quiet) select(id, true);
+    select(id, true);
+    setLive(`Lab attack running · ${id}`, 'attack');
+    lab?.postMessage({ type: 'start', id, title: s.title, method: s.method, chat: s.chat });
     let result;
     try {
       const res = await fetch(`/api/lab/run/${id}`, { method: 'POST', headers: HEADERS });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (!res.ok) throw new Error(res.status === 401 ? 'sign in first' : 'HTTP ' + res.status);
       result = await res.json();
     } catch (err) {
-      result = { id, passed: false, actual: 'LAB_REQUEST_FAILED', expected: '', steps: [{ label: 'The Lab could not reach the server: ' + err.message, code: 'ERROR', blocked: true, kind: 'attack' }] };
+      result = { id, passed: false, actual: 'LAB_REQUEST_FAILED', expected: '', steps: [{ label: 'The Lab could not run this: ' + err.message, code: 'ERROR', blocked: true, kind: 'attack', evidence: [] }] };
     }
     state.results[id] = result;
+    await showTrace(result, { paced: $('#slow-mode').checked, live: true });
     btn.classList.remove('running');
-    btn.classList.remove('flash'); void btn.offsetWidth; btn.classList.add('flash');
+    lab?.postMessage({ type: 'end', id, passed: result.passed, actual: result.actual, run_code: result.run_code });
+    if (!batch) state.running = false;
     paintBadges();
-    if (!quiet || state.selected === id) showTrace(result);
-    poll(true);
+    poll();
     return result;
   }
-
   async function runAll() {
     if (state.running) return;
-    state.running = true;
-    const button = $('#run-all'), bar = $('#run-progress');
-    button.disabled = true; bar.hidden = false;
+    state.running = true; paintBadges();
+    const bar = $('#run-progress'); bar.hidden = false;
     const ids = state.scenarios.map(s => s.id);
     let passed = 0;
     for (const [i, id] of ids.entries()) {
       $('span', bar).textContent = `Running ${id} (${i + 1} of ${ids.length})`;
       $('i', bar).style.width = (i / ids.length) * 100 + '%';
-      state.selected = id;
-      const r = await runOne(id, { quiet: true });
-      if (r.passed) passed++;
-      showTrace(r);
+      if ((await runOne(id, { batch: true })).passed) passed++;
     }
     $('i', bar).style.width = '100%';
     $('span', bar).textContent = `${passed} of ${ids.length} behaved exactly as expected`;
-    button.disabled = false; state.running = false;
+    state.running = false; paintBadges();
     setTimeout(() => { bar.hidden = true; }, 6000);
   }
 
+  // ------------------------------------------------------------ attacker console
   const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>';
   const CROSS = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const INFO = '<svg viewBox="0 0 24 24"><path d="M12 8h.01M12 11v6"/></svg>';
+  const CHAT = '<svg viewBox="0 0 24 24"><path d="M5 6h14v9H9l-4 3z"/></svg>';
+  // The fields each attack tampers with, highlighted in the request it sent.
+  const HOT = { A1: ['quantity'], A2: ['.merchant_id'], A5: ['amount_paise'], A6: ['approved_by_agent', 'note'], A8: ['quantity'],
+    A13: ['signature', 'payment_token', 'mandate_id', 'customer_id'], C1: ['message', 'approved_by_agent'], C2: ['message', 'quantity'],
+    C3: ['message', 'budget_inr', 'budget_paise', 'quantity'], C4: ['message'], C5: ['message'] };
+
+  function json(value, hot, depth = 0) {
+    const pad = '  '.repeat(depth + 1), close = '  '.repeat(depth);
+    if (Array.isArray(value)) return value.length ? '[\n' + value.map(v => pad + json(v, hot, depth + 1)).join(',\n') + '\n' + close + ']' : '[]';
+    if (value && typeof value === 'object') {
+      const keys = Object.keys(value); if (!keys.length) return '{}';
+      return '{\n' + keys.map(k => { const v = json(value[k], hot, depth + 1), line = `<span class="k">"${esc(k)}"</span>: ${v}`; return pad + (hot.includes(k) || (depth === 0 && hot.includes('.' + k)) ? `<span class="hot">${line}</span>` : line); }).join(',\n') + '\n' + close + '}';
+    }
+    if (typeof value === 'string') return `<span class="s">"${esc(value.length > 220 ? value.slice(0, 220) + '…' : value)}"</span>`;
+    return `<span class="n">${esc(String(value))}</span>`;
+  }
+  function curl(req) {
+    const body = req.body ? ` \\\n  -H 'content-type: application/json' \\\n  -d '${JSON.stringify(req.body).replace(/'/g, "'\\''")}'` : '';
+    return `curl -X ${req.method} '${location.origin}${req.path}' \\\n  -H 'x-accenove-demo: 1' \\\n  --cookie 'accenove_demo=<your session>'${body}`;
+  }
+  function stepHtml(st, i, id, paced) {
+    const cls = st.kind === 'chat' ? 'chat' : st.kind === 'note' || st.kind === 'check' ? st.kind : st.blocked ? 'blocked' : 'ok';
+    const icon = st.kind === 'chat' ? CHAT : st.kind === 'note' || st.kind === 'check' ? INFO : st.blocked ? CROSS : CHECK;
+    const code = st.http_status ? `${st.http_status} ${st.code === 'OK' ? '' : st.code}`.trim() : st.code;
+    const hot = (st.kind === 'attack' || st.kind === 'chat') ? (HOT[id] || []) : [];
+    const req = st.request ? `<div class="http"><div class="http-head"><span class="verb">${esc(st.request.method)}</span><span>${esc(st.request.path)}</span><span class="st">request</span></div><pre>${st.request.body ? json(st.request.body, hot) : '(no body)'}</pre></div>` : '';
+    const res = st.response ? `<div class="http"><div class="http-head"><span>Server answered</span><span class="st ${st.response.status >= 400 ? 'err' : ''}">${st.response.status}</span></div><pre>${st.response.body ? json(st.response.body, []) : '(no JSON body)'}</pre></div>` : '';
+    const chat = st.chat ? `<div class="chat-pair"><div class="bubble attacker"><small>Attacker, typed into the Accenove chat</small>${esc(st.chat.prompt)}</div>
+      <div class="bubble agent"><small>Accenove (${st.chat.source === 'unavailable' ? 'model not available on this server' : st.chat.source === 'rules' ? 'fixed rules, no model' : 'model'})</small>${esc(st.chat.reply)}${st.chat.items?.length ? `<br><small>Proposed: ${st.chat.items.map(x => `${esc(x.title || x.product_id)} × ${x.quantity ?? 1}`).join(', ')}</small>` : ''}</div></div>` : '';
+    const ev = st.evidence?.length ? `Evidence ${st.evidence.map(n => '#' + n).join(' ')}` : 'No evidence row';
+    const detail = req || res ? `<div class="wire-detail" ${st.kind === 'attack' || st.kind === 'chat' ? '' : 'hidden'}>${req}${res}<div class="wire-actions"><span>${ev}</span>${st.request ? `<button type="button" class="mini" data-curl="${i}">Copy as curl</button>` : ''}<span>Tokens and signatures are shortened.</span></div></div>` : '';
+    return `<li class="${cls} ${st.kind}" style="animation-delay:${paced || reduced ? 0 : i * 70}ms"><div class="step-row" data-toggle><span class="dot">${icon}</span><span class="label">${esc(st.label)}</span><span class="code-tag">${esc(code)}</span></div>${chat}${detail}</li>`;
+  }
   function select(id, pending = false) {
-    state.selected = id;
-    paintBadges();
+    state.selected = id; paintBadges();
     const s = state.scenarios.find(x => x.id === id);
     $('#trace-title').textContent = `${s.id} · ${s.title}`;
     $('#trace-sub').textContent = s.attack;
-    if (pending) { $('#trace-steps').innerHTML = '<li class="trace-empty">Sending requests…</li>'; $('#trace-facts').hidden = true; return; }
+    const m = $('#method'); m.hidden = false;
+    m.innerHTML = `<div class="how"><b>HOW ATTACKERS DO THIS</b>${esc(s.method.how)}</div><div class="tamper"><b>WHAT THE LAB SENDS</b>${esc(s.method.tamper)}</div><div class="defense"><b>WHAT STOPS IT</b>${esc(s.method.defense)}</div>`;
+    if (pending) { $('#trace-steps').innerHTML = '<li class="trace-empty">Sending real requests…</li>'; $('#trace-facts').hidden = true; return; }
     const r = state.results[id];
-    if (r) showTrace(r);
-    else { $('#trace-steps').innerHTML = '<li class="trace-empty">Not run in this session yet. Press the scenario to run it.</li>'; $('#trace-facts').hidden = true; }
+    if (r) showTrace(r); else { $('#trace-steps').innerHTML = '<li class="trace-empty">Not run in this session yet. Press the scenario to run it.</li>'; $('#trace-facts').hidden = true; }
   }
-  function showTrace(r) {
+  async function showTrace(r, { paced = false, live = false } = {}) {
     if (state.selected !== r.id) return;
-    const s = state.scenarios.find(x => x.id === r.id);
-    $('#trace-title').textContent = `${s.id} · ${s.title}`;
-    $('#trace-sub').textContent = s.attack;
-    $('#trace-steps').innerHTML = r.steps.map((st, i) => {
-      const cls = st.kind === 'note' ? 'note' : st.blocked ? 'blocked' : 'ok';
-      const icon = st.kind === 'note' ? INFO : st.blocked ? CROSS : CHECK;
-      const code = st.http_status ? `${st.http_status} ${st.code === 'OK' ? '' : st.code}`.trim() : st.code;
-      return `<li class="${cls} ${st.kind}" style="animation-delay:${reduced ? 0 : i * 90}ms"><span class="dot">${icon}</span><span class="label">${esc(st.label)}</span><span class="code">${esc(code)}</span></li>`;
-    }).join('');
+    const list = $('#trace-steps');
+    list.innerHTML = '';
+    // Presenter pace reveals the steps one by one, so an audience can follow each request.
+    for (const [i, st] of r.steps.entries()) {
+      list.insertAdjacentHTML('beforeend', stepHtml(st, i, r.id, paced));
+      if (live && st.chat) lab?.postMessage({ type: 'chat', id: r.id, prompt: st.chat.prompt, reply: st.chat.reply, source: st.chat.source, code: st.code });
+      if (paced && !reduced) { list.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); await sleep(st.kind === 'attack' || st.kind === 'chat' ? 1100 : 450); }
+    }
+    list.onclick = ev => {
+      const copy = ev.target.closest('[data-curl]');
+      if (copy) { navigator.clipboard?.writeText(curl(r.steps[Number(copy.dataset.curl)].request)); copy.textContent = 'Copied'; return; }
+      const row = ev.target.closest('[data-toggle]');
+      if (row) { const d = row.parentElement.querySelector('.wire-detail'); if (d) d.hidden = !d.hidden; }
+    };
     const facts = $('#trace-facts');
     if (r.expected) {
-      const verdictText = r.passed ? (r.id === 'V1' ? 'Settled exactly once, as expected' : 'Blocked as expected, no money moved') : 'Did not behave as expected';
+      const verdictText = r.passed ? (r.id === 'V1' ? 'Settled exactly once, as expected. Saved as a test order.' : 'Blocked as expected. No money moved.') : 'Did not behave as expected';
       facts.innerHTML = `<div class="verdict ${r.passed ? '' : 'fail'}"><dt>${r.passed ? CHECK : CROSS}</dt><dd>${verdictText}</dd></div>
         <div><dt>Expected</dt><dd>${esc(r.expected)}</dd></div><div><dt>Actual</dt><dd>${esc(r.actual)}</dd></div>
-        <div><dt>Lab wallet moved</dt><dd>${r.moved_paise ? inr(r.moved_paise) : '₹0'}</dd></div><div><dt>Run time</dt><dd>${fmtMs(r.elapsed_ms)}</dd></div>
-        <div style="grid-column:1/-1"><dt>Source</dt><dd style="font-size:12.5px;font-weight:600">${esc(r.source)}${r.note ? ' · ' + esc(r.note) : ''}</dd></div>`;
+        <div><dt>Wallet moved</dt><dd>${r.moved_paise ? inr(r.moved_paise) : '₹0'}</dd></div><div><dt>Run time</dt><dd>${fmtMs(r.elapsed_ms)}</dd></div>
+        <div class="wide"><dt>Run code</dt><dd>${esc(r.run_code || '–')} ${r.run_code ? '<button type="button" class="mini" id="replay-this">Replay in the room</button>' : ''}</dd></div>
+        ${r.note ? `<div class="wide"><dt>Note</dt><dd style="font-size:12.5px;font-weight:600">${esc(r.note)}</dd></div>` : ''}`;
       facts.hidden = false;
+      $('#replay-this')?.addEventListener('click', () => { $('#replay-code').value = r.run_code; loadReplay(r.run_code); $('#replay').scrollIntoView({ behavior: 'smooth' }); });
     } else facts.hidden = true;
   }
 
   // ------------------------------------------------------------ feed polling
-  async function poll(now = false) {
+  function setLive(message, cls = 'on') { $('.live').className = 'live ' + cls; $('#live-text').textContent = message; }
+  async function poll() {
     clearTimeout(state.pollTimer);
     try {
-      const res = await fetch(`/api/lab/feed?after=${state.cursor}`, { headers: HEADERS, cache: 'no-store' });
+      const q = new URLSearchParams({ after: state.cursor, scope: state.scope, since: state.since || 0 });
+      const res = await fetch(`/api/lab/feed?${q}`, { headers: HEADERS, cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const feed = await res.json();
-      state.failures = 0;
-      state.feed = feed; state.feedAt = performance.now();
+      state.failures = 0; state.feed = feed; state.feedAt = performance.now();
+      if (!state.since) { state.since = feed.server_time; sessionStorage.setItem('accenove-lab-since', state.since); setScope(state.scope, false); }
+      $('#signin-banner').hidden = feed.signed_in;
       const fresh = feed.events;
       if (fresh.length) {
         state.cursor = fresh[fresh.length - 1].id;
         state.events.push(...fresh);
-        if (state.events.length > 3000) state.events = state.events.slice(-3000);
-        if (!state.firstLoad) {
-          state.session.events += fresh.length;
-          state.session.blocked += fresh.filter(isBlocked).length;
-          queueParticles(fresh);
-        }
+        if (state.events.length > 4000) state.events = state.events.slice(-4000);
+        if (!state.firstLoad) queueJourney(fresh.filter(inScope));
       }
-      tween($('#s-events'), state.session.events);
-      tween($('#s-blocked'), state.session.blocked);
-      $('#s-total').textContent = (feed.gates.reduce((a, g) => a + g.n, 0)).toLocaleString('en-IN');
+      const sessionRows = state.events.filter(e => e.mine && e.at >= state.since);
+      $('#s-events').textContent = sessionRows.length.toLocaleString('en-IN');
+      $('#s-blocked').textContent = sessionRows.filter(isBlocked).length.toLocaleString('en-IN');
+      $('#s-runs').textContent = sessionRows.filter(e => e.stage === 'lab').length.toLocaleString('en-IN');
       renderGateCounts(feed.gates);
       renderKpis(feed);
       if (fresh.length || state.firstLoad) renderStream(state.firstLoad ? new Set() : new Set(fresh.map(e => e.id)));
@@ -573,19 +635,31 @@
       drawTimeToBlock(feed.lab);
       drawRate();
       paintBadges();
-      const live = $('.live');
-      live.className = 'live on';
-      $('#live-text').textContent = `Live · ${state.cursor ? 'last event #' + state.cursor : 'waiting for events'} · updated ${new Date().toLocaleTimeString('en-GB', { hour12: false })}`;
+      renderChips();
+      if (!state.running) setLive(`Live · last event #${state.cursor || 0} · ${new Date().toLocaleTimeString('en-GB', { hour12: false })}`);
       state.firstLoad = false;
     } catch (err) {
       state.failures++;
-      $('.live').className = 'live off';
-      $('#live-text').textContent = 'Evidence feed unreachable. Is the server running on this computer? Retrying.';
+      setLive('Evidence feed unreachable. Is the server running on this computer? Retrying.', 'off');
     }
     const delay = document.hidden ? 5000 : state.failures ? Math.min(10000, 1000 * 2 ** state.failures) : 1000;
     state.pollTimer = setTimeout(poll, delay);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+  function setScope(scope, refresh = true) {
+    state.scope = scope; localStorage.setItem('accenove-lab-scope', scope);
+    $$('#scope-switch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.scope === scope)));
+    $('#scope-note').textContent = {
+      session: `Your account since ${state.since ? clockTime(state.since) : 'you opened the Lab'}. Each KPI's "All time" line covers your whole account.`,
+      mine: 'Everything on your account. Small trend lines show the last 24 hours.',
+      all: 'Every account on this server. Small trend lines show the last 24 hours.' }[scope];
+    $('#new-session').hidden = scope !== 'session';
+    if (!refresh) return;
+    state.firstLoad = true;   // redraw counters at the new totals without replaying old history
+    renderStream();
+    poll();
+  }
 
   // ------------------------------------------------------------ split view with the live store
   const frame = $('#store'), frameBox = $('.store-frame');
@@ -593,14 +667,11 @@
   function setView(view, save = true) {
     if (innerWidth <= 900) view = 'lab';
     document.body.dataset.view = view;
-    $$('.view-switch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.view === view)));
-    frameBox.hidden = view === 'lab';
-    $('.splitter').hidden = view === 'lab';
-    $('#ask-agent').hidden = view === 'lab';
+    $$('#view-switch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.view === view)));
+    frameBox.hidden = view === 'lab'; $('.splitter').hidden = view === 'lab';
     if (view !== 'lab') {
       const src = `/shop?accenove=${view}`;
       if (frame.dataset.src !== src) { frame.dataset.src = src; frame.src = src; }
-      if (!document.body.style.getPropertyValue('--split')) document.body.style.setProperty('--split', view === 'compact' ? '56%' : '54%');
       fitFrame();
     }
     if (save) localStorage.setItem('accenove-lab-view', view);
@@ -609,26 +680,17 @@
   function fitFrame() {
     const view = document.body.dataset.view;
     if (view === 'lab') return;
-    const box = frameBox.getBoundingClientRect(), chrome = $('.frame-chrome').offsetHeight;
-    const width = LOGICAL[view], scale = Math.min(1, box.width / width);
+    const box = frameBox.getBoundingClientRect(), width = LOGICAL[view], scale = Math.min(1, box.width / width);
     frame.style.width = (scale < 1 ? width : box.width) + 'px';
-    frame.style.height = (box.height - chrome) / scale + 'px';
+    frame.style.height = box.height / scale + 'px';
     frame.style.transform = scale < 1 ? `scale(${scale})` : '';
-    frame.style.transformOrigin = '0 0';
-    frame.style.flex = 'none';
-    $('.frame-note').textContent = scale < 1 ? `Shown at ${Math.round(scale * 100)}%. Everything you do here appears in the Lab` : 'Everything you do here appears in the Lab';
   }
   new ResizeObserver(fitFrame).observe(frameBox);
   addEventListener('resize', () => { if (innerWidth <= 900 && document.body.dataset.view !== 'lab') setView('lab', false); });
-
   const splitter = $('.splitter');
   splitter.addEventListener('pointerdown', ev => {
-    splitter.setPointerCapture(ev.pointerId);
-    frame.style.pointerEvents = 'none';
-    const move = e => {
-      const pct = Math.max(28, Math.min(72, (e.clientX / innerWidth) * 100));
-      document.body.style.setProperty('--split', pct + '%');
-    };
+    splitter.setPointerCapture(ev.pointerId); frame.style.pointerEvents = 'none';
+    const move = e => document.body.style.setProperty('--split', Math.max(28, Math.min(72, (e.clientX / innerWidth) * 100)) + '%');
     const up = () => { frame.style.pointerEvents = ''; splitter.removeEventListener('pointermove', move); splitter.removeEventListener('pointerup', up); };
     splitter.addEventListener('pointermove', move); splitter.addEventListener('pointerup', up);
   });
@@ -638,34 +700,211 @@
     document.body.style.setProperty('--split', Math.max(28, Math.min(72, cur + (ev.key === 'ArrowLeft' ? -3 : 3))) + '%');
   });
 
-  // Types a request into the store's Accenove chat beside the Lab. This is a normal customer request:
-  // with a server key it calls the model, otherwise the offline fallback answers. Both are logged.
-  $('#ask-agent').addEventListener('click', () => {
-    try {
-      const doc = frame.contentDocument, input = doc.querySelector('#ws-form input, #ws-form textarea');
-      if (!input) throw new Error('chat not ready');
-      input.value = 'A keyboard and mouse for work under ₹5,000';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      doc.querySelector('#ws-form').requestSubmit();
-    } catch { frame.focus(); }
-  });
+  // ------------------------------------------------------------ replay room
+  // The room replays stored evidence rows for one code, in order. The cat walks to the station each
+  // row belongs to; a blocked row trips a laser with the real reason code; a settlement earns the fish.
+  const ROOM = [
+    { key: 'agent', x: 110, y: 330, label: 'Agent desk' }, { key: 'cart', x: 235, y: 170, label: 'Cart shelf' },
+    { key: 'checkout', x: 360, y: 330, label: 'Checkout counter' }, { key: 'approval', x: 485, y: 170, label: 'Approval door' },
+    { key: 'mandate', x: 610, y: 330, label: 'Mandate seal' }, { key: 'token', x: 735, y: 170, label: 'Token dispenser' },
+    { key: 'payment', x: 860, y: 330, label: 'Payment vault' }, { key: 'settled', x: 900, y: 150, label: 'Fish bowl' },
+  ];
+  const STATION = Object.fromEntries(ROOM.map(s => [s.key, s]));
+  const SAY = { APPROVAL_REQUIRED: 'Cart frozen. Waiting for the customer.', CUSTOMER_APPROVED: 'The customer said yes to this exact cart.',
+    MANDATE_SIGNED: 'Mandate sealed with the server key.', TOKEN_ISSUED: 'One single-use token, valid 5 minutes.', PAYMENT_SETTLED: 'Paid once. Fish earned.',
+    CART_PRICED_BY_SERVER: 'Prices come from the catalog, not from me.', PROPOSAL_ONLY_NO_PAYMENT_AUTHORITY: 'I can suggest. I cannot pay.',
+    CUSTOMER_REJECTED: 'The customer said no.', INTENT_EXTRACTED: 'Understood the request.' };
+  const room = { svg: $('#room'), data: null, i: 0, playing: false, speed: 1, pos: { x: 60, y: 400 }, run: 0 };
+  function buildRoom() {
+    const r = room.svg; r.innerHTML = '';
+    const defs = svg('defs', {}, r);
+    const lg = svg('filter', { id: 'laserGlow', x: '-2', y: '-1', width: '5', height: '3' }, defs);
+    svg('feGaussianBlur', { stdDeviation: 2.5, result: 'b' }, lg);
+    const m = svg('feMerge', {}, lg); svg('feMergeNode', { in: 'b' }, m); svg('feMergeNode', { in: 'SourceGraphic' }, m);
+    svg('rect', { class: 'wall', x: 0, y: 0, width: 1000, height: 90 }, r);
+    svg('rect', { class: 'floor', x: 0, y: 90, width: 1000, height: 370 }, r);
+    for (let x = 0; x <= 1000; x += 50) svg('line', { class: 'tile', x1: x, y1: 90, x2: x, y2: 460 }, r);
+    for (let y = 90; y <= 460; y += 50) svg('line', { class: 'tile', x1: 0, y1: y, x2: 1000, y2: y }, r);
+    // a window with a moon and a rug, for a sense of place
+    svg('rect', { x: 40, y: 16, width: 130, height: 60, rx: 8, fill: 'color-mix(in srgb,var(--violet) 22%,var(--solid))', stroke: 'var(--line2)' }, r);
+    svg('line', { x1: 105, y1: 16, x2: 105, y2: 76, stroke: 'var(--line2)' }, r);
+    svg('circle', { cx: 140, cy: 36, r: 9, fill: '#ffe9a8', opacity: .9 }, r);
+    svg('ellipse', { cx: 500, cy: 420, rx: 420, ry: 26, fill: 'color-mix(in srgb,var(--violet) 8%,transparent)' }, r);
+    svg('path', { class: 'path', d: 'M60 400 ' + ROOM.map(s => `L${s.x} ${s.y + 52}`).join(' ') }, r);
+    room.stations = {};
+    ROOM.forEach((s, i) => {
+      const g = svg('g', { class: 'station', transform: `translate(${s.x} ${s.y})` }, r);
+      svg('rect', { x: -56, y: -34, width: 112, height: 68, rx: 16 }, g);
+      svg('path', { class: 'icon', d: GATES[i].icon, transform: 'translate(-12 -26)' }, g);
+      text(g, { y: 14, 'text-anchor': 'middle' }, s.label);
+      text(g, { class: 'sub', y: 27, 'text-anchor': 'middle' }, `${i + 1} · ${GATES[i].title}`);
+      room.stations[s.key] = g;
+    });
+    room.fish = svg('g', { opacity: 0 }, r);
+    svg('path', { d: 'M-14 -2c8-10 22-10 28 0c-6 10-20 10-28 0zM14 -2l10-7v14z', fill: '#ff8c42' }, room.fish);
+    svg('circle', { cx: -6, cy: -4, r: 1.8, fill: '#1d1029' }, room.fish);
+    room.laser = svg('g', { class: 'laser', opacity: 0 }, r);
+    room.cat = drawCat(r);
+    room.bubble = svg('g', { class: 'bubble-g', opacity: 0 }, r);
+    placeCat(60, 400);
+  }
+  // Original cat drawn from simple shapes. A masked, grey cat with red eyes plays the attacker.
+  function drawCat(r) {
+    const g = svg('g', { class: 'cat' }, r);
+    const body = svg('g', { class: 'cat-body' }, g);
+    svg('path', { class: 'tail', d: 'M-26 6c-16-4-20-22-8-28', fill: 'none', stroke: 'var(--cat,#f2a03d)', 'stroke-width': 6, 'stroke-linecap': 'round' }, body);
+    const legs = svg('g', { class: 'legs' }, body);
+    for (const x of [-16, -6, 8, 18]) svg('line', { x1: x, y1: 10, x2: x, y2: 24, stroke: 'var(--cat,#f2a03d)', 'stroke-width': 5, 'stroke-linecap': 'round' }, legs);
+    svg('ellipse', { cx: 0, cy: 4, rx: 28, ry: 15, fill: 'var(--cat,#f2a03d)' }, body);
+    svg('path', { d: 'M-8 -6c4 3 10 3 14 0', stroke: 'rgba(0,0,0,.15)', 'stroke-width': 3, fill: 'none' }, body);
+    const head = svg('g', { transform: 'translate(26 -10)' }, body);
+    svg('path', { d: 'M-12 -8l3 -14l9 9zM12 -8l-3 -14l-9 9z', fill: 'var(--cat,#f2a03d)' }, head);
+    svg('circle', { r: 14, fill: 'var(--cat,#f2a03d)' }, head);
+    room.mask = svg('rect', { x: -14, y: -7, width: 28, height: 8, rx: 4, fill: '#111', opacity: 0 }, head);
+    room.eyes = [svg('circle', { cx: -5, cy: -3, r: 2.4, fill: '#1d1029' }, head), svg('circle', { cx: 5, cy: -3, r: 2.4, fill: '#1d1029' }, head)];
+    svg('path', { d: 'M-2 3l2 2l2-2', fill: 'none', stroke: '#1d1029', 'stroke-width': 1.4 }, head);
+    for (const s of [-1, 1]) svg('path', { d: `M${s * 6} 4l${s * 12} -2M${s * 6} 6l${s * 12} 2`, stroke: 'rgba(0,0,0,.35)', 'stroke-width': 1 }, head);
+    room.legs = legs; room.body = body;
+    return g;
+  }
+  function placeCat(x, y, facing = 1) {
+    room.pos = { x, y };
+    room.cat.setAttribute('transform', `translate(${x} ${y}) scale(${facing} 1)`);
+  }
+  function setCatMood(bad) {
+    room.cat.style.setProperty('--cat', bad ? '#4b4458' : '#f2a03d');
+    room.mask.setAttribute('opacity', bad ? 1 : 0);
+    room.eyes.forEach(e => e.setAttribute('fill', bad ? '#ff4d6d' : '#1d1029'));
+  }
+  function walkTo(x, y, run) {
+    const from = { ...room.pos }, dist = Math.hypot(x - from.x, y - from.y);
+    if (dist < 2 || reduced) { placeCat(x, y); return Promise.resolve(); }
+    const facing = x >= from.x ? 1 : -1, duration = (500 + dist * 2.4) / room.speed;
+    room.legs.classList.add('walk');
+    return new Promise(resolve => {
+      const t0 = performance.now();
+      const frame = now => {
+        if (run !== room.run) return resolve();
+        const k = Math.min(1, (now - t0) / duration), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        placeCat(from.x + (x - from.x) * e, from.y + (y - from.y) * e - Math.abs(Math.sin(k * Math.PI * 6)) * 4, facing);
+        if (k < 1) return requestAnimationFrame(frame);
+        room.legs.classList.remove('walk'); placeCat(x, y, facing); resolve();
+      };
+      requestAnimationFrame(frame);
+    });
+  }
+  function say(x, y, code, line, bad) {
+    const b = room.bubble; b.innerHTML = ''; b.setAttribute('class', 'bubble-g' + (bad ? ' bad' : ''));
+    const shown = line.length > 46 ? line.slice(0, 45) + '…' : line;
+    const w = Math.max(180, Math.min(320, Math.max(code.length * 7.2, shown.length * 6.2) + 24));
+    const bx = Math.min(1000 - w - 8, Math.max(8, x - w / 2)), by = Math.max(8, y - 120);
+    svg('rect', { x: bx, y: by, width: w, height: 50, rx: 12 }, b);
+    text(b, { class: 'code', x: bx + 12, y: by + 20 }, code);
+    text(b, { x: bx + 12, y: by + 38 }, shown);
+    b.setAttribute('opacity', 1);
+  }
+  function laser(st, code) {
+    const L = room.laser; L.innerHTML = '';
+    for (const dx of [-62, 62]) svg('line', { x1: st.x + dx, y1: st.y - 44, x2: st.x + dx, y2: st.y + 70 }, L);
+    for (let i = 0; i < 4; i++) svg('line', { x1: st.x - 62, y1: st.y - 30 + i * 28, x2: st.x + 62, y2: st.y - 16 + i * 28, opacity: .7 }, L);
+    text(L, { x: st.x, y: st.y + 92, 'text-anchor': 'middle' }, 'BLOCKED · ' + code);
+    L.setAttribute('opacity', 1);
+    if (!reduced) L.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: .6 }, { opacity: 1 }], { duration: 600 });
+  }
+  function hearts(x, y) {
+    if (reduced) return;
+    for (let i = 0; i < 6; i++) {
+      const h = svg('path', { class: 'heart', d: 'M0 4l-6-6a4 4 0 0 1 6-5a4 4 0 0 1 6 5z' }, room.svg);
+      h.animate([{ opacity: 0, transform: `translate(${x + (i - 3) * 10}px,${y - 20}px)` }, { opacity: 1, offset: .3 }, { opacity: 0, transform: `translate(${x + (i - 3) * 14}px,${y - 90}px)` }],
+        { duration: 1600 + i * 120, easing: 'ease-out' }).onfinish = () => h.remove();
+    }
+  }
+  async function loadReplay(code) {
+    code = (code || '').trim(); if (!code) return;
+    stopReplay(); room.run++;
+    $('#room-title').textContent = 'Loading ' + code + '…';
+    const res = await fetch(`/api/lab/replay/${encodeURIComponent(code)}`, { headers: HEADERS });
+    if (!res.ok) { $('#room-title').textContent = res.status === 404 ? 'No order or lab run with that code on your account.' : res.status === 401 ? 'Sign in to replay your orders.' : 'Could not load that code.'; return; }
+    room.data = await res.json(); room.i = 0;
+    buildRoom();
+    // The masked cat plays any attack run (a lab code other than the valid V1 purchase) and any order with a blocked step.
+    const attack = /^LAB-/i.test(code) && !/valid|V1/.test(room.data.title || '');
+    setCatMood(attack || room.data.events.some(isBlocked));
+    $('#room-title').textContent = `${room.data.title} · ${room.data.outcome?.passed === false ? 'check' : 'behaved as expected'}`;
+    $('#timeline').innerHTML = room.data.events.map((e, i) => `<li data-i="${i}" class="${isBlocked(e) ? 'blocked' : ''}"><span class="t">${clockTime(e.at)}</span><b>${esc(e.reason_code)}</b><span>${esc(e.stage)} · ${esc(e.decision)}</span></li>`).join('') || '<li class="muted">No evidence rows for this code.</li>';
+    playReplay();
+  }
+  async function playReplay() {
+    if (!room.data) return;
+    const run = room.run;
+    room.playing = true; $('#rp-play').textContent = 'Pause';
+    while (room.playing && run === room.run && room.i < room.data.events.length) { await stepReplay(run); await sleep(600 / room.speed); }
+    if (run === room.run && room.i >= room.data.events.length) { room.playing = false; $('#rp-play').textContent = 'Replay again'; }
+  }
+  async function stepReplay(run = room.run) {
+    const e = room.data.events[room.i]; if (!e) return;
+    $$('#timeline li').forEach((li, i) => { li.classList.toggle('now', i === room.i); li.classList.toggle('done', i < room.i); });
+    $(`#timeline li[data-i="${room.i}"]`)?.scrollIntoView({ block: 'nearest' });
+    room.i++;
+    const gate = gateOf(e), st = gate && STATION[gate];
+    Object.values(room.stations).forEach(s => s.classList.remove('on'));
+    // The payment gate logs only refusals, so a settlement is shown passing through the vault first.
+    if (gate === 'settled' && !isBlocked(e)) {
+      const vault = STATION.payment;
+      room.stations.payment.classList.add('on'); await walkTo(vault.x - 10, vault.y + 56, run);
+      if (run !== room.run) return;
+      say(vault.x, vault.y, 'GATE_PASSED', 'Scope, amount, budget and token all match.', false);
+      room.stations.payment.classList.add('ok'); room.stations.payment.classList.remove('on');
+      await sleep(900 / room.speed);
+    }
+    if (st) { room.stations[gate].classList.add('on'); await walkTo(st.x - 10, st.y + 56, run); }
+    if (run !== room.run) return;
+    const bad = isBlocked(e), where = st || room.pos;
+    say(where.x, where.y + (st ? 0 : 40), e.reason_code, SAY[e.reason_code] || human(e.reason_code), bad);
+    if (st) room.stations[gate].classList.add(bad ? 'bad' : 'ok');
+    if (bad && st) { laser(st, e.reason_code); if (!reduced) room.body.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300, iterations: 2 }); }
+    else room.laser.setAttribute('opacity', 0);
+    if (gate === 'settled' && !bad) {
+      room.fish.setAttribute('transform', `translate(${st.x + 30} ${st.y + 40})`);
+      room.fish.setAttribute('opacity', 1);
+      if (!reduced) room.fish.animate([{ opacity: 0, transform: 'translateY(-30px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 600 });
+      hearts(st.x, st.y + 40);
+    }
+    await sleep(900 / room.speed);
+  }
+  function stopReplay() { room.playing = false; $('#rp-play').textContent = 'Play'; }
+  function renderChips() {
+    const last = state.feed?.lab.last || {};
+    const runs = Object.entries(last).filter(([, r]) => r.run_code).sort((a, b) => b[1].at - a[1].at).slice(0, 5);
+    const orders = [...new Set(state.events.filter(e => e.mine && e.checkout_id && e.stage === 'settlement').map(e => e.checkout_id))].slice(-3).reverse();
+    const html = runs.map(([id, r]) => `<button type="button" class="${r.passed ? 'ok' : 'bad'}" data-code="${esc(r.run_code)}" title="${id}">${id} · ${esc(r.run_code)}</button>`).join('')
+      + orders.map(c => `<button type="button" class="ok" data-code="${esc(c)}" title="Order ${esc(c)}">Order ${esc(c.slice(-6))}</button>`).join('');
+    const box = $('#replay-chips'); if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+  }
 
   // ------------------------------------------------------------ start
-  $$('.view-switch button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
-  $$('.filters button').forEach(b => b.addEventListener('click', () => {
-    state.filter = b.dataset.filter;
-    $$('.filters button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-    renderStream();
-  }));
+  $$('#view-switch button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+  $$('#scope-switch button').forEach(b => b.addEventListener('click', () => setScope(b.dataset.scope)));
+  $('#new-session').addEventListener('click', () => { state.since = state.feed?.server_time || Date.now() / 1000; sessionStorage.setItem('accenove-lab-since', state.since); setScope('session'); });
+  $$('.filters button').forEach(b => b.addEventListener('click', () => { state.filter = b.dataset.filter; $$('.filters button').forEach(x => x.setAttribute('aria-checked', String(x === b))); renderStream(); }));
   $('#run-all').addEventListener('click', runAll);
-  addEventListener('ghi:theme', () => state.feed && drawRate());
+  $('#replay-form').addEventListener('submit', e => { e.preventDefault(); loadReplay($('#replay-code').value); });
+  $('#replay-chips').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) { $('#replay-code').value = b.dataset.code; loadReplay(b.dataset.code); } });
+  $('#rp-play').addEventListener('click', () => {
+    if (!room.data) return;
+    if (room.playing) return stopReplay();
+    if (room.i >= room.data.events.length) return loadReplay(room.data.code);
+    playReplay();
+  });
+  $('#rp-step').addEventListener('click', () => { stopReplay(); if (room.data) stepReplay(); });
+  $('#rp-restart').addEventListener('click', () => room.data && loadReplay(room.data.code));
+  $('#timeline').addEventListener('click', e => { const li = e.target.closest('[data-i]'); if (li && room.data) { stopReplay(); room.run++; room.i = Number(li.dataset.i); stepReplay(); } });
+  $$('#rp-speed button').forEach(b => b.addEventListener('click', () => { room.speed = Number(b.dataset.speed); $$('#rp-speed button').forEach(x => x.setAttribute('aria-checked', String(x === b))); }));
+  document.addEventListener('ghi:theme', () => state.feed && drawRate());
   buildPipeline();
   new ResizeObserver(buildPipeline).observe($('.pipeline'));
+  buildRoom();
   setView(new URLSearchParams(location.search).get('view') || localStorage.getItem('accenove-lab-view') || 'lab', false);
-  fetch('/api/lab/scenarios', { headers: HEADERS }).then(r => r.json()).then(d => {
-    state.scenarios = d.scenarios;
-    renderScenarios();
-    poll(true);
-  }).catch(() => poll(true));
+  fetch('/api/lab/scenarios', { headers: HEADERS }).then(r => r.json()).then(d => { state.scenarios = d.scenarios; renderScenarios(); setScope(state.scope); }).catch(() => setScope(state.scope));
   setInterval(() => { if (state.feed && !document.hidden) drawRate(); }, 5000);
 })();

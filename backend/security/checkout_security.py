@@ -116,6 +116,10 @@ def connect(path):
     if 'channel' not in {c['name'] for c in db.execute('PRAGMA table_info(checkout_requests)')}:
         db.execute("ALTER TABLE checkout_requests ADD COLUMN channel TEXT NOT NULL DEFAULT 'agent'")
         db.commit()
+    # When an Accenove Lab test order was refunded to the wallet (NULL for real orders and unrefunded tests).
+    if 'reimbursed_at' not in {c['name'] for c in db.execute('PRAGMA table_info(payments)')}:
+        db.execute('ALTER TABLE payments ADD COLUMN reimbursed_at REAL')
+        db.commit()
     return db
 
 
@@ -171,7 +175,8 @@ def _priced_current_cart(db, row, stage, checkout_id=None):
 
 # ---------------------------------------------------------------- 1. checkout request
 
-CHANNELS = {'agent', 'manual'}
+# 'lab' marks an Accenove Lab test order. Only the server's lab runner can set it (see main.checkout_request).
+CHANNELS = {'agent', 'manual', 'lab'}
 
 
 def create_checkout(db, session_token, channel='agent'):
@@ -364,15 +369,40 @@ def recent_orders(db, session_token, limit=50):
     if row is None:
         raise CheckoutBlocked('NOT_SIGNED_IN', 401)
     reviewer = db.execute('SELECT username FROM reviewers WHERE customer_id = ?', (row['id'],)).fetchone()
-    orders = db.execute('SELECT p.id, p.checkout_id, p.amount_paise, p.created_at, c.cart_json, c.channel FROM payments p '
+    orders = db.execute('SELECT p.id, p.checkout_id, p.amount_paise, p.created_at, p.reimbursed_at, c.cart_json, c.channel FROM payments p '
                         'JOIN checkout_requests c ON c.id = p.checkout_id WHERE p.customer_id = ? '
                         'ORDER BY p.created_at DESC, p.id DESC LIMIT ?', (row['id'], limit)).fetchall()
     return {'username': reviewer['username'] if reviewer else None, 'balance_paise': row['balance_paise'],
             'spent_paise': row['spent_paise'], 'budget_paise': row['budget_paise'], 'auto_add': bool(row['auto_add']),
             'delivery': {'name': row['delivery_name'], 'address': row['delivery_address']},
             'orders': [{'payment_id': o['id'], 'checkout_id': o['checkout_id'], 'amount_paise': o['amount_paise'],
-                        'paid_at': o['created_at'], 'channel': o['channel'],
+                        'paid_at': o['created_at'], 'channel': o['channel'], 'reimbursed_at': o['reimbursed_at'],
                         'items': json.loads(o['cart_json'])['items']} for o in orders]}
+
+
+def reimburse_test_orders(db, session_token):
+    """Refund every unrefunded Accenove Lab test order of the signed-in customer to their simulated wallet.
+
+    Only orders created by the server's lab runner (channel 'lab') qualify; a customer cannot label a real
+    order as a test. The refund is atomic and each order can be refunded once."""
+    db.execute('BEGIN IMMEDIATE')
+    row = foundation.customer(db, session_token)
+    if row is None:
+        db.rollback()
+        raise CheckoutBlocked('NOT_SIGNED_IN', 401)
+    due = db.execute("SELECT p.id, p.amount_paise FROM payments p JOIN checkout_requests c ON c.id = p.checkout_id "
+                     "WHERE p.customer_id = ? AND c.channel = 'lab' AND p.reimbursed_at IS NULL", (row['id'],)).fetchall()
+    total = sum(r['amount_paise'] for r in due)
+    now = clock()
+    if due:
+        db.executemany('UPDATE payments SET reimbursed_at = ? WHERE id = ?', [(now, r['id']) for r in due])
+        db.execute('UPDATE customers SET balance_paise = balance_paise + ?, spent_paise = MAX(0, spent_paise - ?) WHERE id = ?',
+                   (total, total, row['id']))
+        audit(db, 'reimburse', 'recorded', 'TEST_ORDERS_REIMBURSED', row['id'], actor='customer',
+              amount_paise=total, orders=len(due))
+    db.commit()
+    return {'reimbursed_orders': len(due), 'amount_paise': total,
+            'balance_paise': foundation.customer(db, session_token)['balance_paise']}
 
 
 def all_events(db, limit=150):

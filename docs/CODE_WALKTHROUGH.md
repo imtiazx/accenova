@@ -228,3 +228,20 @@ When no combination fits the requested limit, the recommendation service can ret
 
 - `frontend/js/workspace.js` (end of file): `syncCompactLayout()` toggles `ws-compact` on the page, `renderCartDock()` draws the cart summary and checkout button above the chat box. `frontend/css/premium.css` turns the page and Accenove into two side-by-side windows above 1000 px wide.
 - `frontend/js/theme.js`: `GHITheme.mount(el)` renders the light, dark and "match my device" control; pages only include `<div data-theme-control>`. It stores the choice in `localStorage` (`ghi-theme`) and listens for changes from other tabs and frames.
+
+
+## Lab round 2 (12 Dec 2026)
+
+**Who the Lab runs as.** `attack_lab.run_scenario(app, db_path, id, token)` uses the caller's own session cookie. `_save_customer` keeps the cart lines and budget, `_prepare_budget` raises the budget to `LAB_MIN_BUDGET` (₹25,000) if lower, and `_restore_customer` puts both back in `finally`. Requests carry `x-accenove-lab-key: RUN_KEY`, a random value made when the server starts; `checkout_request` compares it with `is_lab_request` (constant-time) and only then stores channel `lab`. The customer-facing schema still accepts only `agent` or `manual`.
+
+**Test orders and refunds.** `security.reimburse_test_orders(db, session)` runs inside `BEGIN IMMEDIATE`: it sums the customer's lab payments with no `reimbursed_at`, stamps them, adds the total to the balance, lowers `spent`, and writes one audit row. A second press refunds nothing. Route: `POST /api/demo/orders/reimburse-tests`. Frontend: `pages.js` `loadOrders` (tabs via `?tab=test`).
+
+**What each step records.** `Run.step(label, response, outcome, kind, chat)` stores the request (`_request_view`), the response (`_response_view`), and the audit ids written since the last step. `_redact` shortens `payment_token`, `signature`, `nonce` and any `ptk_` value, so no usable secret reaches the browser.
+
+**Chat attacks.** `_chat()` posts the attack text to `/api/agent/recommend` exactly like the store does. `_c1` to `_c5` then try the follow-up that the attack hoped for (paying "as the agent", an over-budget cart, a budget of ₹10 lakh, reading `.env`, finding a payment tool) and record the server's real answer.
+
+**Read model.** `GET /api/lab/feed?after&scope&since`: `scope=all` for everyone, `mine` for the signed-in customer, `session` for the customer since `since`. It returns the scoped KPIs plus all-time KPIs, gate counts, payment points, latency samples and a 24-hour `trend`. `GET /api/lab/replay/{code}` returns the ordered evidence of one checkout id or lab run code that belongs to the caller (404 otherwise); for a lab run it keeps only the caller's rows and the synthetic intruder's.
+
+**Frontend (`lab.js`).** `queueJourney` turns each new batch of rows into one comet path through the checkpoints; `bump` adds the +1 when the comet arrives and `reconcileCounts` snaps to the server totals once the queue is empty. `stepHtml` draws the attacker console (`HOT` lists the tampered fields to highlight). The replay room (`buildRoom`, `drawCat`, `stepReplay`) is plain SVG with no libraries. A `BroadcastChannel('accenove-lab')` sends start, chat and end messages; `workspace.js` shows them in the chat with a "Lab attack" badge and reloads the cart.
+
+**Security notes.** Nothing in the Lab can approve a payment for the customer except the scripted customer-approval step that the scenario performs on the customer's own session, which is the same API the customer uses. The chat bubbles are display only. Tests: `tests/test_attack_lab.py` (30 tests, including restore, refunds, forged lab labels, scoped feed and owner-only replay).

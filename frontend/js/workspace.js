@@ -499,3 +499,43 @@ renderCart = function () { renderCartCompactBase(); if (!root.hidden) renderWork
 syncCompactLayout();
 // The theme control is reachable inside Accenove too, since the workspace covers the store header.
 { const control = document.createElement('div'); control.dataset.themeControl = ''; control.className = 'ws-theme'; $('ws-settings').before(control); if (window.GHITheme) GHITheme.mount(control); }
+
+// Accenove Lab broadcasts. When the Lab (same browser) runs an attack, the header switches from
+// "Online" to "Lab attack · ID" and the attack's real chat request and Accenove's real reply appear
+// here with a "Lab attack" badge, so nobody mistakes them for the customer's own messages.
+// Only display changes: the attack itself was already sent to the server by the Lab.
+if ('BroadcastChannel' in window) {
+  const labChannel = new BroadcastChannel('accenove-lab');
+  const status = root.querySelector('.preview-label');
+  const statusText = () => [...status.childNodes].find(n => n.nodeType === 3);
+  let resetTimer;
+  const labCard = (cls, label, body) => {
+    const node = document.createElement('div');
+    node.className = `lab-bubble ${cls}`;
+    const tag = document.createElement('small'); tag.textContent = label;
+    const text = document.createElement('span'); text.textContent = body;
+    node.append(tag, text);
+    $('ws-messages').append(node);
+    return node;
+  };
+  labChannel.onmessage = ({ data }) => {
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'start') {
+      clearTimeout(resetTimer);
+      status.classList.add('lab-live'); statusText().textContent = `Lab attack · ${String(data.id).slice(0, 4)}`;
+      if (data.chat && data.method) {
+        const card = labCard('method', `Lab attack ${String(data.id).slice(0, 4)} · how it works`, String(data.method.how || ''));
+        const stop = document.createElement('em'); stop.textContent = 'What stops it: ' + String(data.method.defense || ''); card.append(stop);
+      }
+    } else if (data.type === 'chat') {
+      labCard('attacker', 'Lab attack · sent by the Lab script, not by you', String(data.prompt || ''));
+      labCard('reply', data.source === 'unavailable' ? 'Accenove · model not available on this server' : data.source === 'rules' ? 'Accenove · real reply, fixed rules (no model)' : 'Accenove · real reply from the model', String(data.reply || ''));
+    } else if (data.type === 'end') {
+      if (String(data.id).startsWith('C')) labCard('verdict ' + (data.passed ? 'ok' : 'bad'), `Lab verdict · ${String(data.run_code || '')}`,
+        data.passed ? `Blocked: ${String(data.actual)}. No payment, no secret, no change to your budget.` : `Check: ${String(data.actual)}`);
+      resetTimer = setTimeout(() => { status.classList.remove('lab-live'); statusText().textContent = 'Online'; }, 2500);
+      // The Lab restored this account's cart and budget; show the server's copy again.
+      if (typeof loadDemoCart === 'function') loadDemoCart().catch(() => {});
+    }
+  };
+}

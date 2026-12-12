@@ -13,7 +13,7 @@ The OpenAI model proposes; deterministic backend code authorizes. The model sees
 | Storefront | `frontend/index.html`, `js/app.js` | Catalog browsing, manual cart, reviewer sign-in, wallet display |
 | Agent workspace | `frontend/js/workspace.js` | Chat, recommendations for review, preferences, activity |
 | Secure checkout panel | `frontend/js/checkout.js` | Shows the server-frozen cart, sends approve/reject, shows receipt; reports measured latency |
-| Operations control room | `frontend/ops.html`, `js/ops.js` | Read-only KPIs, agent feed, payments feed, exception queue |
+| Accenove Lab (replaces the operations room; `/ops` redirects) | `frontend/lab.html`, `js/lab.js` | Scoped KPIs, eight checkpoints, attacker console, evidence log, replay room; the `/api/ops/*` APIs remain |
 | API and orchestration | `backend/main.py` | Routes, local request guard, agent turn, audit logging of agent steps |
 | OpenAI intent | `backend/agent/` | Responses API call with a strict JSON schema; Pydantic validation |
 | Catalog tools | `backend/catalog/`, `backend/services/recommendation_service.py`, `shopping_session.py` | Search, rank, budget-fit combinations, follow-up context |

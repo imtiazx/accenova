@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Cookie, FastAPI, HTTPException, Response, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from openai import AsyncOpenAI, APIError, APITimeoutError, AuthenticationError, RateLimitError
 from typing import Literal
 from pydantic import BaseModel, Field
@@ -261,6 +261,10 @@ def checkout_request(request: Request, body: CheckoutStart | None = None,
                      accenove_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
     channel = body.channel if body else 'agent'
+    # Lab test orders are labelled only when the request carries the lab runner's in-memory key,
+    # which never leaves this process. Customers cannot mark a real order as a refundable test.
+    if attack_lab.is_lab_request(request.headers.get('x-accenove-lab-key')):
+        channel = 'lab'
     return run_secure(lambda db: security.create_checkout(db, accenove_demo, channel))
 
 
@@ -336,6 +340,13 @@ def demo_orders(request: Request, accenove_demo: str | None = Cookie(default=Non
     return run_secure(lambda db: security.recent_orders(db, accenove_demo))
 
 
+@app.post('/api/demo/orders/reimburse-tests')
+def demo_reimburse_tests(request: Request, accenove_demo: str | None = Cookie(default=None)):
+    """Refund the signed-in customer's Accenove Lab test orders to their simulated wallet."""
+    checkout_guard(request)
+    return run_secure(lambda db: security.reimburse_test_orders(db, accenove_demo))
+
+
 @app.get('/api/demo/orders/{payment_id}/invoice.pdf')
 def demo_invoice(payment_id: str, request: Request, accenove_demo: str | None = Cookie(default=None)):
     """Synthetic tax invoice for one of the signed-in customer's own orders, as a PDF.
@@ -381,24 +392,50 @@ def lab_scenarios(request: Request):
 
 
 @app.post('/api/lab/run/{scenario_id}')
-async def lab_run(scenario_id: str, request: Request):
-    """Run one attack (or the valid path) as real HTTP requests against this API, as a synthetic lab account."""
+async def lab_run(scenario_id: str, request: Request, accenove_demo: str | None = Cookie(default=None)):
+    """Run one attack (or the valid path) as real HTTP requests against this API, as the signed-in customer.
+    Successful test payments are real simulated payments labelled as test orders, refundable from Orders."""
     checkout_guard(request)
     if scenario_id not in attack_lab.SCENARIO_BY_ID:
         raise HTTPException(404, 'Unknown scenario')
-    return await attack_lab.run_scenario(app, CHECKOUT_DB, scenario_id)
+    if not accenove_demo or not attack_lab.signed_in(CHECKOUT_DB, accenove_demo):
+        raise HTTPException(401, 'Sign in to run the Lab')
+    return await attack_lab.run_scenario(app, CHECKOUT_DB, scenario_id, accenove_demo)
 
 
 @app.get('/api/lab/feed')
-def lab_feed(request: Request, after: int = 0):
-    """Everything the Lab draws, from stored evidence only: new events after a cursor, KPIs, gate counts and lab runs."""
+def lab_feed(request: Request, after: int = 0, scope: str = 'all', since: float = 0,
+             accenove_demo: str | None = Cookie(default=None)):
+    """Everything the Lab draws, from stored evidence only, for one scope:
+    'all' (every local customer), 'mine' (the signed-in customer) or 'session' (the signed-in customer since `since`)."""
     checkout_guard(request)
     with closing(security.connect(CHECKOUT_DB)) as db:
-        return {'events': attack_lab.events_after(db, max(0, after), 300 if after == 0 else 200),
-                'kpis': security.kpi_snapshot(db), 'lab': attack_lab.lab_stats(db), 'gates': attack_lab.gate_counts(db),
-                'payments': attack_lab.payment_points(db),
-                'latency_samples': attack_lab.latency_samples(db),
-                'server_time': time.time()}
+        row = foundation.customer(db, accenove_demo) if accenove_demo else None
+        me = row['id'] if row else None
+        owner = me if scope in ('mine', 'session') and me else None
+        start = since if scope == 'session' and owner else 0
+        return {'events': attack_lab.events_after(db, max(0, after), 300 if after == 0 else 200, me),
+                'scope': scope if owner or scope == 'all' else 'all', 'signed_in': bool(me),
+                'kpis': attack_lab.scoped_kpis(db, owner, start), 'all_time': attack_lab.scoped_kpis(db, owner, 0),
+                'lab': attack_lab.lab_stats(db, owner, start), 'lab_all_time': attack_lab.lab_stats(db, owner, 0),
+                'gates': attack_lab.gate_counts(db, owner, start),
+                'payments': attack_lab.payment_points(db, owner, start),
+                'latency_samples': attack_lab.latency_samples(db, owner, start),
+                'trend': attack_lab.trend(db, owner), 'server_time': time.time()}
+
+
+@app.get('/api/lab/replay/{code}')
+def lab_replay(code: str, request: Request, accenove_demo: str | None = Cookie(default=None)):
+    """Ordered evidence for one of the signed-in customer's own order codes or lab run codes."""
+    checkout_guard(request)
+    with closing(security.connect(CHECKOUT_DB)) as db:
+        row = foundation.customer(db, accenove_demo) if accenove_demo else None
+        if row is None:
+            raise HTTPException(401, 'Sign in to replay your orders')
+        found = attack_lab.replay(db, code[:40], row['id'])
+    if found is None:
+        raise HTTPException(404, 'No order or lab run with that code on your account')
+    return found
 
 
 @app.get("/lab")
@@ -662,16 +699,17 @@ def favicon() -> FileResponse:
 
 
 @app.get("/ops")
-def operations_page() -> FileResponse:
-    return FileResponse(ROOT / "frontend" / "ops.html", headers=NO_STORE)
+def operations_page() -> RedirectResponse:
+    """The old operations view was replaced by the Accenove Lab."""
+    return RedirectResponse('/lab', status_code=307)
 
 
 @app.get("/frontend/{folder}/{filename}")
 def frontend_file(folder: str, filename: str) -> FileResponse:
     """Serve only the public stylesheets and scripts used by the page."""
     allowed = {
-        "css": {"styles.css", "workspace.css", "ops.css", "product.css", "home.css", "premium.css", "lab.css"},
-        "js": {"app.js", "workspace.js", "checkout.js", "ops.js", "product.js", "profile.js", "home.js", "theme.js",
+        "css": {"styles.css", "workspace.css", "product.css", "home.css", "premium.css", "lab.css"},
+        "js": {"app.js", "workspace.js", "checkout.js", "product.js", "profile.js", "home.js", "theme.js",
                "visuals.js", "pages.js", "festive.js", "effects.js", "lab.js"},
         "img": {"accenove-logo.png"},
     }
