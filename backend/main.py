@@ -411,11 +411,14 @@ def lab_feed(request: Request, after: int = 0, scope: str = 'all', since: float 
     checkout_guard(request)
     with closing(security.connect(CHECKOUT_DB)) as db:
         row = foundation.customer(db, accenove_demo) if accenove_demo else None
-        me = row['id'] if row else None
-        owner = me if scope in ('mine', 'session') and me else None
+        if row is None:
+            # The Lab shows evidence and KPIs only to signed-in customers, like the rest of the store.
+            raise HTTPException(401, 'Sign in to open Accenove Lab')
+        me = row['id']
+        owner = me if scope in ('mine', 'session') else None
         start = since if scope == 'session' and owner else 0
         return {'events': attack_lab.events_after(db, max(0, after), 300 if after == 0 else 200, me),
-                'scope': scope if owner or scope == 'all' else 'all', 'signed_in': bool(me),
+                'scope': scope if owner or scope == 'all' else 'all', 'signed_in': True,
                 'kpis': attack_lab.scoped_kpis(db, owner, start), 'all_time': attack_lab.scoped_kpis(db, owner, 0),
                 'lab': attack_lab.lab_stats(db, owner, start), 'lab_all_time': attack_lab.lab_stats(db, owner, 0),
                 'gates': attack_lab.gate_counts(db, owner, start),

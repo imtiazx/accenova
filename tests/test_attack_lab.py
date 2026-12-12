@@ -138,3 +138,10 @@ def test_scoped_feed_and_replay_are_per_customer(client):
     stranger = TestClient(main.app, base_url='http://localhost')
     stranger.post('/api/demo/sign-in', headers=HEADERS, json={'username': 'someone_else', 'password': 'synthetic-pass', 'create_account': True})
     assert stranger.get(f"/api/lab/replay/{run['run_code']}", headers=HEADERS).status_code == 404
+
+
+def test_lab_feed_and_runs_need_sign_in(client):
+    stranger = TestClient(main.app, base_url='http://localhost')
+    assert stranger.get('/api/lab/feed', headers=HEADERS).status_code == 401
+    assert stranger.get('/api/lab/feed?scope=all', headers=HEADERS).status_code == 401
+    assert stranger.post('/api/lab/run/A1', headers=HEADERS).status_code == 401

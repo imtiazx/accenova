@@ -44,6 +44,17 @@
     { key: 'payment', title: 'Payment gate', sub: 'scope + budget', icon: 'M4 7h16v10H4zM4 11h16M8 15h3' },
     { key: 'settled', title: 'Settled', sub: 'atomic, once', icon: 'M5 12l4 4 10-10' },
   ];
+  // Plain-language help shown when hovering a checkpoint: what it does and why it matters.
+  const GATE_HELP = {
+    agent: ['Accenove reads your request and suggests products from the catalog.', 'It can only suggest. It has no way to pay, approve or set prices, so a tricked AI cannot spend your money.'],
+    cart: ['The server looks up every price itself and checks stock and your budget.', 'Prices sent by a browser, a script or the AI are ignored, so nobody can sneak in a lower price or a cart above budget.'],
+    checkout: ['The cart is frozen and fingerprinted: a hash of the items, prices and total.', 'Any change after this point, even one extra unit, no longer matches the fingerprint.'],
+    approval: ['You see the exact cart and total, and you press approve.', 'Only you can say yes. The agent and support staff have no approve button.'],
+    mandate: ['The server signs your approval with a secret key, tied to this cart, amount and shop.', 'A forged, edited or reused approval fails the signature check.'],
+    token: ['A one-time payment token is issued, valid for 5 minutes.', 'A stolen or replayed token is useless: it works once, for this checkout only.'],
+    payment: ['Just before paying, the server rechecks amount, shop, budget, cart and token together.', 'The last line of defence: if anything differs from what you approved, no money moves.'],
+    settled: ['The payment is recorded once, inside a database transaction.', 'Double clicks or parallel requests cannot charge you twice.'],
+  };
   const GATE_INDEX = Object.fromEntries(GATES.map((g, i) => [g.key, i]));
   const MANDATE_CODES = new Set(['MISSING_MANDATE', 'MANDATE_MALFORMED', 'INVALID_SIGNATURE', 'MANDATE_UNKNOWN', 'MANDATE_EXPIRED', 'MANDATE_REPLAY', 'IDENTITY_MISMATCH']);
   const TOKEN_CODES = new Set(['MISSING_TOKEN', 'INVALID_TOKEN', 'TOKEN_ALREADY_USED', 'TOKEN_EXPIRED']);
@@ -62,7 +73,7 @@
   const isBlocked = row => row.decision === 'blocked' || row.decision === 'failed';
   const inScope = e => state.scope === 'all' || (e.mine && (state.scope === 'mine' || e.at >= state.since));
 
-  // Wide: one row of eight. Narrow (split view): two rows that snake, so every checkpoint stays readable.
+  // Wide: one row of eight circles. Narrow (split view): two rows that snake, so every checkpoint stays readable.
   const pipe = { nodes: {}, layer: null, pts: {}, cols: 0, shown: {} };
   function buildPipeline() {
     const root = $('#pipeline');
@@ -70,45 +81,39 @@
     if (cols === pipe.cols) return;
     pipe.cols = cols;
     root.innerHTML = '';
-    const defs = svg('defs', {}, root);
-    const grad = svg('linearGradient', { id: 'wireGrad', x1: 0, x2: 1 }, defs);
-    svg('stop', { offset: '0', 'stop-color': '#a100ff' }, grad);
-    svg('stop', { offset: '1', 'stop-color': '#ff4fd8' }, grad);
-    const glow = svg('filter', { id: 'nodeGlow', x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs);
-    svg('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 6, result: 'b' }, glow);
-    const m = svg('feMerge', {}, glow); svg('feMergeNode', { in: 'b' }, m); svg('feMergeNode', { in: 'SourceGraphic' }, m);
-    const comet = svg('filter', { id: 'comet', x: '-2', y: '-2', width: '5', height: '5' }, defs);
-    svg('feGaussianBlur', { stdDeviation: 3.2 }, comet);
-
-    const W = cols === 8 ? 1200 : 620, rowH = 180, top = 80;
+    const W = cols === 8 ? 1200 : 620, rowH = 170, top = 58;
     const left = 70, right = W - 70, step = (right - left) / (cols - 1);
     GATES.forEach((g, i) => {
       const row = Math.floor(i / cols), col = i % cols;
       pipe.pts[g.key] = { x: left + (row % 2 ? cols - 1 - col : col) * step, y: top + row * rowH, i };
     });
-    const rows = Math.ceil(GATES.length / cols), H = top + (rows - 1) * rowH + 112;
+    const rows = Math.ceil(GATES.length / cols), H = top + (rows - 1) * rowH + 118;
     root.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const d = GATES.map((g, i) => `${i ? 'L' : 'M'}${pipe.pts[g.key].x} ${pipe.pts[g.key].y}`).join('');
     svg('path', { class: 'wire', d }, root);
-    svg('path', { class: 'wire-glow', d }, root);
     pipe.layer = svg('g', {}, root);
     GATES.forEach((g, i) => {
       const { x, y } = pipe.pts[g.key];
-      const node = svg('g', { class: 'node', transform: `translate(${x} ${y})` }, root);
-      svg('rect', { class: 'halo', x: -58, y: -44, width: 116, height: 88, rx: 24 }, node);
-      svg('rect', { class: 'box', x: -52, y: -38, width: 104, height: 76, rx: 18 }, node);
-      svg('circle', { class: 'num-bg', cx: -40, cy: -26, r: 9 }, node);
-      text(node, { class: 'num', x: -40, y: -22, 'text-anchor': 'middle' }, String(i + 1));
-      svg('path', { class: 'icon', d: g.icon, transform: 'translate(-12 -30)' }, node);
-      text(node, { class: 'title', 'text-anchor': 'middle', y: 14 }, g.title);
-      text(node, { class: 'sub', 'text-anchor': 'middle', y: 28 }, g.sub);
-      const ok = text(node, { class: 'count-ok', 'text-anchor': 'middle', x: -24, y: 64 }, '0');
-      text(node, { class: 'count-label', 'text-anchor': 'middle', x: -24, y: 77 }, 'passed');
-      const bad = text(node, { class: 'count-bad', 'text-anchor': 'middle', x: 24, y: 64 }, '0');
-      text(node, { class: 'count-label', 'text-anchor': 'middle', x: 24, y: 77 }, 'blocked');
-      for (const t of [ok, bad]) { t.style.transformBox = 'fill-box'; t.style.transformOrigin = 'center'; }
-      const tip = svg('title', {}, node); tip.textContent = g.title;
-      pipe.nodes[g.key] = { node, ok, bad, tip };
+      const node = svg('g', { class: 'node', transform: `translate(${x} ${y})`, tabindex: 0, role: 'img', 'aria-label': `${i + 1}. ${g.title}: ${GATE_HELP[g.key][0]}` }, root);
+      svg('circle', { class: 'box', r: 32 }, node);
+      svg('path', { class: 'icon', d: g.icon, transform: 'translate(-12 -12)' }, node);
+      svg('circle', { class: 'num-bg', cx: -24, cy: -24, r: 10 }, node);
+      text(node, { class: 'num', x: -24, y: -20.5, 'text-anchor': 'middle' }, String(i + 1));
+      text(node, { class: 'title', 'text-anchor': 'middle', y: 52 }, g.title);
+      text(node, { class: 'sub', 'text-anchor': 'middle', y: 66 }, g.sub);
+      const ok = text(node, { class: 'count-ok', 'text-anchor': 'middle', x: -20, y: 90 }, '0');
+      text(node, { class: 'count-label', 'text-anchor': 'middle', x: -20, y: 102 }, 'passed');
+      const bad = text(node, { class: 'count-bad', 'text-anchor': 'middle', x: 20, y: 90 }, '0');
+      text(node, { class: 'count-label', 'text-anchor': 'middle', x: 20, y: 102 }, 'blocked');
+      const show = ev => {
+        const t = gateTotals[g.key] || { ok: 0, bad: 0, reasons: {} };
+        const reasons = Object.entries(t.reasons).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, k]) => `${esc(c)} ${k}`).join(', ');
+        tip(ev, `<b>${i + 1} · ${g.title}</b>${GATE_HELP[g.key][0]}<br><span class="why">Why it matters: ${GATE_HELP[g.key][1]}</span><br><small>${t.ok} passed · ${t.bad} blocked${reasons ? ' (' + reasons + ')' : ''}${g.key === 'payment' ? '. Passes are counted from settled payments, because this check writes a row only when it refuses.' : ''}</small>`);
+      };
+      node.addEventListener('mouseenter', show); node.addEventListener('mousemove', show); node.addEventListener('mouseleave', hideTip);
+      node.addEventListener('focus', () => { const b = node.getBoundingClientRect(); show({ clientX: b.right, clientY: b.top }); });
+      node.addEventListener('blur', hideTip);
+      pipe.nodes[g.key] = { node, ok, bad };
     });
     for (const [key, v] of Object.entries(pipe.shown)) { pipe.nodes[key].ok.textContent = v.ok; pipe.nodes[key].bad.textContent = v.bad; }
   }
@@ -128,10 +133,6 @@
       if (gate === 'settled' && !isBlocked(r)) totals.payment.ok += r.n;
     }
     gateTotals = totals;
-    for (const g of GATES) {
-      const reasons = Object.entries(totals[g.key].reasons).sort((a, b) => b[1] - a[1]).map(([c, k]) => `${c} ${k}`).join(', ');
-      pipe.nodes[g.key].tip.textContent = `${g.title}: ${totals[g.key].ok} passed, ${totals[g.key].bad} blocked${reasons ? ' (' + reasons + ')' : ''}`;
-    }
     if (!journeys.length && !journeyRunning) reconcileCounts();
   }
   function reconcileCounts() {
@@ -148,10 +149,13 @@
     target.textContent = shown[kind];
     if (reduced) return;
     const { x, y } = pipe.pts[key];
-    const plus = text(pipe.layer, { class: 'plus', x: x + (kind === 'ok' ? -24 : 24), y: y + 48, 'text-anchor': 'middle', fill: kind === 'ok' ? 'var(--ok)' : 'var(--bad)' }, '+1');
-    plus.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(-4px)', offset: .25 }, { opacity: 0, transform: 'translateY(-18px)' }],
-      { duration: 1300, easing: 'ease-out' }).onfinish = () => plus.remove();
-    target.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+    const badge = svg('g', { class: 'plus ' + kind, transform: `translate(${x + 27} ${y - 27})` }, pipe.layer);
+    svg('circle', { r: 13 }, badge);
+    text(badge, { y: 4.5, 'text-anchor': 'middle' }, '+1');
+    badge.animate([{ opacity: 0, transform: `translate(${x + 27}px,${y - 20}px) scale(.4)` }, { opacity: 1, transform: `translate(${x + 27}px,${y - 27}px) scale(1.1)`, offset: .2 },
+      { opacity: 1, transform: `translate(${x + 27}px,${y - 27}px) scale(1)`, offset: .75 }, { opacity: 0, transform: `translate(${x + 27}px,${y - 34}px) scale(1)` }],
+      { duration: 1500, easing: 'ease-out' }).onfinish = () => badge.remove();
+    target.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
   }
 
   // A journey is one burst of related rows (one order or one attack). A single comet travels through
@@ -197,15 +201,15 @@
     if (reduced || document.hidden) { light(gate, kind); bump(gate, blocked ? 'bad' : 'ok'); return Promise.resolve(); }
     const color = blocked ? 'var(--bad)' : gate === 'agent' ? 'var(--agent)' : 'var(--ok)';
     const a = distanceTo(fromKey), b = distanceTo(gate), span = Math.max(1, b - a);
-    const trail = svg('path', { class: 'lit', stroke: color, opacity: .8 }, pipe.layer);
-    const blur = svg('circle', { r: 11, fill: color, filter: 'url(#comet)', opacity: .9 }, pipe.layer);
-    const core = svg('circle', { r: 4.5, fill: '#fff' }, pipe.layer);
+    const trail = svg('path', { class: 'lit', stroke: color, opacity: .7 }, pipe.layer);
+    const blur = svg('circle', { r: 6, fill: 'none', stroke: color, 'stroke-width': 2 }, pipe.layer);
+    const core = svg('circle', { r: 3, fill: color }, pipe.layer);
     const duration = 260 + span * 0.85;
     return new Promise(resolve => {
       const t0 = performance.now();
       const frame = now => {
         const k = Math.min(1, (now - t0) / duration), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-        const p = along(a + span * e), tail = along(Math.max(a, a + span * e - 120));
+        const p = along(a + span * e), tail = along(Math.max(a, a + span * e - 70));
         core.setAttribute('cx', p.x); core.setAttribute('cy', p.y); blur.setAttribute('cx', p.x); blur.setAttribute('cy', p.y);
         trail.setAttribute('d', `M${tail.x} ${tail.y}L${p.x} ${p.y}`);
         if (k < 1) return requestAnimationFrame(frame);
@@ -225,21 +229,18 @@
     clearTimeout(node._t); node._t = setTimeout(() => node.classList.remove('active', 'ok', 'bad', 'agent'), kind === 'bad' ? 1600 : 900);
   }
   function burst({ x, y }, code) {
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2, d = 30 + (i % 3) * 11;
-      const s = svg('circle', { r: 2.8, cx: x, cy: y, fill: 'var(--bad)' }, pipe.layer);
-      s.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px)`, opacity: 0 }],
-        { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => s.remove();
-    }
+    const c = svg('circle', { r: 32, cx: x, cy: y, fill: 'none', stroke: 'var(--bad)', 'stroke-width': 2 }, pipe.layer);
+    c.style.transformOrigin = `${x}px ${y}px`;
+    c.animate([{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 800, easing: 'ease-out' }).onfinish = () => c.remove();
     const tag = svg('g', { class: 'tag' }, pipe.layer);
     const w = Math.max(70, code.length * 6.4 + 16);
-    svg('rect', { x: x - w / 2, y: y - 74, width: w, height: 20, rx: 10 }, tag);
-    text(tag, { x, y: y - 60, 'text-anchor': 'middle' }, code);
+    svg('rect', { x: x - w / 2, y: y - 60, width: w, height: 20, rx: 10 }, tag);
+    text(tag, { x, y: y - 46, 'text-anchor': 'middle' }, code);
     tag.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)', offset: .12 }, { opacity: 1, offset: .82 }, { opacity: 0, transform: 'translateY(-6px)' }],
       { duration: 2400, easing: 'ease-out' }).onfinish = () => tag.remove();
   }
   function ring({ x, y }) {
-    const c = svg('circle', { r: 42, cx: x, cy: y, fill: 'none', stroke: 'var(--ok)', 'stroke-width': 2 }, pipe.layer);
+    const c = svg('circle', { r: 32, cx: x, cy: y, fill: 'none', stroke: 'var(--ok)', 'stroke-width': 2 }, pipe.layer);
     c.style.transformOrigin = `${x}px ${y}px`;
     c.animate([{ transform: 'scale(.9)', opacity: .9 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).onfinish = () => c.remove();
   }
@@ -458,6 +459,12 @@
     tipEl.style.top = Math.max(8, ev.clientY - tipEl.offsetHeight - 12) + 'px';
   }
   const hideTip = () => { tipEl.hidden = true; };
+  // Any element with data-tip explains itself on hover or keyboard focus.
+  document.addEventListener('mouseover', ev => { const el = ev.target.closest?.('[data-tip]'); if (el) tip(ev, `<b>${esc(el.dataset.tipTitle || '')}</b>${esc(el.dataset.tip)}`); });
+  document.addEventListener('mousemove', ev => { const el = ev.target.closest?.('[data-tip]'); if (el && !tipEl.hidden) tip(ev, tipEl.innerHTML); });
+  document.addEventListener('mouseout', ev => { if (ev.target.closest?.('[data-tip]') && !ev.relatedTarget?.closest?.('[data-tip]')) hideTip(); });
+  document.addEventListener('focusin', ev => { const el = ev.target.closest?.('[data-tip]'); if (el) { const b = el.getBoundingClientRect(); tip({ clientX: b.left, clientY: b.top }, `<b>${esc(el.dataset.tipTitle || '')}</b>${esc(el.dataset.tip)}`); } });
+  document.addEventListener('focusout', ev => { if (ev.target.closest?.('[data-tip]')) hideTip(); });
 
   // ------------------------------------------------------------ attack bench
   function renderScenarios() {
@@ -611,11 +618,19 @@
     try {
       const q = new URLSearchParams({ after: state.cursor, scope: state.scope, since: state.since || 0 });
       const res = await fetch(`/api/lab/feed?${q}`, { headers: HEADERS, cache: 'no-store' });
+      if (res.status === 401) {
+        // Signed out: nothing is shown or runnable. If the visitor was signed in a moment ago, start clean.
+        if (state.feed) return location.reload();
+        setLocked(true); state.failures = 0;
+        setLive('Sign in to use the Lab', 'off');
+        state.pollTimer = setTimeout(poll, 3000);   // notices a sign-in made in the store beside the Lab
+        return;
+      }
       if (!res.ok) throw new Error('HTTP ' + res.status);
+      setLocked(false);
       const feed = await res.json();
       state.failures = 0; state.feed = feed; state.feedAt = performance.now();
       if (!state.since) { state.since = feed.server_time; sessionStorage.setItem('accenove-lab-since', state.since); setScope(state.scope, false); }
-      $('#signin-banner').hidden = feed.signed_in;
       const fresh = feed.events;
       if (fresh.length) {
         state.cursor = fresh[fresh.length - 1].id;
@@ -623,10 +638,7 @@
         if (state.events.length > 4000) state.events = state.events.slice(-4000);
         if (!state.firstLoad) queueJourney(fresh.filter(inScope));
       }
-      const sessionRows = state.events.filter(e => e.mine && e.at >= state.since);
-      $('#s-events').textContent = sessionRows.length.toLocaleString('en-IN');
-      $('#s-blocked').textContent = sessionRows.filter(isBlocked).length.toLocaleString('en-IN');
-      $('#s-runs').textContent = sessionRows.filter(e => e.stage === 'lab').length.toLocaleString('en-IN');
+      renderScopeStats();
       renderGateCounts(feed.gates);
       renderKpis(feed);
       if (fresh.length || state.firstLoad) renderStream(state.firstLoad ? new Set() : new Set(fresh.map(e => e.id)));
@@ -647,14 +659,31 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
+  function setLocked(locked) {
+    if (document.body.classList.contains('locked') === locked) return;
+    document.body.classList.toggle('locked', locked);
+    $('#lock').hidden = !locked;
+    $$('.lockable').forEach(el => { el.inert = locked; el.setAttribute('aria-hidden', String(locked)); });
+    if (locked) $$('#s-events,#s-blocked,#s-runs').forEach(el => { el.textContent = '–'; });
+  }
+  // The three small figures follow the chosen scope, counted from the evidence rows loaded in this tab.
+  function renderScopeStats() {
+    const rows = state.events.filter(inScope);
+    $('#s-events').textContent = rows.length.toLocaleString('en-IN');
+    $('#s-blocked').textContent = rows.filter(isBlocked).length.toLocaleString('en-IN');
+    $('#s-runs').textContent = rows.filter(e => e.stage === 'lab').length.toLocaleString('en-IN');
+  }
+
   function setScope(scope, refresh = true) {
     state.scope = scope; localStorage.setItem('accenove-lab-scope', scope);
     $$('#scope-switch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.scope === scope)));
     $('#scope-note').textContent = {
-      session: `Your account since ${state.since ? clockTime(state.since) : 'you opened the Lab'}. Each KPI's "All time" line covers your whole account.`,
-      mine: 'Everything on your account. Small trend lines show the last 24 hours.',
-      all: 'Every account on this server. Small trend lines show the last 24 hours.' }[scope];
-    $('#new-session').hidden = scope !== 'session';
+      session: `Your account since ${state.since ? clockTime(state.since) : 'you opened the Lab'}.`,
+      mine: 'Everything on your account, all time.',
+      all: 'Every account on this server, all time.' }[scope];
+    // Kept in the layout in every scope (only hidden from view), so the card never changes size.
+    $('#new-session').classList.toggle('invisible', scope !== 'session');
+    $('#new-session').tabIndex = scope === 'session' ? 0 : -1;
     if (!refresh) return;
     state.firstLoad = true;   // redraw counters at the new totals without replaying old history
     renderStream();
@@ -701,122 +730,119 @@
   });
 
   // ------------------------------------------------------------ replay room
-  // The room replays stored evidence rows for one code, in order. The cat walks to the station each
-  // row belongs to; a blocked row trips a laser with the real reason code; a settlement earns the fish.
-  const ROOM = [
-    { key: 'agent', x: 110, y: 330, label: 'Agent desk' }, { key: 'cart', x: 235, y: 170, label: 'Cart shelf' },
-    { key: 'checkout', x: 360, y: 330, label: 'Checkout counter' }, { key: 'approval', x: 485, y: 170, label: 'Approval door' },
-    { key: 'mandate', x: 610, y: 330, label: 'Mandate seal' }, { key: 'token', x: 735, y: 170, label: 'Token dispenser' },
-    { key: 'payment', x: 860, y: 330, label: 'Payment vault' }, { key: 'settled', x: 900, y: 150, label: 'Fish bowl' },
-  ];
-  const STATION = Object.fromEntries(ROOM.map(s => [s.key, s]));
-  const SAY = { APPROVAL_REQUIRED: 'Cart frozen. Waiting for the customer.', CUSTOMER_APPROVED: 'The customer said yes to this exact cart.',
-    MANDATE_SIGNED: 'Mandate sealed with the server key.', TOKEN_ISSUED: 'One single-use token, valid 5 minutes.', PAYMENT_SETTLED: 'Paid once. Fish earned.',
-    CART_PRICED_BY_SERVER: 'Prices come from the catalog, not from me.', PROPOSAL_ONLY_NO_PAYMENT_AUTHORITY: 'I can suggest. I cannot pay.',
-    CUSTOMER_REJECTED: 'The customer said no.', INTENT_EXTRACTED: 'Understood the request.' };
-  const room = { svg: $('#room'), data: null, i: 0, playing: false, speed: 1, pos: { x: 60, y: 400 }, run: 0 };
+  // Replays the stored evidence rows of one code, in order. Eight circular stations sit on a ring;
+  // the cat walks the ring to the station each row belongs to. The centre shows the row's reason code.
+  // A blocked row rings the station red; a settled payment puts a fish in the centre.
+  const RING = { cx: 500, cy: 228, rx: 368, ry: 158 };
+  const ROOM_LABEL = { agent: 'Agent desk', cart: 'Cart shelf', checkout: 'Checkout counter', approval: 'Approval door',
+    mandate: 'Mandate seal', token: 'Token dispenser', payment: 'Payment vault', settled: 'Fish bowl' };
+  const angleOf = i => 180 + i * 45;   // start on the left, go clockwise over the top
+  const onRing = (deg, inset = 0) => { const a = deg * Math.PI / 180; return { x: RING.cx + (RING.rx - inset) * Math.cos(a), y: RING.cy + (RING.ry - inset) * Math.sin(a) }; };
+  const STATION = Object.fromEntries(GATES.map((g, i) => [g.key, { ...onRing(angleOf(i)), deg: angleOf(i), i }]));
+  const SAY = { APPROVAL_REQUIRED: 'Cart frozen. Waiting for the customer.', CUSTOMER_APPROVED: 'The customer approved this exact cart.',
+    MANDATE_SIGNED: 'Approval sealed with the server key.', TOKEN_ISSUED: 'One single-use token, valid 5 minutes.', PAYMENT_SETTLED: 'Paid once. Fish earned.',
+    CART_PRICED_BY_SERVER: 'Prices come from the catalog.', PROPOSAL_ONLY_NO_PAYMENT_AUTHORITY: 'The agent can suggest, not pay.',
+    CUSTOMER_REJECTED: 'The customer said no.', INTENT_EXTRACTED: 'Request understood.', GATE_PASSED: 'Amount, shop, budget and token all match.' };
+  const room = { svg: $('#room'), data: null, i: 0, playing: false, speed: 1, deg: 160, run: 0 };
   function buildRoom() {
     const r = room.svg; r.innerHTML = '';
-    const defs = svg('defs', {}, r);
-    const lg = svg('filter', { id: 'laserGlow', x: '-2', y: '-1', width: '5', height: '3' }, defs);
-    svg('feGaussianBlur', { stdDeviation: 2.5, result: 'b' }, lg);
-    const m = svg('feMerge', {}, lg); svg('feMergeNode', { in: 'b' }, m); svg('feMergeNode', { in: 'SourceGraphic' }, m);
-    svg('rect', { class: 'wall', x: 0, y: 0, width: 1000, height: 90 }, r);
-    svg('rect', { class: 'floor', x: 0, y: 90, width: 1000, height: 370 }, r);
-    for (let x = 0; x <= 1000; x += 50) svg('line', { class: 'tile', x1: x, y1: 90, x2: x, y2: 460 }, r);
-    for (let y = 90; y <= 460; y += 50) svg('line', { class: 'tile', x1: 0, y1: y, x2: 1000, y2: y }, r);
-    // a window with a moon and a rug, for a sense of place
-    svg('rect', { x: 40, y: 16, width: 130, height: 60, rx: 8, fill: 'color-mix(in srgb,var(--violet) 22%,var(--solid))', stroke: 'var(--line2)' }, r);
-    svg('line', { x1: 105, y1: 16, x2: 105, y2: 76, stroke: 'var(--line2)' }, r);
-    svg('circle', { cx: 140, cy: 36, r: 9, fill: '#ffe9a8', opacity: .9 }, r);
-    svg('ellipse', { cx: 500, cy: 420, rx: 420, ry: 26, fill: 'color-mix(in srgb,var(--violet) 8%,transparent)' }, r);
-    svg('path', { class: 'path', d: 'M60 400 ' + ROOM.map(s => `L${s.x} ${s.y + 52}`).join(' ') }, r);
+    svg('ellipse', { class: 'ring', cx: RING.cx, cy: RING.cy, rx: RING.rx, ry: RING.ry }, r);
+    room.trail = svg('path', { class: 'ring-trail', d: '' }, r);
     room.stations = {};
-    ROOM.forEach((s, i) => {
-      const g = svg('g', { class: 'station', transform: `translate(${s.x} ${s.y})` }, r);
-      svg('rect', { x: -56, y: -34, width: 112, height: 68, rx: 16 }, g);
-      svg('path', { class: 'icon', d: GATES[i].icon, transform: 'translate(-12 -26)' }, g);
-      text(g, { y: 14, 'text-anchor': 'middle' }, s.label);
-      text(g, { class: 'sub', y: 27, 'text-anchor': 'middle' }, `${i + 1} · ${GATES[i].title}`);
-      room.stations[s.key] = g;
+    GATES.forEach((g, i) => {
+      const st = STATION[g.key];
+      const el = svg('g', { class: 'station', transform: `translate(${st.x} ${st.y})` }, r);
+      svg('circle', { class: 'disc', r: 30 }, el);
+      svg('path', { class: 'icon', d: g.icon, transform: 'translate(-12 -12)' }, el);
+      svg('circle', { class: 'num-bg', cx: 21, cy: -21, r: 9 }, el);
+      text(el, { class: 'num', x: 21, y: -17.5, 'text-anchor': 'middle' }, String(i + 1));
+      // Side stations get their label outside the ring; the others above or below their circle.
+      const cos = Math.cos(st.deg * Math.PI / 180), below = st.y > RING.cy + 20;
+      if (Math.abs(cos) > 0.95) text(el, { class: 'label', x: cos < 0 ? -40 : 40, y: 4, 'text-anchor': cos < 0 ? 'end' : 'start' }, ROOM_LABEL[g.key]);
+      else text(el, { class: 'label', y: below ? 50 : -42, 'text-anchor': 'middle' }, ROOM_LABEL[g.key]);
+      room.stations[g.key] = el;
     });
-    room.fish = svg('g', { opacity: 0 }, r);
-    svg('path', { d: 'M-14 -2c8-10 22-10 28 0c-6 10-20 10-28 0zM14 -2l10-7v14z', fill: '#ff8c42' }, room.fish);
-    svg('circle', { cx: -6, cy: -4, r: 1.8, fill: '#1d1029' }, room.fish);
-    room.laser = svg('g', { class: 'laser', opacity: 0 }, r);
+    // Centre: the current step, in one place, large enough to read from across a room.
+    const core = svg('g', { class: 'core', transform: `translate(${RING.cx} ${RING.cy})` }, r);
+    svg('circle', { class: 'core-disc', r: 96 }, core);
+    room.step = text(core, { class: 'core-step', y: -44, 'text-anchor': 'middle' }, 'Ready');
+    room.code = text(core, { class: 'core-code', y: -12, 'text-anchor': 'middle' }, 'Paste a code');
+    room.line1 = text(core, { class: 'core-line', y: 14, 'text-anchor': 'middle' }, 'and press Replay');
+    room.line2 = text(core, { class: 'core-line', y: 32, 'text-anchor': 'middle' }, '');
+    room.fish = svg('g', { class: 'fish', transform: 'translate(0 62)', opacity: 0 }, core);
+    svg('path', { d: 'M-16 0c9-11 25-11 32 0c-7 11-23 11-32 0zM16 0l11-8v16z', fill: '#ff8c42' }, room.fish);
+    svg('circle', { cx: -7, cy: -2, r: 2, fill: '#1d1029' }, room.fish);
     room.cat = drawCat(r);
-    room.bubble = svg('g', { class: 'bubble-g', opacity: 0 }, r);
-    placeCat(60, 400);
+    room.deg = 160; placeCatAt(room.deg);
   }
-  // Original cat drawn from simple shapes. A masked, grey cat with red eyes plays the attacker.
+  // Original cat drawn from circles and simple strokes. A masked grey cat with red eyes plays the attacker.
   function drawCat(r) {
     const g = svg('g', { class: 'cat' }, r);
-    const body = svg('g', { class: 'cat-body' }, g);
-    svg('path', { class: 'tail', d: 'M-26 6c-16-4-20-22-8-28', fill: 'none', stroke: 'var(--cat,#f2a03d)', 'stroke-width': 6, 'stroke-linecap': 'round' }, body);
-    const legs = svg('g', { class: 'legs' }, body);
-    for (const x of [-16, -6, 8, 18]) svg('line', { x1: x, y1: 10, x2: x, y2: 24, stroke: 'var(--cat,#f2a03d)', 'stroke-width': 5, 'stroke-linecap': 'round' }, legs);
-    svg('ellipse', { cx: 0, cy: 4, rx: 28, ry: 15, fill: 'var(--cat,#f2a03d)' }, body);
-    svg('path', { d: 'M-8 -6c4 3 10 3 14 0', stroke: 'rgba(0,0,0,.15)', 'stroke-width': 3, fill: 'none' }, body);
-    const head = svg('g', { transform: 'translate(26 -10)' }, body);
-    svg('path', { d: 'M-12 -8l3 -14l9 9zM12 -8l-3 -14l-9 9z', fill: 'var(--cat,#f2a03d)' }, head);
-    svg('circle', { r: 14, fill: 'var(--cat,#f2a03d)' }, head);
-    room.mask = svg('rect', { x: -14, y: -7, width: 28, height: 8, rx: 4, fill: '#111', opacity: 0 }, head);
-    room.eyes = [svg('circle', { cx: -5, cy: -3, r: 2.4, fill: '#1d1029' }, head), svg('circle', { cx: 5, cy: -3, r: 2.4, fill: '#1d1029' }, head)];
-    svg('path', { d: 'M-2 3l2 2l2-2', fill: 'none', stroke: '#1d1029', 'stroke-width': 1.4 }, head);
-    for (const s of [-1, 1]) svg('path', { d: `M${s * 6} 4l${s * 12} -2M${s * 6} 6l${s * 12} 2`, stroke: 'rgba(0,0,0,.35)', 'stroke-width': 1 }, head);
-    room.legs = legs; room.body = body;
+    const body = svg('g', {}, g);
+    svg('path', { class: 'tail', d: 'M-16 4c-12-2-15-16-6-21', fill: 'none', stroke: 'var(--cat,#f2a03d)', 'stroke-width': 5, 'stroke-linecap': 'round' }, body);
+    svg('circle', { cx: 0, cy: 4, r: 15, fill: 'var(--cat,#f2a03d)' }, body);
+    const head = svg('g', { transform: 'translate(16 -10)' }, body);
+    svg('path', { d: 'M-10 -5l2-11 7 6zM10 -5l-2-11-7 6z', fill: 'var(--cat,#f2a03d)' }, head);
+    svg('circle', { r: 11, fill: 'var(--cat,#f2a03d)' }, head);
+    room.mask = svg('rect', { x: -11, y: -5, width: 22, height: 7, rx: 3.5, fill: '#111', opacity: 0 }, head);
+    room.eyes = [svg('circle', { cx: -4, cy: -2, r: 2, fill: '#1d1029' }, head), svg('circle', { cx: 4, cy: -2, r: 2, fill: '#1d1029' }, head)];
+    svg('path', { d: 'M-2 3l2 2 2-2', fill: 'none', stroke: '#1d1029', 'stroke-width': 1.2 }, head);
+    room.body = body;
     return g;
   }
-  function placeCat(x, y, facing = 1) {
-    room.pos = { x, y };
-    room.cat.setAttribute('transform', `translate(${x} ${y}) scale(${facing} 1)`);
+  function placeCatAt(deg) {
+    room.deg = deg;
+    const p = onRing(deg, 0), facing = Math.sin(deg * Math.PI / 180) > 0 ? -1 : 1;  // walking clockwise: right on top, left below
+    room.cat.setAttribute('transform', `translate(${p.x} ${p.y - 6}) scale(${facing} 1)`);
   }
   function setCatMood(bad) {
-    room.cat.style.setProperty('--cat', bad ? '#4b4458' : '#f2a03d');
+    room.cat.style.setProperty('--cat', bad ? '#5b546a' : '#f2a03d');
     room.mask.setAttribute('opacity', bad ? 1 : 0);
     room.eyes.forEach(e => e.setAttribute('fill', bad ? '#ff4d6d' : '#1d1029'));
   }
-  function walkTo(x, y, run) {
-    const from = { ...room.pos }, dist = Math.hypot(x - from.x, y - from.y);
-    if (dist < 2 || reduced) { placeCat(x, y); return Promise.resolve(); }
-    const facing = x >= from.x ? 1 : -1, duration = (500 + dist * 2.4) / room.speed;
-    room.legs.classList.add('walk');
+  // Walks clockwise along the ring to just before a station, drawing the travelled arc.
+  function walkTo(key, run) {
+    let target = STATION[key].deg - 14;
+    while (target < room.deg - 0.5) target += 360;
+    if (target - room.deg > 359) target -= 360;
+    const from = room.deg, span = target - from;
+    if (span < 1 || reduced) { placeCatAt(target); return Promise.resolve(); }
+    const duration = (450 + span * 9) / room.speed;
     return new Promise(resolve => {
       const t0 = performance.now();
       const frame = now => {
         if (run !== room.run) return resolve();
         const k = Math.min(1, (now - t0) / duration), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-        placeCat(from.x + (x - from.x) * e, from.y + (y - from.y) * e - Math.abs(Math.sin(k * Math.PI * 6)) * 4, facing);
+        placeCatAt(from + span * e);
         if (k < 1) return requestAnimationFrame(frame);
-        room.legs.classList.remove('walk'); placeCat(x, y, facing); resolve();
+        resolve();
       };
       requestAnimationFrame(frame);
     });
   }
-  function say(x, y, code, line, bad) {
-    const b = room.bubble; b.innerHTML = ''; b.setAttribute('class', 'bubble-g' + (bad ? ' bad' : ''));
-    const shown = line.length > 46 ? line.slice(0, 45) + '…' : line;
-    const w = Math.max(180, Math.min(320, Math.max(code.length * 7.2, shown.length * 6.2) + 24));
-    const bx = Math.min(1000 - w - 8, Math.max(8, x - w / 2)), by = Math.max(8, y - 120);
-    svg('rect', { x: bx, y: by, width: w, height: 50, rx: 12 }, b);
-    text(b, { class: 'code', x: bx + 12, y: by + 20 }, code);
-    text(b, { x: bx + 12, y: by + 38 }, shown);
-    b.setAttribute('opacity', 1);
+  function trailTo(key) {
+    const end = STATION[key].deg, pts = [];
+    for (let d = 180; d <= end; d += 5) { const p = onRing(d); pts.push(`${pts.length ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`); }
+    room.trail.setAttribute('d', pts.join(''));
   }
-  function laser(st, code) {
-    const L = room.laser; L.innerHTML = '';
-    for (const dx of [-62, 62]) svg('line', { x1: st.x + dx, y1: st.y - 44, x2: st.x + dx, y2: st.y + 70 }, L);
-    for (let i = 0; i < 4; i++) svg('line', { x1: st.x - 62, y1: st.y - 30 + i * 28, x2: st.x + 62, y2: st.y - 16 + i * 28, opacity: .7 }, L);
-    text(L, { x: st.x, y: st.y + 92, 'text-anchor': 'middle' }, 'BLOCKED · ' + code);
-    L.setAttribute('opacity', 1);
-    if (!reduced) L.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: .6 }, { opacity: 1 }], { duration: 600 });
+  function show(step, code, line, kind) {
+    room.step.textContent = step;
+    room.code.textContent = code;
+    room.code.setAttribute('class', 'core-code ' + kind);
+    const words = line.split(' '), first = [];
+    while (words.length && (first.join(' ') + ' ' + words[0]).length <= 26) first.push(words.shift());
+    room.line1.textContent = first.join(' ');
+    const rest = words.join(' ');
+    room.line2.textContent = rest.length > 28 ? rest.slice(0, 27) + '…' : rest;
   }
-  function hearts(x, y) {
-    if (reduced) return;
-    for (let i = 0; i < 6; i++) {
-      const h = svg('path', { class: 'heart', d: 'M0 4l-6-6a4 4 0 0 1 6-5a4 4 0 0 1 6 5z' }, room.svg);
-      h.animate([{ opacity: 0, transform: `translate(${x + (i - 3) * 10}px,${y - 20}px)` }, { opacity: 1, offset: .3 }, { opacity: 0, transform: `translate(${x + (i - 3) * 14}px,${y - 90}px)` }],
-        { duration: 1600 + i * 120, easing: 'ease-out' }).onfinish = () => h.remove();
+  function mark(key, kind) {
+    const el = room.stations[key];
+    el.classList.remove('on', 'ok', 'bad'); el.classList.add(kind);
+    if (kind === 'bad' && !reduced) {
+      const st = STATION[key];
+      const ring = svg('circle', { class: 'pulse', cx: st.x, cy: st.y, r: 30 }, room.svg);
+      ring.style.transformOrigin = `${st.x}px ${st.y}px`;
+      ring.animate([{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.8)', opacity: 0 }], { duration: 900, iterations: 2 }).onfinish = () => ring.remove();
     }
   }
   async function loadReplay(code) {
@@ -828,8 +854,9 @@
     room.data = await res.json(); room.i = 0;
     buildRoom();
     // The masked cat plays any attack run (a lab code other than the valid V1 purchase) and any order with a blocked step.
-    const attack = /^LAB-/i.test(code) && !/valid|V1/.test(room.data.title || '');
+    const attack = /^LAB-/i.test(code) && !/: V1$/.test(room.data.title || '');
     setCatMood(attack || room.data.events.some(isBlocked));
+    show('Step 0 of ' + room.data.events.length, room.data.code, attack ? 'An attacker is trying.' : 'An order begins.', '');
     $('#room-title').textContent = `${room.data.title} · ${room.data.outcome?.passed === false ? 'check' : 'behaved as expected'}`;
     $('#timeline').innerHTML = room.data.events.map((e, i) => `<li data-i="${i}" class="${isBlocked(e) ? 'blocked' : ''}"><span class="t">${clockTime(e.at)}</span><b>${esc(e.reason_code)}</b><span>${esc(e.stage)} · ${esc(e.decision)}</span></li>`).join('') || '<li class="muted">No evidence rows for this code.</li>';
     playReplay();
@@ -838,37 +865,29 @@
     if (!room.data) return;
     const run = room.run;
     room.playing = true; $('#rp-play').textContent = 'Pause';
-    while (room.playing && run === room.run && room.i < room.data.events.length) { await stepReplay(run); await sleep(600 / room.speed); }
+    while (room.playing && run === room.run && room.i < room.data.events.length) { await stepReplay(run); await sleep(500 / room.speed); }
     if (run === room.run && room.i >= room.data.events.length) { room.playing = false; $('#rp-play').textContent = 'Replay again'; }
   }
   async function stepReplay(run = room.run) {
     const e = room.data.events[room.i]; if (!e) return;
+    const n = room.data.events.length, label = `Step ${room.i + 1} of ${n}`;
     $$('#timeline li').forEach((li, i) => { li.classList.toggle('now', i === room.i); li.classList.toggle('done', i < room.i); });
     $(`#timeline li[data-i="${room.i}"]`)?.scrollIntoView({ block: 'nearest' });
     room.i++;
-    const gate = gateOf(e), st = gate && STATION[gate];
-    Object.values(room.stations).forEach(s => s.classList.remove('on'));
+    const gate = gateOf(e), bad = isBlocked(e);
     // The payment gate logs only refusals, so a settlement is shown passing through the vault first.
-    if (gate === 'settled' && !isBlocked(e)) {
-      const vault = STATION.payment;
-      room.stations.payment.classList.add('on'); await walkTo(vault.x - 10, vault.y + 56, run);
-      if (run !== room.run) return;
-      say(vault.x, vault.y, 'GATE_PASSED', 'Scope, amount, budget and token all match.', false);
-      room.stations.payment.classList.add('ok'); room.stations.payment.classList.remove('on');
-      await sleep(900 / room.speed);
-    }
-    if (st) { room.stations[gate].classList.add('on'); await walkTo(st.x - 10, st.y + 56, run); }
-    if (run !== room.run) return;
-    const bad = isBlocked(e), where = st || room.pos;
-    say(where.x, where.y + (st ? 0 : 40), e.reason_code, SAY[e.reason_code] || human(e.reason_code), bad);
-    if (st) room.stations[gate].classList.add(bad ? 'bad' : 'ok');
-    if (bad && st) { laser(st, e.reason_code); if (!reduced) room.body.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300, iterations: 2 }); }
-    else room.laser.setAttribute('opacity', 0);
     if (gate === 'settled' && !bad) {
-      room.fish.setAttribute('transform', `translate(${st.x + 30} ${st.y + 40})`);
+      room.stations.payment.classList.add('on'); await walkTo('payment', run);
+      if (run !== room.run) return;
+      trailTo('payment'); mark('payment', 'ok'); show(label, 'GATE_PASSED', SAY.GATE_PASSED, 'ok');
+      await sleep(800 / room.speed);
+    }
+    if (gate) { room.stations[gate].classList.add('on'); await walkTo(gate, run); if (run !== room.run) return; trailTo(gate); mark(gate, bad ? 'bad' : 'ok'); }
+    show(label, e.reason_code, SAY[e.reason_code] || human(e.reason_code), bad ? 'bad' : 'ok');
+    if (bad && !reduced) room.body.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 280, iterations: 2 });
+    if (gate === 'settled' && !bad) {
       room.fish.setAttribute('opacity', 1);
-      if (!reduced) room.fish.animate([{ opacity: 0, transform: 'translateY(-30px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 600 });
-      hearts(st.x, st.y + 40);
+      if (!reduced) room.fish.animate([{ opacity: 0, transform: 'translate(0px,80px) scale(.5)' }, { opacity: 1, transform: 'translate(0px,62px) scale(1)' }], { duration: 600, easing: 'ease-out' });
     }
     await sleep(900 / room.speed);
   }

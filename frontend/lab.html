@@ -48,16 +48,21 @@
           </div>
           <p class="scope-note" id="scope-note">Since you opened the Lab.</p>
           <dl class="session-stats">
-            <div><dt>Events</dt><dd id="s-events">0</dd></div>
-            <div><dt>Blocked</dt><dd id="s-blocked">0</dd></div>
-            <div><dt>Lab runs</dt><dd id="s-runs">0</dd></div>
+            <div tabindex="0" data-tip-title="Events" data-tip="Evidence rows in this view: every agent step, cart change, approval, refusal and payment, each stored with a reason code."><dt>Events</dt><dd id="s-events">–</dd></div>
+            <div tabindex="0" data-tip-title="Blocked" data-tip="Requests the server refused in this view. Each one is an attempt that moved no money, with the reason it was stopped."><dt>Blocked</dt><dd id="s-blocked">–</dd></div>
+            <div tabindex="0" data-tip-title="Lab runs" data-tip="Scenarios run from the Attack bench in this view, the valid purchase included. Each run stores one summary row with what was expected and what happened."><dt>Lab runs</dt><dd id="s-runs">–</dd></div>
           </dl>
           <button type="button" class="text-button" id="new-session">Start a new session</button>
         </div>
       </section>
-      <p class="signin-banner" id="signin-banner" hidden>Sign in in the store to run attacks on your own account. Until then the Lab shows all users' evidence, read only. <a href="/shop">Open the store</a></p>
+      <section class="lock" id="lock" hidden aria-labelledby="lock-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6zM12 15v2"/></svg>
+        <div><h2 id="lock-title">Sign in to open the Lab</h2>
+          <p>The Lab runs attacks on your own account and shows your evidence, so it needs you signed in. Sign in on the home page, or in the store beside the Lab; this page unlocks by itself.</p></div>
+        <a class="run-all" href="/">Sign in</a>
+      </section>
 
-      <section class="kpis" aria-label="Official KPIs">
+      <section class="lockable kpis" aria-label="Official KPIs">
         <article class="kpi" id="kpi-1">
           <header><span class="kpi-num">1</span><h2>Attacks blocked</h2></header>
           <div class="kpi-body">
@@ -99,13 +104,13 @@
         </article>
       </section>
 
-      <section class="card pipeline-card" aria-labelledby="pipe-title">
+      <section class="lockable card pipeline-card" aria-labelledby="pipe-title">
         <header class="card-head"><h2 id="pipe-title">The eight checkpoints, live</h2><p>An order travels left to right. Each checkpoint lights up as it handles a step; the counters show passed and blocked.</p>
           <ul class="legend inline"><li><i class="sw ok round"></i>Passed</li><li><i class="sw bad round"></i>Blocked here</li><li><i class="sw agent round"></i>Agent step</li></ul></header>
         <div class="pipeline"><svg id="pipeline" role="img" aria-label="Checkpoints with passed and blocked counts"></svg></div>
       </section>
 
-      <div class="bench">
+      <div class="lockable bench">
         <section class="card console" aria-labelledby="console-title">
           <header class="card-head"><h2 id="console-title">Attack bench</h2><p>21 scenarios. Each sends real requests as you; chat attacks talk to Accenove.</p>
             <div class="console-actions"><button type="button" class="run-all" id="run-all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>Run all</button>
@@ -135,7 +140,7 @@
         </section>
       </div>
 
-      <section class="analytics" aria-label="Analytics">
+      <section class="lockable analytics" aria-label="Analytics">
         <article class="card chart-card wide"><header class="card-head"><h2>Event rate</h2><p>Evidence rows per 15 seconds, last 10 minutes.</p></header><svg id="c-rate" viewBox="0 0 640 190" role="img" aria-label="Event rate over time"></svg>
           <ul class="legend inline"><li><i class="sw ok"></i>Allowed</li><li><i class="sw agent"></i>Agent step</li><li><i class="sw bad"></i>Blocked</li></ul></article>
         <article class="card chart-card"><header class="card-head"><h2>Why requests were stopped</h2><p>Blocked rows by reason.</p></header><div id="c-reasons" class="bars"></div></article>
@@ -145,7 +150,7 @@
           <ul class="legend inline"><li><i class="sw violet"></i>Checkout attack</li><li><i class="sw agent"></i>Chat attack</li><li><i class="sw mark"></i>p50 / p95</li></ul></article>
       </section>
 
-      <section class="card replay" id="replay" aria-labelledby="replay-title">
+      <section class="lockable card replay" id="replay" aria-labelledby="replay-title">
         <header class="card-head"><h2 id="replay-title">Replay room</h2><p>Paste an order code (from Orders or an invoice) or a lab run code. The cat walks through the real evidence of that order, one step at a time.</p></header>
         <form class="replay-form" id="replay-form">
           <label class="sr-only" for="replay-code">Order or lab run code</label>

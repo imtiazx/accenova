@@ -1,5 +1,13 @@
 # Progress
 
+## Lab round 3: sign-in lock, calmer visuals, hover help (12 Dec 2026)
+
+- **Fix (security):** signed-out visitors could open `/lab` and read all users' KPIs and evidence. `/api/lab/feed` now returns 401 without a signed-in session (runs and replays already did). Signed out, the Lab shows a "Sign in to open the Lab" panel and greys out every KPI, chart and control (made inert); it unlocks by itself after a sign-in in the store beside it.
+- **Checkpoints:** eight circles; the coloured glow sits only on the circle border and icon; +1 appears as a small circular badge on the checkpoint that changed; one small dot travels per order. Hovering or focusing a checkpoint explains what it does and why it matters, with its counts.
+- **Scope card:** same size in every scope ("Start a new session" keeps its place, only hidden). Events, Blocked and Lab runs follow the chosen scope and explain themselves on hover.
+- **Replay room:** a minimal ring of eight circular stations; the cat walks the ring, the travelled arc lights up, and the centre circle shows the step, reason code and a plain sentence. A blocked step rings its station red; a settled payment puts a fish in the centre.
+- **Checks:** new test `test_lab_feed_and_runs_need_sign_in`; see the project thread for this round's counts.
+
 ## Lab round 2: test orders, chat attacks, attacker console, replay room (12 Dec 2026)
 
 - **Runs as you:** Lab scenarios now run on the signed-in customer's own account. The cart and budget are saved first and put back afterwards (the budget is raised to at least ₹25,000 during a run so attacks reach the checkpoint they target). Only A7 ("another customer") uses a synthetic `lab_` intruder. Works for every signed-in account.
