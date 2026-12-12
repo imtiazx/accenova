@@ -1,5 +1,10 @@
 # Progress
 
+## Add from chat and RAI puzzle (12 Dec 2026)
+- "Add it to my cart" (typed or spoken) now adds the picks on screen instead of being treated as a new search, which archived them as "skipped". Naming a pick ("the Redragon one") adds only that pick; speech variants such as "red dragon" and "add to card" are matched. "Add a webcam to my cart" or anything with a negation still goes to the agent. It runs the same path as the Add button: server-priced cart, budget check, payment still needs approval.
+- Responsible AI cards are laid out symmetrically (4 on top, 3 centred below like interlocking bricks; 2+2+2+1 centred on tablets, one column on phones) and assemble like puzzle pieces the first time they scroll into view, with a one-time glow as each lands. Reduced motion shows them without animation.
+- Checks: full suite 346 passed; browser test of "I'm gonna add the red dragon in the card please" adding only the Redragon keyboard; screenshots of the puzzle mid-assembly, assembled, and at tablet width.
+
 ## Voice input (12 Dec 2026)
 - The chat microphone, built earlier but hidden, is now enabled: a mic icon beside Send, the browser's own permission prompt, a short start tone, live words in the chat box, auto-send after 10 seconds of quiet (or Enter or Send sooner), a stop tone, and a 90 second cap per turn.
 - Transcription is OpenAI live transcription (`gpt-live-transcribe`, overridable with `OPENAI_TRANSCRIBE_MODEL`) over WebRTC. `/api/voice/session` relays the browser's connection offer with the server's key, so no key or token reaches the browser; audio is not stored.

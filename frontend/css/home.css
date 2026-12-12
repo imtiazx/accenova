@@ -165,8 +165,24 @@ h1{font-size:clamp(3rem,6vw,5.6rem);line-height:.98;letter-spacing:-.045em}
 .rules b{font-size:1.05rem}
 .rules span{color:var(--muted)}
 /* Responsible AI: seven linked boxes, four then three on wide screens. */
-.rules.rai{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
-.rules.rai li{padding:0}
+/* Seven cards laid like interlocking bricks: four on top, three centred below, each lower card
+   bridging the gap between two upper ones, so the block is symmetric. */
+.rules.rai{grid-template-columns:repeat(8,minmax(0,1fr))}
+.rules.rai li{grid-column:span 2;padding:0;position:relative}
+.rules.rai li:nth-child(5){grid-column:2/span 2}
+@media (max-width:1080px){.rules.rai{grid-template-columns:repeat(4,minmax(0,1fr))}.rules.rai li:nth-child(5){grid-column:span 2}.rules.rai li:nth-child(7){grid-column:2/span 2}}
+@media (max-width:600px){.rules.rai{grid-template-columns:1fr}.rules.rai li,.rules.rai li:nth-child(5),.rules.rai li:nth-child(7){grid-column:auto}}
+/* Puzzle assembly on first scroll into view (home.js adds .puzzle, then .assembled). Pieces start a
+   little scattered and tilted, then snap into place one after another; each glows once as it lands.
+   Text is never blurred or scaled small, and with reduced motion the cards simply appear. */
+.rules.rai.puzzle li{opacity:0;transform:translate(var(--dx,0),var(--dy,0)) rotate(var(--r,0deg)) scale(.94);
+  transition:transform .85s cubic-bezier(.2,.9,.25,1.12) var(--delay,0s),opacity .45s ease var(--delay,0s)}
+.rules.rai.puzzle.assembled li{opacity:1;transform:none}
+.rules.rai.puzzle.assembled li::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+  border:1px solid var(--accent);box-shadow:0 0 22px -4px color-mix(in srgb,var(--accent) 60%,transparent);opacity:0;
+  animation:rai-snap .9s ease-out calc(var(--delay,0s) + .62s) both}
+@keyframes rai-snap{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.rules.rai.puzzle li{opacity:1;transform:none;transition:none}.rules.rai.puzzle.assembled li::after{animation:none}}
 .rules.rai a{display:grid;gap:6px;align-content:start;height:100%;padding:20px 22px;border-radius:inherit;color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
 .rules.rai li:hover{border-color:var(--accent)}
 .rules.rai a:hover{transform:translateY(-2px)}

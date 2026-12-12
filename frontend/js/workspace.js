@@ -289,7 +289,38 @@ async function submitShopping(message){
     notice.classList.remove('typing');notice.textContent=error.status===502?error.message:error.status===503?'My AI connection is not set up on this server yet, so I can only answer simple questions. Ask the team to restart the server with the OpenAI key and model set.':error.status===429?'You are sending requests faster than I can shop. Give me a few seconds and try again.':'I\'m having trouble reaching the shopping service right now. Please try again in a moment.';
     eventLog('Request failed',error.message,'request_failed','agent');}
 }
-$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;closeBudgetChoices();closeAgentChoices();archiveRecommendations(ws.recommendationsLocked?'Added to cart':'Cancelled');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=withContext(message);ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
+// "Add it to my cart", typed or spoken, acts on the picks on screen instead of starting a new search.
+// It is the customer's own instruction, so it does what the "Add to cart" button does: the server still
+// prices the cart and checks the budget, and payment still needs approval. Naming a pick ("the Redragon
+// one") adds just that pick. Speech often splits or doubles letters ("red dragon", "add to card"), so
+// names are compared without spaces and with repeated letters collapsed.
+const squash=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/(.)\1+/g,'$1');
+const ADD_VERB=/\b(add|put|include|take|buy|get|grab)\b|\bi'?ll take\b/;
+const ADD_PRONOUN=/\b(it|them|these|this|those|that|both|all|one|ones)\b/;
+const ADD_PLACE=/\b(cart|card|carts|bag|basket)\b/, NEW_THING=/\b(a|an|some|\d+)\b/;
+const NOT_ADD=/\b(don'?t|do not|not|no|never ?mind|cancel|remove|without|instead|cheaper|another|other|different|more)\b/;
+function addFromMessage(message){
+  if(!ws.recommendations.length||ws.recommendationsLocked)return false;
+  const text=message.toLowerCase();
+  if(!ADD_VERB.test(text)||NOT_ADD.test(text))return false;
+  const said=squash(message);
+  const named=ws.recommendations.filter(r=>{const p=byId(r.id);if(!p)return false;
+    return [p.brand,...String(p.title).split(/\s+/).filter(w=>w.length>=4)].some(w=>squash(w).length>=4&&said.includes(squash(w)));});
+  // Without a named pick, "add it" or "add to cart" means the picks shown; "add a webcam to my cart"
+  // asks for something new, so it goes to the agent as a request.
+  if(!named.length&&!ADD_PRONOUN.test(text)&&!(ADD_PLACE.test(text)&&!NEW_THING.test(text)))return false;
+  if(named.length)ws.recommendations.forEach(r=>r.selected=named.includes(r));
+  const picked=ws.recommendations.filter(r=>r.selected);
+  if(!picked.length)return false;
+  const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);
+  const titles=picked.map(r=>byId(r.id).title);
+  addRecommendations();
+  // addRecommendations leaves the picks on screen when stock or the budget stops it, and explains why.
+  if(!ws.recommendations.length)chatNote(`Done. Added ${titles.join(' and ')} to your cart. Review it and approve when you're ready to pay.`);
+  eventLog('Added from chat','The customer asked in chat to add the picks shown.',null);
+  return true;
+}
+$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;if(addFromMessage(message)){input.value='';return;}closeBudgetChoices();closeAgentChoices();archiveRecommendations(ws.recommendationsLocked?'Added to cart':'Cancelled');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=withContext(message);ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
 root.addEventListener('click',e=>{if(e.target.closest('#ws-cancel-selected')){archiveRecommendations('Cancelled');renderWorkspace();}});
 $('ws-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ws-form').requestSubmit();}});
 // Synchronize collapsed panel state, restoration controls and the active responsive tab.
