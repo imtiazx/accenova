@@ -205,8 +205,6 @@ def update_session(previous, intent, message, cart):
     return state
 
 
-SCORE_FIELDS = {"best_value": "value_score", "premium_quality": "premium_score",
-                "highest_rated": "adjusted_rating", "maximum_savings": "discount_pct"}
 RANKING_RULES = {
     "best_value": "Highest catalog value score first (0 to 100, higher is better), then larger rupee savings.",
     "premium_quality": "Highest catalog premium score first (0 to 100), then higher adjusted rating.",

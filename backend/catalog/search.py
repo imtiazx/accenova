@@ -61,6 +61,15 @@ def query_tokens(text):
     return tokens(text) - FILLER_WORDS
 
 
+# Words for where or why a product is used. "keyboard for work" should still find keyboards
+# when no keyboard mentions work, so they are dropped if keeping them finds nothing.
+CONTEXT_WORDS = {"work", "office", "school", "college", "study", "travel", "desk"}
+# Some product words have a specialised sense: a "keyboard" can be a computer keyboard or a
+# musical one. The catalog marks the specialised sense in the product's own type ("Portable
+# musical keyboard"), and such products are offered only when the customer asks for that sense
+# or nothing else matches.
+SPECIALISED_SENSES = {"musical": {"music", "musical", "piano", "instrument", "synthesizer", "synth"}}
+
 SEARCH_FIELDS = ("title", "description", "features", "brand", "keywords", "category")
 
 
@@ -77,6 +86,24 @@ def search_products(products, query, category=None):
     words = query_tokens(query)
     if not words:
         return []
+    exact, near = _match(products, words, category)
+    if not exact and words & CONTEXT_WORDS and words - CONTEXT_WORDS:
+        exact, near = _match(products, words - CONTEXT_WORDS, category)
+    return _prefer_requested_sense(exact, words) or near
+
+
+def _prefer_requested_sense(matches, words):
+    """Drop specialised-sense products (musical keyboards) unless the query asks for that sense."""
+    for marker, sense_words in SPECIALISED_SENSES.items():
+        if words & sense_words:
+            continue
+        general = [(p, r) for p, r in matches if marker not in tokens(p.get("features", ""))]
+        if general:
+            matches = general
+    return matches
+
+
+def _match(products, words, category):
     exact, near = [], []
     need = max(1, math.ceil(len(words) * 0.6))
     for product in products:
@@ -88,7 +115,7 @@ def search_products(products, query, category=None):
             exact.append((product, 2 + len(words & tokens(product.get("title", "")))))
         elif len(words) >= 2 and len(hits) >= need:
             near.append((product, 1))
-    return exact or near
+    return exact, near
 
 
 def infer_category(text, categories):

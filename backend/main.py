@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from pydantic import ValidationError
 
 from backend.config import settings
+from backend.catalog.guide import model_catalog_map
 from backend.agent.shopping_agent import INSTRUCTIONS, CHAT_INSTRUCTIONS, response_format, validate_intent
 from backend.services.agent_replies import precheck
 from backend.catalog.repository import load_catalog
@@ -500,7 +501,11 @@ async def call_model(body, response, accenove_session, intent):
         session["requests"] += 1
         try:
             async with AsyncOpenAI(api_key=config["api_key"], timeout=config["timeout"], max_retries=0) as client:
-                options = {"instructions": INSTRUCTIONS, "text": response_format()} if intent else {"instructions": CHAT_INSTRUCTIONS}
+                # The catalog map (types only, built from the catalog file) keeps the model's wording
+                # grounded in what the store sells; products, prices and stock stay server-side.
+                grounding = "\n\n" + model_catalog_map()
+                options = ({"instructions": INSTRUCTIONS + grounding, "text": response_format()} if intent
+                           else {"instructions": CHAT_INSTRUCTIONS + grounding})
                 model_input = body.message
                 if intent and session.get("shopping"):
                     model_input = json.dumps({"previous_shopping_context": session["shopping"], "latest_message": body.message}, ensure_ascii=True)

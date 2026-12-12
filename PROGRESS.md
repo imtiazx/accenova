@@ -1,5 +1,14 @@
 # Progress
 
+## Catalog audit and agent grounding (12 Dec 2026)
+
+- **Reported bug:** "a keyboard and mouse for work" picked the Yamaha PSR-E373 musical keyboard. Its type was just "Portable keyboard", so it matched every keyboard search, and as a "premium" product it won premium-quality ranking.
+- **Catalog audit** (`scripts/audit_catalog.py`, report in `docs/CATALOG_AUDIT.md`): every one of the 250 products was checked. The arithmetic (discount, savings, adjusted rating, search price phrases) was already correct. 60 primary corrections: musical keyboard and Christmas bauble wording; 29 token ₹1 "discounts" (MRP set to the sale price, no longer tagged "sale offer"); 27 quality tiers that followed row position instead of the product (now ordered by price inside each category, same number of budget, standard and premium per category). Scores and search phrases were recomputed with the workbook formulas. The Excel file (local only, gitignored) was updated cell by cell with formulas and styles kept; a check found 0 differences from the JSON. Product IDs, sale prices, ratings and stock are unchanged.
+- **Search:** a word with a specialised sense ("keyboard" vs "musical keyboard") returns the everyday kind unless the customer asks for music; "keyboard for work", "mouse for office" and similar now drop the usage word if nothing mentions it.
+- **Grounding:** `backend/catalog/guide.py` builds a catalog map (categories and product types, no products, prices or stock) from the catalog file and appends it to the model's instructions, with a rule to say when the store does not sell something. `docs/catalog/` holds one generated page per category for people.
+- **Cleanup:** removed the unused `SCORE_FIELDS` constant. Further file deletions are proposed to the team, not done.
+- **Checks:** 304 tests pass (16 new in `tests/test_catalog_audit.py`, including the reported request for all four preferences); attack suite 25 of 25; `node --check` on all scripts.
+
 ## Fix: random "I didn't quite catch that" replies (12 Dec 2026)
 
 - **Cause:** the model's JSON shape is enforced by the API, but our local range checks rejected harmless values, and any rejection showed one fixed reply with a running-shoes example. "Free" made the model return a budget of 0 (below the minimum of 1); a quantity of 0 or over 20, an empty query, or no items without a question did the same.

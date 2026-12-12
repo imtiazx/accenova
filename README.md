@@ -43,6 +43,8 @@ Optional settings are listed in `.env.example` (placeholders only; it is documen
 ```powershell
 .\.venv\Scripts\python -m pytest                              # all offline tests, no API calls
 .\.venv\Scripts\python scripts\run_attack_suite.py            # A1-A15 attack suite -> evidence\ATTACK_RESULTS.md
+.\.venv\Scripts\python scripts\audit_catalog.py             # catalog consistency check; fixes JSON + Excel, writes docs\CATALOG_AUDIT.md
+.\.venv\Scripts\python scripts\build_catalog_guides.py      # regenerate docs\catalog\ after a catalog change
 .\.venv\Scripts\python scripts\measure_agent_latency.py --runs 20   # live, billable -> evidence\LATENCY_RESULTS.md
 ```
 
@@ -64,7 +66,7 @@ The agent has no route to steps 3 to 5. Support staff see everything on `/ops` b
 backend/
   main.py                       FastAPI app: routes, request guard, agent orchestration, static files
   agent/                        OpenAI intent schema and instructions (model output is untrusted)
-  catalog/                      catalog loading, keyword search, ranking heuristics
+  catalog/                      catalog loading, keyword search, ranking heuristics, model catalog map (guide.py)
   services/                     recommendations, shopping context, wallet and server cart
   security/checkout_security.py approvals, mandates, tokens, settlement, audit events, KPI queries
 frontend/
@@ -73,7 +75,8 @@ frontend/
   js/checkout.js                secure checkout panel (approve / reject / receipt), latency reporting
   ops.html, js/ops.js           operations control room
 data/Accenove_products_v3.json  synthetic catalog (250 products, 10 categories)
-scripts/                        attack suite and latency measurement
+scripts/                        attack suite, latency measurement, catalog audit and catalog guides
+docs/catalog/                   one generated reference page per catalog category
 tests/                          offline pytest suite (attacks, checkout, agent, catalog)
 evidence/                       generated results
 docs/                           architecture, security spec, walkthrough, submission notes

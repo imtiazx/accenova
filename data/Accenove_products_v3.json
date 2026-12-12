@@ -112,7 +112,7 @@
       "rating": 4.3,
       "verified_rating_count": 10844,
       "stock_quantity": 26,
-      "quality_tier": "budget",
+      "quality_tier": "standard",
       "keywords": "apple 20w usb-c power adapter | apple 20w usb c power adapter | apple | usb-c wall charger | smartphones & accessories | charging brick | wall plug | iphone charger | type c adapter",
       "image_path": "images/GHI-01-005.jpg",
       "image_available": false,
@@ -120,8 +120,8 @@
       "savings_inr": 301,
       "adjusted_rating": 4.2973,
       "value_score": 64.68,
-      "premium_score": 34.38,
-      "search_text": "apple 20w usb-c power adapter | apple 20w usb-c power adapter - usb-c wall charger. | usb-c wall charger | smartphones & accessories | apple | charging brick | wall plug | iphone charger | type c adapter | budget tier | in stock available to buy | price 1699 inr | rs 1,699 | ₹1,699 | within 2000 rupees | up to 2000 inr | under 2000 rupees | within 2k | under 2k | 15.05% off | save 301 rupees | discounted product | sale offer | rating 4.3 out of 5 | product id ghi-01-005"
+      "premium_score": 64.38,
+      "search_text": "apple 20w usb-c power adapter | apple 20w usb-c power adapter - usb-c wall charger. | usb-c wall charger | smartphones & accessories | apple | charging brick | wall plug | iphone charger | type c adapter | standard tier | in stock available to buy | price 1699 inr | rs 1,699 | ₹1,699 | within 2000 rupees | up to 2000 inr | under 2000 rupees | within 2k | under 2k | 15.05% off | save 301 rupees | discounted product | sale offer | rating 4.3 out of 5 | product id ghi-01-005"
     },
     {
       "product_id": "GHI-01-006",
@@ -232,7 +232,7 @@
       "rating": 4.0,
       "verified_rating_count": 250,
       "stock_quantity": 72,
-      "quality_tier": "standard",
+      "quality_tier": "budget",
       "keywords": "portronics clamp m2 | portronics | phone holder | smartphones & accessories | mobile stand | phone mount | desk holder",
       "image_path": "images/GHI-01-010.jpg",
       "image_available": false,
@@ -240,8 +240,8 @@
       "savings_inr": 131,
       "adjusted_rating": 4.0,
       "value_score": 65.14,
-      "premium_score": 62.0,
-      "search_text": "portronics clamp m2 | portronics clamp m2 - phone holder. | phone holder | smartphones & accessories | portronics | mobile stand | phone mount | desk holder | standard tier | in stock available to buy | price 299 inr | rs 299 | ₹299 | within 500 rupees | up to 500 inr | under 500 rupees | low cost | affordable small purchase | 30.47% off | save 131 rupees | discounted product | sale offer | rating 4.0 out of 5 | product id ghi-01-010"
+      "premium_score": 32.0,
+      "search_text": "portronics clamp m2 | portronics clamp m2 - phone holder. | phone holder | smartphones & accessories | portronics | mobile stand | phone mount | desk holder | budget tier | in stock available to buy | price 299 inr | rs 299 | ₹299 | within 500 rupees | up to 500 inr | under 500 rupees | low cost | affordable small purchase | 30.47% off | save 131 rupees | discounted product | sale offer | rating 4.0 out of 5 | product id ghi-01-010"
     },
     {
       "product_id": "GHI-01-011",
@@ -299,7 +299,7 @@
       "description": "Redmi Note 14 5G - 5G Android smartphone.",
       "features": "5G Android smartphone",
       "brand": "Redmi",
-      "mrp_inr": 16000,
+      "mrp_inr": 15999,
       "sale_price_inr": 15999,
       "rating": 4.4,
       "verified_rating_count": 10305,
@@ -308,12 +308,12 @@
       "keywords": "redmi note 14 5g | redmi | 5g android smartphone | smartphones & accessories | mobile | cellphone | 5g mobile | android phone",
       "image_path": "images/GHI-01-013.jpg",
       "image_available": false,
-      "discount_pct": 0.01,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.3962,
       "value_score": 61.55,
       "premium_score": 65.17,
-      "search_text": "redmi note 14 5g | redmi note 14 5g - 5g android smartphone. | 5g android smartphone | smartphones & accessories | redmi | mobile | cellphone | 5g mobile | android phone | standard tier | in stock available to buy | price 15999 inr | rs 15,999 | ₹15,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | 0.01% off | save 1 rupees | discounted product | sale offer | rating 4.4 out of 5 | product id ghi-01-013"
+      "search_text": "redmi note 14 5g | redmi note 14 5g - 5g android smartphone. | 5g android smartphone | smartphones & accessories | redmi | mobile | cellphone | 5g mobile | android phone | standard tier | in stock available to buy | price 15999 inr | rs 15,999 | ₹15,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | rating 4.4 out of 5 | product id ghi-01-013"
     },
     {
       "product_id": "GHI-01-014",
@@ -472,7 +472,7 @@
       "rating": 4.5,
       "verified_rating_count": 4598,
       "stock_quantity": 195,
-      "quality_tier": "standard",
+      "quality_tier": "premium",
       "keywords": "apple iphone 15 128gb | apple | ios smartphone | smartphones & accessories | apple mobile | ios phone | 128 gb | iphone",
       "image_path": "images/GHI-01-020.jpg",
       "image_available": false,
@@ -480,8 +480,8 @@
       "savings_inr": 6331,
       "adjusted_rating": 4.4894,
       "value_score": 65.85,
-      "premium_score": 65.92,
-      "search_text": "apple iphone 15 128gb | apple iphone 15 128gb - ios smartphone. | ios smartphone | smartphones & accessories | apple | apple mobile | ios phone | 128 gb | iphone | standard tier | in stock available to buy | price 56999 inr | rs 56,999 | ₹56,999 | within 60000 rupees | up to 60000 inr | under 60000 rupees | within 60k | under 60k | 10% off | save 6331 rupees | discounted product | sale offer | high customer rating | rating 4.5 out of 5 | product id ghi-01-020"
+      "premium_score": 95.92,
+      "search_text": "apple iphone 15 128gb | apple iphone 15 128gb - ios smartphone. | ios smartphone | smartphones & accessories | apple | apple mobile | ios phone | 128 gb | iphone | premium tier | in stock available to buy | price 56999 inr | rs 56,999 | ₹56,999 | within 60000 rupees | up to 60000 inr | under 60000 rupees | within 60k | under 60k | 10% off | save 6331 rupees | discounted product | sale offer | high customer rating | rating 4.5 out of 5 | product id ghi-01-020"
     },
     {
       "product_id": "GHI-01-021",
@@ -496,7 +496,7 @@
       "rating": 3.8,
       "verified_rating_count": 4123,
       "stock_quantity": 101,
-      "quality_tier": "premium",
+      "quality_tier": "standard",
       "keywords": "samsung galaxy s24 | samsung | flagship android smartphone | smartphones & accessories | mobile | cellphone | flagship phone | android mobile",
       "image_path": "images/GHI-01-021.jpg",
       "image_available": false,
@@ -504,8 +504,8 @@
       "savings_inr": 9701,
       "adjusted_rating": 3.8047,
       "value_score": 57.76,
-      "premium_score": 90.44,
-      "search_text": "samsung galaxy s24 | samsung galaxy s24 - flagship android smartphone. | flagship android smartphone | smartphones & accessories | samsung | mobile | cellphone | flagship phone | android mobile | premium tier | in stock available to buy | price 54999 inr | rs 54,999 | ₹54,999 | within 60000 rupees | up to 60000 inr | under 60000 rupees | within 60k | under 60k | 14.99% off | save 9701 rupees | discounted product | sale offer | rating 3.8 out of 5 | product id ghi-01-021"
+      "premium_score": 60.44,
+      "search_text": "samsung galaxy s24 | samsung galaxy s24 - flagship android smartphone. | flagship android smartphone | smartphones & accessories | samsung | mobile | cellphone | flagship phone | android mobile | standard tier | in stock available to buy | price 54999 inr | rs 54,999 | ₹54,999 | within 60000 rupees | up to 60000 inr | under 60000 rupees | within 60k | under 60k | 14.99% off | save 9701 rupees | discounted product | sale offer | rating 3.8 out of 5 | product id ghi-01-021"
     },
     {
       "product_id": "GHI-01-022",
@@ -611,7 +611,7 @@
       "description": "Logitech M185 - Wireless mouse.",
       "features": "Wireless mouse",
       "brand": "Logitech",
-      "mrp_inr": 700,
+      "mrp_inr": 699,
       "sale_price_inr": 699,
       "rating": 4.3,
       "verified_rating_count": 6626,
@@ -620,12 +620,12 @@
       "keywords": "logitech m185 | logitech | wireless mouse | computers & gaming | cordless mouse | computer mouse | office accessories",
       "image_path": "images/GHI-02-001.jpg",
       "image_available": false,
-      "discount_pct": 0.14,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.2955,
-      "value_score": 60.18,
+      "value_score": 60.14,
       "premium_score": 34.36,
-      "search_text": "logitech m185 | logitech m185 - wireless mouse. | wireless mouse | computers & gaming | logitech | cordless mouse | computer mouse | office accessories | budget tier | in stock available to buy | price 699 inr | rs 699 | ₹699 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | 0.14% off | save 1 rupees | discounted product | sale offer | rating 4.3 out of 5 | product id ghi-02-001"
+      "search_text": "logitech m185 | logitech m185 - wireless mouse. | wireless mouse | computers & gaming | logitech | cordless mouse | computer mouse | office accessories | budget tier | in stock available to buy | price 699 inr | rs 699 | ₹699 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | rating 4.3 out of 5 | product id ghi-02-001"
     },
     {
       "product_id": "GHI-02-002",
@@ -760,7 +760,7 @@
       "rating": 4.9,
       "verified_rating_count": 3375,
       "stock_quantity": 64,
-      "quality_tier": "budget",
+      "quality_tier": "standard",
       "keywords": "samsung t7 1tb | samsung | portable ssd | computers & gaming | external ssd | solid state drive | portable storage",
       "image_path": "images/GHI-02-007.jpg",
       "image_available": false,
@@ -768,8 +768,8 @@
       "savings_inr": 2501,
       "adjusted_rating": 4.8741,
       "value_score": 75.74,
-      "premium_score": 38.99,
-      "search_text": "samsung t7 1tb | samsung t7 1tb - portable ssd. | portable ssd | computers & gaming | samsung | external ssd | solid state drive | portable storage | budget tier | in stock available to buy | price 7499 inr | rs 7,499 | ₹7,499 | within 7500 rupees | up to 7500 inr | under 7500 rupees | within 7.5k | under 7.5k | 25.01% off | save 2501 rupees | discounted product | sale offer | high customer rating | rating 4.9 out of 5 | product id ghi-02-007"
+      "premium_score": 68.99,
+      "search_text": "samsung t7 1tb | samsung t7 1tb - portable ssd. | portable ssd | computers & gaming | samsung | external ssd | solid state drive | portable storage | standard tier | in stock available to buy | price 7499 inr | rs 7,499 | ₹7,499 | within 7500 rupees | up to 7500 inr | under 7500 rupees | within 7.5k | under 7.5k | 25.01% off | save 2501 rupees | discounted product | sale offer | high customer rating | rating 4.9 out of 5 | product id ghi-02-007"
     },
     {
       "product_id": "GHI-02-008",
@@ -803,7 +803,7 @@
       "description": "Redragon K552 Kumara - Mechanical keyboard.",
       "features": "Mechanical keyboard",
       "brand": "Redragon",
-      "mrp_inr": 2500,
+      "mrp_inr": 2499,
       "sale_price_inr": 2499,
       "rating": 3.9,
       "verified_rating_count": 9183,
@@ -812,12 +812,12 @@
       "keywords": "redragon k552 kumara | redragon | mechanical keyboard | computers & gaming | mechanical keys | typing | gaming keyboard",
       "image_path": "images/GHI-02-009.jpg",
       "image_available": false,
-      "discount_pct": 0.04,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 3.9011,
-      "value_score": 54.63,
+      "value_score": 54.62,
       "premium_score": 61.21,
-      "search_text": "redragon k552 kumara | redragon k552 kumara - mechanical keyboard. | mechanical keyboard | computers & gaming | redragon | mechanical keys | typing | gaming keyboard | standard tier | in stock available to buy | price 2499 inr | rs 2,499 | ₹2,499 | within 2500 rupees | up to 2500 inr | under 2500 rupees | within 2.5k | under 2.5k | 0.04% off | save 1 rupees | discounted product | sale offer | rating 3.9 out of 5 | product id ghi-02-009"
+      "search_text": "redragon k552 kumara | redragon k552 kumara - mechanical keyboard. | mechanical keyboard | computers & gaming | redragon | mechanical keys | typing | gaming keyboard | standard tier | in stock available to buy | price 2499 inr | rs 2,499 | ₹2,499 | within 2500 rupees | up to 2500 inr | under 2500 rupees | within 2.5k | under 2.5k | rating 3.9 out of 5 | product id ghi-02-009"
     },
     {
       "product_id": "GHI-02-010",
@@ -832,7 +832,7 @@
       "rating": 4.5,
       "verified_rating_count": 11973,
       "stock_quantity": 213,
-      "quality_tier": "standard",
+      "quality_tier": "budget",
       "keywords": "cosmic byte ares | cosmic byte | game controller | computers & gaming | gamepad | joystick | pc gaming",
       "image_path": "images/GHI-02-010.jpg",
       "image_available": false,
@@ -840,8 +840,8 @@
       "savings_inr": 601,
       "adjusted_rating": 4.4959,
       "value_score": 70.45,
-      "premium_score": 65.97,
-      "search_text": "cosmic byte ares | cosmic byte ares - game controller. | game controller | computers & gaming | cosmic byte | gamepad | joystick | pc gaming | standard tier | in stock available to buy | price 1799 inr | rs 1,799 | ₹1,799 | within 2000 rupees | up to 2000 inr | under 2000 rupees | within 2k | under 2k | 25.04% off | save 601 rupees | discounted product | sale offer | high customer rating | rating 4.5 out of 5 | product id ghi-02-010"
+      "premium_score": 35.97,
+      "search_text": "cosmic byte ares | cosmic byte ares - game controller. | game controller | computers & gaming | cosmic byte | gamepad | joystick | pc gaming | budget tier | in stock available to buy | price 1799 inr | rs 1,799 | ₹1,799 | within 2000 rupees | up to 2000 inr | under 2000 rupees | within 2k | under 2k | 25.04% off | save 601 rupees | discounted product | sale offer | high customer rating | rating 4.5 out of 5 | product id ghi-02-010"
     },
     {
       "product_id": "GHI-02-011",
@@ -899,7 +899,7 @@
       "description": "APC Back-UPS BX600C-IN - UPS backup power.",
       "features": "UPS backup power",
       "brand": "APC",
-      "mrp_inr": 3300,
+      "mrp_inr": 3299,
       "sale_price_inr": 3299,
       "rating": 3.9,
       "verified_rating_count": 14374,
@@ -908,12 +908,12 @@
       "keywords": "apc back-ups bx600c-in | apc back ups bx600c in | apc | ups backup power | computers & gaming | battery backup | power backup | computer ups",
       "image_path": "images/GHI-02-013.jpg",
       "image_available": false,
-      "discount_pct": 0.03,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 3.9007,
-      "value_score": 54.62,
+      "value_score": 54.61,
       "premium_score": 61.21,
-      "search_text": "apc back-ups bx600c-in | apc back-ups bx600c-in - ups backup power. | ups backup power | computers & gaming | apc | battery backup | power backup | computer ups | standard tier | in stock available to buy | price 3299 inr | rs 3,299 | ₹3,299 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 0.03% off | save 1 rupees | discounted product | sale offer | rating 3.9 out of 5 | product id ghi-02-013"
+      "search_text": "apc back-ups bx600c-in | apc back-ups bx600c-in - ups backup power. | ups backup power | computers & gaming | apc | battery backup | power backup | computer ups | standard tier | in stock available to buy | price 3299 inr | rs 3,299 | ₹3,299 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | rating 3.9 out of 5 | product id ghi-02-013"
     },
     {
       "product_id": "GHI-02-014",
@@ -947,7 +947,7 @@
       "description": "Samsung Odyssey G5 27 inch - Gaming monitor.",
       "features": "Gaming monitor",
       "brand": "Samsung",
-      "mrp_inr": 18000,
+      "mrp_inr": 17999,
       "sale_price_inr": 17999,
       "rating": 4.8,
       "verified_rating_count": 15360,
@@ -956,12 +956,12 @@
       "keywords": "samsung odyssey g5 27 inch | samsung | gaming monitor | computers & gaming | gaming display | pc screen | 27 inch monitor",
       "image_path": "images/GHI-02-015.jpg",
       "image_available": false,
-      "discount_pct": 0.01,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.7948,
       "value_score": 67.13,
       "premium_score": 68.36,
-      "search_text": "samsung odyssey g5 27 inch | samsung odyssey g5 27 inch - gaming monitor. | gaming monitor | computers & gaming | samsung | gaming display | pc screen | 27 inch monitor | standard tier | in stock available to buy | price 17999 inr | rs 17,999 | ₹17,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | 0.01% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.8 out of 5 | product id ghi-02-015"
+      "search_text": "samsung odyssey g5 27 inch | samsung odyssey g5 27 inch - gaming monitor. | gaming monitor | computers & gaming | samsung | gaming display | pc screen | 27 inch monitor | standard tier | in stock available to buy | price 17999 inr | rs 17,999 | ₹17,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | high customer rating | rating 4.8 out of 5 | product id ghi-02-015"
     },
     {
       "product_id": "GHI-02-016",
@@ -1355,7 +1355,7 @@
       "description": "CMF Buds Pro 2 - ANC wireless earbuds.",
       "features": "ANC wireless earbuds",
       "brand": "CMF",
-      "mrp_inr": 3500,
+      "mrp_inr": 3499,
       "sale_price_inr": 3499,
       "rating": 4.0,
       "verified_rating_count": 1493,
@@ -1364,12 +1364,12 @@
       "keywords": "cmf buds pro 2 | cmf | anc wireless earbuds | audio & wearables | tws buds | noise cancelling | active noise cancellation | bluetooth earphones",
       "image_path": "images/GHI-03-007.jpg",
       "image_available": false,
-      "discount_pct": 0.03,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.0,
-      "value_score": 56.01,
+      "value_score": 56.0,
       "premium_score": 62.0,
-      "search_text": "cmf buds pro 2 | cmf buds pro 2 - anc wireless earbuds. | anc wireless earbuds | audio & wearables | cmf | tws buds | noise cancelling | active noise cancellation | bluetooth earphones | standard tier | in stock available to buy | price 3499 inr | rs 3,499 | ₹3,499 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 0.03% off | save 1 rupees | discounted product | sale offer | rating 4.0 out of 5 | product id ghi-03-007"
+      "search_text": "cmf buds pro 2 | cmf buds pro 2 - anc wireless earbuds. | anc wireless earbuds | audio & wearables | cmf | tws buds | noise cancelling | active noise cancellation | bluetooth earphones | standard tier | in stock available to buy | price 3499 inr | rs 3,499 | ₹3,499 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | rating 4.0 out of 5 | product id ghi-03-007"
     },
     {
       "product_id": "GHI-03-008",
@@ -1427,7 +1427,7 @@
       "description": "Amazfit Bip 5 - Fitness smartwatch.",
       "features": "Fitness smartwatch",
       "brand": "Amazfit",
-      "mrp_inr": 6000,
+      "mrp_inr": 5999,
       "sale_price_inr": 5999,
       "rating": 3.9,
       "verified_rating_count": 5378,
@@ -1436,12 +1436,12 @@
       "keywords": "amazfit bip 5 | amazfit | fitness smartwatch | audio & wearables | smart watch | fitness wearable | activity watch",
       "image_path": "images/GHI-03-010.jpg",
       "image_available": false,
-      "discount_pct": 0.02,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 3.9018,
       "value_score": 54.63,
       "premium_score": 61.21,
-      "search_text": "amazfit bip 5 | amazfit bip 5 - fitness smartwatch. | fitness smartwatch | audio & wearables | amazfit | smart watch | fitness wearable | activity watch | standard tier | in stock available to buy | price 5999 inr | rs 5,999 | ₹5,999 | within 7500 rupees | up to 7500 inr | under 7500 rupees | within 7.5k | under 7.5k | 0.02% off | save 1 rupees | discounted product | sale offer | rating 3.9 out of 5 | product id ghi-03-010"
+      "search_text": "amazfit bip 5 | amazfit bip 5 - fitness smartwatch. | fitness smartwatch | audio & wearables | amazfit | smart watch | fitness wearable | activity watch | standard tier | in stock available to buy | price 5999 inr | rs 5,999 | ₹5,999 | within 7500 rupees | up to 7500 inr | under 7500 rupees | within 7.5k | under 7.5k | rating 3.9 out of 5 | product id ghi-03-010"
     },
     {
       "product_id": "GHI-03-011",
@@ -1595,7 +1595,7 @@
       "description": "Sony WF-1000XM5 - Premium ANC earbuds.",
       "features": "Premium ANC earbuds",
       "brand": "Sony",
-      "mrp_inr": 19000,
+      "mrp_inr": 18999,
       "sale_price_inr": 18999,
       "rating": 4.7,
       "verified_rating_count": 17436,
@@ -1604,12 +1604,12 @@
       "keywords": "sony wf-1000xm5 | sony wf 1000xm5 | sony | premium anc earbuds | audio & wearables | tws buds | noise cancelling | active noise cancellation | travel audio",
       "image_path": "images/GHI-03-017.jpg",
       "image_available": false,
-      "discount_pct": 0.01,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.696,
-      "value_score": 65.75,
+      "value_score": 65.74,
       "premium_score": 97.57,
-      "search_text": "sony wf-1000xm5 | sony wf-1000xm5 - premium anc earbuds. | premium anc earbuds | audio & wearables | sony | tws buds | noise cancelling | active noise cancellation | travel audio | premium tier | in stock available to buy | price 18999 inr | rs 18,999 | ₹18,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | 0.01% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.7 out of 5 | product id ghi-03-017"
+      "search_text": "sony wf-1000xm5 | sony wf-1000xm5 - premium anc earbuds. | premium anc earbuds | audio & wearables | sony | tws buds | noise cancelling | active noise cancellation | travel audio | premium tier | in stock available to buy | price 18999 inr | rs 18,999 | ₹18,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | high customer rating | rating 4.7 out of 5 | product id ghi-03-017"
     },
     {
       "product_id": "GHI-03-018",
@@ -1667,7 +1667,7 @@
       "description": "Samsung Galaxy Buds3 Pro - Premium earbuds.",
       "features": "Premium earbuds",
       "brand": "Samsung",
-      "mrp_inr": 17000,
+      "mrp_inr": 16999,
       "sale_price_inr": 16999,
       "rating": 4.8,
       "verified_rating_count": 9140,
@@ -1676,12 +1676,12 @@
       "keywords": "samsung galaxy buds3 pro | samsung | premium earbuds | audio & wearables | tws buds | wireless earphones | samsung earbuds",
       "image_path": "images/GHI-03-020.jpg",
       "image_available": false,
-      "discount_pct": 0.01,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.7913,
       "value_score": 67.08,
       "premium_score": 98.33,
-      "search_text": "samsung galaxy buds3 pro | samsung galaxy buds3 pro - premium earbuds. | premium earbuds | audio & wearables | samsung | tws buds | wireless earphones | samsung earbuds | premium tier | in stock available to buy | price 16999 inr | rs 16,999 | ₹16,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | 0.01% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.8 out of 5 | product id ghi-03-020"
+      "search_text": "samsung galaxy buds3 pro | samsung galaxy buds3 pro - premium earbuds. | premium earbuds | audio & wearables | samsung | tws buds | wireless earphones | samsung earbuds | premium tier | in stock available to buy | price 16999 inr | rs 16,999 | ₹16,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | high customer rating | rating 4.8 out of 5 | product id ghi-03-020"
     },
     {
       "product_id": "GHI-03-021",
@@ -1931,7 +1931,7 @@
       "description": "Bajaj Rex 500W - Mixer grinder.",
       "features": "Mixer grinder",
       "brand": "Bajaj",
-      "mrp_inr": 2300,
+      "mrp_inr": 2299,
       "sale_price_inr": 2299,
       "rating": 3.8,
       "verified_rating_count": 3195,
@@ -1940,12 +1940,12 @@
       "keywords": "bajaj rex 500w | bajaj | mixer grinder | home appliances | mixie | blender | grinding | kitchen appliance",
       "image_path": "images/GHI-04-006.jpg",
       "image_available": false,
-      "discount_pct": 0.04,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 3.8061,
-      "value_score": 53.3,
+      "value_score": 53.29,
       "premium_score": 30.45,
-      "search_text": "bajaj rex 500w | bajaj rex 500w - mixer grinder. | mixer grinder | home appliances | bajaj | mixie | blender | grinding | kitchen appliance | budget tier | in stock available to buy | price 2299 inr | rs 2,299 | ₹2,299 | within 2500 rupees | up to 2500 inr | under 2500 rupees | within 2.5k | under 2.5k | 0.04% off | save 1 rupees | discounted product | sale offer | rating 3.8 out of 5 | product id ghi-04-006"
+      "search_text": "bajaj rex 500w | bajaj rex 500w - mixer grinder. | mixer grinder | home appliances | bajaj | mixie | blender | grinding | kitchen appliance | budget tier | in stock available to buy | price 2299 inr | rs 2,299 | ₹2,299 | within 2500 rupees | up to 2500 inr | under 2500 rupees | within 2.5k | under 2.5k | rating 3.8 out of 5 | product id ghi-04-006"
     },
     {
       "product_id": "GHI-04-007",
@@ -1960,7 +1960,7 @@
       "rating": 3.8,
       "verified_rating_count": 14674,
       "stock_quantity": 102,
-      "quality_tier": "budget",
+      "quality_tier": "standard",
       "keywords": "sujata dynamix | sujata | mixer grinder | home appliances | mixie | blender | grinding | kitchen appliance",
       "image_path": "images/GHI-04-007.jpg",
       "image_available": false,
@@ -1968,8 +1968,8 @@
       "savings_inr": 2571,
       "adjusted_rating": 3.8014,
       "value_score": 62.22,
-      "premium_score": 30.41,
-      "search_text": "sujata dynamix | sujata dynamix - mixer grinder. | mixer grinder | home appliances | sujata | mixie | blender | grinding | kitchen appliance | budget tier | in stock available to buy | price 5999 inr | rs 5,999 | ₹5,999 | within 7500 rupees | up to 7500 inr | under 7500 rupees | within 7.5k | under 7.5k | 30% off | save 2571 rupees | discounted product | sale offer | rating 3.8 out of 5 | product id ghi-04-007"
+      "premium_score": 60.41,
+      "search_text": "sujata dynamix | sujata dynamix - mixer grinder. | mixer grinder | home appliances | sujata | mixie | blender | grinding | kitchen appliance | standard tier | in stock available to buy | price 5999 inr | rs 5,999 | ₹5,999 | within 7500 rupees | up to 7500 inr | under 7500 rupees | within 7.5k | under 7.5k | 30% off | save 2571 rupees | discounted product | sale offer | rating 3.8 out of 5 | product id ghi-04-007"
     },
     {
       "product_id": "GHI-04-008",
@@ -1984,7 +1984,7 @@
       "rating": 3.8,
       "verified_rating_count": 17589,
       "stock_quantity": 201,
-      "quality_tier": "budget",
+      "quality_tier": "standard",
       "keywords": "philips hd9252 | philips | air fryer | home appliances | oil less fryer | air frying | kitchen appliance",
       "image_path": "images/GHI-04-008.jpg",
       "image_available": false,
@@ -1992,8 +1992,8 @@
       "savings_inr": 891,
       "adjusted_rating": 3.8011,
       "value_score": 56.22,
-      "premium_score": 30.41,
-      "search_text": "philips hd9252 | philips hd9252 - air fryer. | air fryer | home appliances | philips | oil less fryer | air frying | kitchen appliance | budget tier | in stock available to buy | price 7999 inr | rs 7,999 | ₹7,999 | within 10000 rupees | up to 10000 inr | under 10000 rupees | within 10k | under 10k | 10.02% off | save 891 rupees | discounted product | sale offer | rating 3.8 out of 5 | product id ghi-04-008"
+      "premium_score": 60.41,
+      "search_text": "philips hd9252 | philips hd9252 - air fryer. | air fryer | home appliances | philips | oil less fryer | air frying | kitchen appliance | standard tier | in stock available to buy | price 7999 inr | rs 7,999 | ₹7,999 | within 10000 rupees | up to 10000 inr | under 10000 rupees | within 10k | under 10k | 10.02% off | save 891 rupees | discounted product | sale offer | rating 3.8 out of 5 | product id ghi-04-008"
     },
     {
       "product_id": "GHI-04-009",
@@ -2032,7 +2032,7 @@
       "rating": 4.8,
       "verified_rating_count": 15572,
       "stock_quantity": 69,
-      "quality_tier": "standard",
+      "quality_tier": "budget",
       "keywords": "pigeon healthifry 4.2l | pigeon healthifry 4 2l | pigeon | air fryer | home appliances | oil less fryer | air frying | kitchen appliance",
       "image_path": "images/GHI-04-010.jpg",
       "image_available": false,
@@ -2040,8 +2040,8 @@
       "savings_inr": 371,
       "adjusted_rating": 4.7949,
       "value_score": 70.16,
-      "premium_score": 68.36,
-      "search_text": "pigeon healthifry 4.2l | pigeon healthifry 4.2l - air fryer. | air fryer | home appliances | pigeon | oil less fryer | air frying | kitchen appliance | standard tier | in stock available to buy | price 3299 inr | rs 3,299 | ₹3,299 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 10.11% off | save 371 rupees | discounted product | sale offer | high customer rating | rating 4.8 out of 5 | product id ghi-04-010"
+      "premium_score": 38.36,
+      "search_text": "pigeon healthifry 4.2l | pigeon healthifry 4.2l - air fryer. | air fryer | home appliances | pigeon | oil less fryer | air frying | kitchen appliance | budget tier | in stock available to buy | price 3299 inr | rs 3,299 | ₹3,299 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 10.11% off | save 371 rupees | discounted product | sale offer | high customer rating | rating 4.8 out of 5 | product id ghi-04-010"
     },
     {
       "product_id": "GHI-04-011",
@@ -2075,7 +2075,7 @@
       "description": "Aquaguard Sure Delight NXT - Water purifier.",
       "features": "Water purifier",
       "brand": "Aquaguard",
-      "mrp_inr": 9000,
+      "mrp_inr": 8999,
       "sale_price_inr": 8999,
       "rating": 4.5,
       "verified_rating_count": 12530,
@@ -2084,12 +2084,12 @@
       "keywords": "aquaguard sure delight nxt | aquaguard | water purifier | home appliances | water filter | drinking water | filtration",
       "image_path": "images/GHI-04-012.jpg",
       "image_available": false,
-      "discount_pct": 0.01,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.496,
-      "value_score": 62.95,
+      "value_score": 62.94,
       "premium_score": 65.97,
-      "search_text": "aquaguard sure delight nxt | aquaguard sure delight nxt - water purifier. | water purifier | home appliances | aquaguard | water filter | drinking water | filtration | standard tier | in stock available to buy | price 8999 inr | rs 8,999 | ₹8,999 | within 10000 rupees | up to 10000 inr | under 10000 rupees | within 10k | under 10k | 0.01% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.5 out of 5 | product id ghi-04-012"
+      "search_text": "aquaguard sure delight nxt | aquaguard sure delight nxt - water purifier. | water purifier | home appliances | aquaguard | water filter | drinking water | filtration | standard tier | in stock available to buy | price 8999 inr | rs 8,999 | ₹8,999 | within 10000 rupees | up to 10000 inr | under 10000 rupees | within 10k | under 10k | high customer rating | rating 4.5 out of 5 | product id ghi-04-012"
     },
     {
       "product_id": "GHI-04-013",
@@ -2104,7 +2104,7 @@
       "rating": 4.2,
       "verified_rating_count": 2950,
       "stock_quantity": 13,
-      "quality_tier": "standard",
+      "quality_tier": "budget",
       "keywords": "eureka forbes quick clean dx | eureka forbes | vacuum cleaner | home appliances | dust cleaner | floor cleaning | housekeeping",
       "image_path": "images/GHI-04-013.jpg",
       "image_available": false,
@@ -2112,8 +2112,8 @@
       "savings_inr": 171,
       "adjusted_rating": 4.1934,
       "value_score": 60.19,
-      "premium_score": 63.55,
-      "search_text": "eureka forbes quick clean dx | eureka forbes quick clean dx - vacuum cleaner. | vacuum cleaner | home appliances | eureka forbes | dust cleaner | floor cleaning | housekeeping | standard tier | in stock available to buy | price 3299 inr | rs 3,299 | ₹3,299 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 4.93% off | save 171 rupees | discounted product | sale offer | rating 4.2 out of 5 | product id ghi-04-013"
+      "premium_score": 33.55,
+      "search_text": "eureka forbes quick clean dx | eureka forbes quick clean dx - vacuum cleaner. | vacuum cleaner | home appliances | eureka forbes | dust cleaner | floor cleaning | housekeeping | budget tier | in stock available to buy | price 3299 inr | rs 3,299 | ₹3,299 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 4.93% off | save 171 rupees | discounted product | sale offer | rating 4.2 out of 5 | product id ghi-04-013"
     },
     {
       "product_id": "GHI-04-014",
@@ -2123,21 +2123,21 @@
       "description": "Dyson V8 Absolute - Cordless vacuum.",
       "features": "Cordless vacuum",
       "brand": "Dyson",
-      "mrp_inr": 30000,
+      "mrp_inr": 29999,
       "sale_price_inr": 29999,
       "rating": 3.9,
       "verified_rating_count": 10992,
       "stock_quantity": 52,
-      "quality_tier": "standard",
+      "quality_tier": "premium",
       "keywords": "dyson v8 absolute | dyson | cordless vacuum | home appliances | stick vacuum | dust cleaner | floor cleaning",
       "image_path": "images/GHI-04-014.jpg",
       "image_available": false,
       "discount_pct": 0.0,
-      "savings_inr": 1,
+      "savings_inr": 0,
       "adjusted_rating": 3.9009,
       "value_score": 54.61,
-      "premium_score": 61.21,
-      "search_text": "dyson v8 absolute | dyson v8 absolute - cordless vacuum. | cordless vacuum | home appliances | dyson | stick vacuum | dust cleaner | floor cleaning | standard tier | in stock available to buy | price 29999 inr | rs 29,999 | ₹29,999 | within 30000 rupees | up to 30000 inr | under 30000 rupees | within 30k | under 30k | rating 3.9 out of 5 | product id ghi-04-014"
+      "premium_score": 91.21,
+      "search_text": "dyson v8 absolute | dyson v8 absolute - cordless vacuum. | cordless vacuum | home appliances | dyson | stick vacuum | dust cleaner | floor cleaning | premium tier | in stock available to buy | price 29999 inr | rs 29,999 | ₹29,999 | within 30000 rupees | up to 30000 inr | under 30000 rupees | within 30k | under 30k | rating 3.9 out of 5 | product id ghi-04-014"
     },
     {
       "product_id": "GHI-04-015",
@@ -2219,7 +2219,7 @@
       "description": "Whirlpool IceMagic Pro 190L - Single door refrigerator.",
       "features": "Single door refrigerator",
       "brand": "Whirlpool",
-      "mrp_inr": 16000,
+      "mrp_inr": 15999,
       "sale_price_inr": 15999,
       "rating": 4.3,
       "verified_rating_count": 8182,
@@ -2228,12 +2228,12 @@
       "keywords": "whirlpool icemagic pro 190l | whirlpool | single door refrigerator | home appliances | fridge | cooling | food storage",
       "image_path": "images/GHI-04-018.jpg",
       "image_available": false,
-      "discount_pct": 0.01,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.2964,
       "value_score": 60.15,
       "premium_score": 64.37,
-      "search_text": "whirlpool icemagic pro 190l | whirlpool icemagic pro 190l - single door refrigerator. | single door refrigerator | home appliances | whirlpool | fridge | cooling | food storage | standard tier | in stock available to buy | price 15999 inr | rs 15,999 | ₹15,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | 0.01% off | save 1 rupees | discounted product | sale offer | rating 4.3 out of 5 | product id ghi-04-018"
+      "search_text": "whirlpool icemagic pro 190l | whirlpool icemagic pro 190l - single door refrigerator. | single door refrigerator | home appliances | whirlpool | fridge | cooling | food storage | standard tier | in stock available to buy | price 15999 inr | rs 15,999 | ₹15,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | rating 4.3 out of 5 | product id ghi-04-018"
     },
     {
       "product_id": "GHI-04-019",
@@ -2296,7 +2296,7 @@
       "rating": 4.7,
       "verified_rating_count": 9194,
       "stock_quantity": 18,
-      "quality_tier": "premium",
+      "quality_tier": "standard",
       "keywords": "ifb diva aqua sx | ifb | front load washing machine | home appliances | laundry machine | front loading | clothes washer",
       "image_path": "images/GHI-04-021.jpg",
       "image_available": false,
@@ -2304,8 +2304,8 @@
       "savings_inr": 4061,
       "adjusted_rating": 4.6925,
       "value_score": 70.2,
-      "premium_score": 97.54,
-      "search_text": "ifb diva aqua sx | ifb diva aqua sx - front load washing machine. | front load washing machine | home appliances | ifb | laundry machine | front loading | clothes washer | premium tier | in stock available to buy | price 22999 inr | rs 22,999 | ₹22,999 | within 25000 rupees | up to 25000 inr | under 25000 rupees | within 25k | under 25k | 15.01% off | save 4061 rupees | discounted product | sale offer | high customer rating | rating 4.7 out of 5 | product id ghi-04-021"
+      "premium_score": 67.54,
+      "search_text": "ifb diva aqua sx | ifb diva aqua sx - front load washing machine. | front load washing machine | home appliances | ifb | laundry machine | front loading | clothes washer | standard tier | in stock available to buy | price 22999 inr | rs 22,999 | ₹22,999 | within 25000 rupees | up to 25000 inr | under 25000 rupees | within 25k | under 25k | 15.01% off | save 4061 rupees | discounted product | sale offer | high customer rating | rating 4.7 out of 5 | product id ghi-04-021"
     },
     {
       "product_id": "GHI-04-022",
@@ -2315,7 +2315,7 @@
       "description": "LG FHM1207SDM - Front load washing machine.",
       "features": "Front load washing machine",
       "brand": "LG",
-      "mrp_inr": 29000,
+      "mrp_inr": 28999,
       "sale_price_inr": 28999,
       "rating": 3.8,
       "verified_rating_count": 7538,
@@ -2325,7 +2325,7 @@
       "image_path": "images/GHI-04-022.jpg",
       "image_available": false,
       "discount_pct": 0.0,
-      "savings_inr": 1,
+      "savings_inr": 0,
       "adjusted_rating": 3.8026,
       "value_score": 53.24,
       "premium_score": 90.42,
@@ -2363,7 +2363,7 @@
       "description": "Daikin FTKL50 - Split air conditioner.",
       "features": "Split air conditioner",
       "brand": "Daikin",
-      "mrp_inr": 39000,
+      "mrp_inr": 38999,
       "sale_price_inr": 38999,
       "rating": 4.8,
       "verified_rating_count": 13971,
@@ -2373,7 +2373,7 @@
       "image_path": "images/GHI-04-024.jpg",
       "image_available": false,
       "discount_pct": 0.0,
-      "savings_inr": 1,
+      "savings_inr": 0,
       "adjusted_rating": 4.7943,
       "value_score": 67.12,
       "premium_score": 98.35,
@@ -2440,7 +2440,7 @@
       "rating": 4.4,
       "verified_rating_count": 3315,
       "stock_quantity": 148,
-      "quality_tier": "budget",
+      "quality_tier": "standard",
       "keywords": "levi's 501 original jeans | levi s 501 original jeans | levi's | straight fit denim | fashion & footwear | denim pants | jeans | mens clothing",
       "image_path": "images/GHI-05-002.jpg",
       "image_available": false,
@@ -2448,8 +2448,8 @@
       "savings_inr": 2151,
       "adjusted_rating": 4.3883,
       "value_score": 71.93,
-      "premium_score": 35.11,
-      "search_text": "levi's 501 original jeans | levi's 501 original jeans - straight fit denim. | straight fit denim | fashion & footwear | levi's | denim pants | jeans | mens clothing | budget tier | in stock available to buy | price 3999 inr | rs 3,999 | ₹3,999 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 34.98% off | save 2151 rupees | discounted product | sale offer | rating 4.4 out of 5 | product id ghi-05-002"
+      "premium_score": 65.11,
+      "search_text": "levi's 501 original jeans | levi's 501 original jeans - straight fit denim. | straight fit denim | fashion & footwear | levi's | denim pants | jeans | mens clothing | standard tier | in stock available to buy | price 3999 inr | rs 3,999 | ₹3,999 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 34.98% off | save 2151 rupees | discounted product | sale offer | rating 4.4 out of 5 | product id ghi-05-002"
     },
     {
       "product_id": "GHI-05-003",
@@ -2464,7 +2464,7 @@
       "rating": 4.0,
       "verified_rating_count": 9863,
       "stock_quantity": 106,
-      "quality_tier": "budget",
+      "quality_tier": "standard",
       "keywords": "levi's 511 slim jeans | levi s 511 slim jeans | levi's | slim fit denim | fashion & footwear | denim pants | slim jeans | mens clothing",
       "image_path": "images/GHI-05-003.jpg",
       "image_available": false,
@@ -2472,8 +2472,8 @@
       "savings_inr": 1001,
       "adjusted_rating": 4.0,
       "value_score": 63.51,
-      "premium_score": 32.0,
-      "search_text": "levi's 511 slim jeans | levi's 511 slim jeans - slim fit denim. | slim fit denim | fashion & footwear | levi's | denim pants | slim jeans | mens clothing | budget tier | in stock available to buy | price 2999 inr | rs 2,999 | ₹2,999 | within 3000 rupees | up to 3000 inr | under 3000 rupees | within 3k | under 3k | 25.02% off | save 1001 rupees | discounted product | sale offer | rating 4.0 out of 5 | product id ghi-05-003"
+      "premium_score": 62.0,
+      "search_text": "levi's 511 slim jeans | levi's 511 slim jeans - slim fit denim. | slim fit denim | fashion & footwear | levi's | denim pants | slim jeans | mens clothing | standard tier | in stock available to buy | price 2999 inr | rs 2,999 | ₹2,999 | within 3000 rupees | up to 3000 inr | under 3000 rupees | within 3k | under 3k | 25.02% off | save 1001 rupees | discounted product | sale offer | rating 4.0 out of 5 | product id ghi-05-003"
     },
     {
       "product_id": "GHI-05-004",
@@ -2512,7 +2512,7 @@
       "rating": 4.2,
       "verified_rating_count": 3656,
       "stock_quantity": 75,
-      "quality_tier": "budget",
+      "quality_tier": "standard",
       "keywords": "van heusen men slim fit formal shirt | van heusen | formal shirt | fashion & footwear | office shirt | business wear | mens formalwear",
       "image_path": "images/GHI-05-005.jpg",
       "image_available": false,
@@ -2520,8 +2520,8 @@
       "savings_inr": 171,
       "adjusted_rating": 4.1947,
       "value_score": 61.8,
-      "premium_score": 33.56,
-      "search_text": "van heusen men slim fit formal shirt | van heusen men slim fit formal shirt - formal shirt. | formal shirt | fashion & footwear | van heusen | office shirt | business wear | mens formalwear | budget tier | in stock available to buy | price 1499 inr | rs 1,499 | ₹1,499 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 10.24% off | save 171 rupees | discounted product | sale offer | rating 4.2 out of 5 | product id ghi-05-005"
+      "premium_score": 63.56,
+      "search_text": "van heusen men slim fit formal shirt | van heusen men slim fit formal shirt - formal shirt. | formal shirt | fashion & footwear | van heusen | office shirt | business wear | mens formalwear | standard tier | in stock available to buy | price 1499 inr | rs 1,499 | ₹1,499 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 10.24% off | save 171 rupees | discounted product | sale offer | rating 4.2 out of 5 | product id ghi-05-005"
     },
     {
       "product_id": "GHI-05-006",
@@ -2536,7 +2536,7 @@
       "rating": 4.6,
       "verified_rating_count": 14880,
       "stock_quantity": 116,
-      "quality_tier": "budget",
+      "quality_tier": "standard",
       "keywords": "us polo assn. men polo shirt | us polo assn men polo shirt | us polo assn. | casual polo | fashion & footwear | polo tee | collared shirt | mens casual wear",
       "image_path": "images/GHI-05-006.jpg",
       "image_available": false,
@@ -2544,8 +2544,8 @@
       "savings_inr": 371,
       "adjusted_rating": 4.596,
       "value_score": 70.3,
-      "premium_score": 36.77,
-      "search_text": "us polo assn. men polo shirt | us polo assn. men polo shirt - casual polo. | casual polo | fashion & footwear | us polo assn. | polo tee | collared shirt | mens casual wear | budget tier | in stock available to buy | price 1499 inr | rs 1,499 | ₹1,499 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 19.84% off | save 371 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-05-006"
+      "premium_score": 66.77,
+      "search_text": "us polo assn. men polo shirt | us polo assn. men polo shirt - casual polo. | casual polo | fashion & footwear | us polo assn. | polo tee | collared shirt | mens casual wear | standard tier | in stock available to buy | price 1499 inr | rs 1,499 | ₹1,499 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 19.84% off | save 371 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-05-006"
     },
     {
       "product_id": "GHI-05-007",
@@ -2579,7 +2579,7 @@
       "description": "Decathlon Quechua MH100 fleece - Outdoor fleece.",
       "features": "Outdoor fleece",
       "brand": "Decathlon",
-      "mrp_inr": 1000,
+      "mrp_inr": 999,
       "sale_price_inr": 999,
       "rating": 4.4,
       "verified_rating_count": 16110,
@@ -2588,12 +2588,12 @@
       "keywords": "decathlon quechua mh100 fleece | decathlon | outdoor fleece | fashion & footwear | fleece jacket | winter wear | outdoor clothing",
       "image_path": "images/GHI-05-008.jpg",
       "image_available": false,
-      "discount_pct": 0.1,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.3975,
-      "value_score": 61.59,
+      "value_score": 61.56,
       "premium_score": 35.18,
-      "search_text": "decathlon quechua mh100 fleece | decathlon quechua mh100 fleece - outdoor fleece. | outdoor fleece | fashion & footwear | decathlon | fleece jacket | winter wear | outdoor clothing | budget tier | in stock available to buy | price 999 inr | rs 999 | ₹999 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | 0.1% off | save 1 rupees | discounted product | sale offer | rating 4.4 out of 5 | product id ghi-05-008"
+      "search_text": "decathlon quechua mh100 fleece | decathlon quechua mh100 fleece - outdoor fleece. | outdoor fleece | fashion & footwear | decathlon | fleece jacket | winter wear | outdoor clothing | budget tier | in stock available to buy | price 999 inr | rs 999 | ₹999 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | rating 4.4 out of 5 | product id ghi-05-008"
     },
     {
       "product_id": "GHI-05-009",
@@ -2608,7 +2608,7 @@
       "rating": 4.3,
       "verified_rating_count": 13645,
       "stock_quantity": 141,
-      "quality_tier": "standard",
+      "quality_tier": "premium",
       "keywords": "nike court vision low | nike | casual sneakers | fashion & footwear | casual shoes | trainers | streetwear",
       "image_path": "images/GHI-05-009.jpg",
       "image_available": false,
@@ -2616,8 +2616,8 @@
       "savings_inr": 2151,
       "adjusted_rating": 4.2978,
       "value_score": 70.66,
-      "premium_score": 64.38,
-      "search_text": "nike court vision low | nike court vision low - casual sneakers. | casual sneakers | fashion & footwear | nike | casual shoes | trainers | streetwear | standard tier | in stock available to buy | price 3999 inr | rs 3,999 | ₹3,999 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 34.98% off | save 2151 rupees | discounted product | sale offer | rating 4.3 out of 5 | product id ghi-05-009"
+      "premium_score": 94.38,
+      "search_text": "nike court vision low | nike court vision low - casual sneakers. | casual sneakers | fashion & footwear | nike | casual shoes | trainers | streetwear | premium tier | in stock available to buy | price 3999 inr | rs 3,999 | ₹3,999 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 34.98% off | save 2151 rupees | discounted product | sale offer | rating 4.3 out of 5 | product id ghi-05-009"
     },
     {
       "product_id": "GHI-05-010",
@@ -2632,7 +2632,7 @@
       "rating": 3.8,
       "verified_rating_count": 7835,
       "stock_quantity": 171,
-      "quality_tier": "standard",
+      "quality_tier": "premium",
       "keywords": "nike air force 1 '07 | nike air force 1 07 | nike | lifestyle sneakers | fashion & footwear | casual shoes | trainers | streetwear",
       "image_path": "images/GHI-05-010.jpg",
       "image_available": false,
@@ -2640,8 +2640,8 @@
       "savings_inr": 1871,
       "adjusted_rating": 3.8025,
       "value_score": 59.23,
-      "premium_score": 60.42,
-      "search_text": "nike air force 1 '07 | nike air force 1 '07 - lifestyle sneakers. | lifestyle sneakers | fashion & footwear | nike | casual shoes | trainers | streetwear | standard tier | in stock available to buy | price 7499 inr | rs 7,499 | ₹7,499 | within 7500 rupees | up to 7500 inr | under 7500 rupees | within 7.5k | under 7.5k | 19.97% off | save 1871 rupees | discounted product | sale offer | rating 3.8 out of 5 | product id ghi-05-010"
+      "premium_score": 90.42,
+      "search_text": "nike air force 1 '07 | nike air force 1 '07 - lifestyle sneakers. | lifestyle sneakers | fashion & footwear | nike | casual shoes | trainers | streetwear | premium tier | in stock available to buy | price 7499 inr | rs 7,499 | ₹7,499 | within 7500 rupees | up to 7500 inr | under 7500 rupees | within 7.5k | under 7.5k | 19.97% off | save 1871 rupees | discounted product | sale offer | rating 3.8 out of 5 | product id ghi-05-010"
     },
     {
       "product_id": "GHI-05-011",
@@ -2656,7 +2656,7 @@
       "rating": 4.1,
       "verified_rating_count": 3269,
       "stock_quantity": 23,
-      "quality_tier": "standard",
+      "quality_tier": "premium",
       "keywords": "adidas samba og | adidas | lifestyle sneakers | fashion & footwear | casual shoes | trainers | streetwear",
       "image_path": "images/GHI-05-011.jpg",
       "image_available": false,
@@ -2664,8 +2664,8 @@
       "savings_inr": 1111,
       "adjusted_rating": 4.097,
       "value_score": 60.36,
-      "premium_score": 62.78,
-      "search_text": "adidas samba og | adidas samba og - lifestyle sneakers. | lifestyle sneakers | fashion & footwear | adidas | casual shoes | trainers | streetwear | standard tier | in stock available to buy | price 9999 inr | rs 9,999 | ₹9,999 | within 10000 rupees | up to 10000 inr | under 10000 rupees | within 10k | under 10k | 10% off | save 1111 rupees | discounted product | sale offer | rating 4.1 out of 5 | product id ghi-05-011"
+      "premium_score": 92.78,
+      "search_text": "adidas samba og | adidas samba og - lifestyle sneakers. | lifestyle sneakers | fashion & footwear | adidas | casual shoes | trainers | streetwear | premium tier | in stock available to buy | price 9999 inr | rs 9,999 | ₹9,999 | within 10000 rupees | up to 10000 inr | under 10000 rupees | within 10k | under 10k | 10% off | save 1111 rupees | discounted product | sale offer | rating 4.1 out of 5 | product id ghi-05-011"
     },
     {
       "product_id": "GHI-05-012",
@@ -2728,7 +2728,7 @@
       "rating": 4.6,
       "verified_rating_count": 9984,
       "stock_quantity": 77,
-      "quality_tier": "standard",
+      "quality_tier": "premium",
       "keywords": "skechers go walk 6 | skechers | walking shoes | fashion & footwear | walking footwear | comfortable shoes",
       "image_path": "images/GHI-05-014.jpg",
       "image_available": false,
@@ -2736,8 +2736,8 @@
       "savings_inr": 551,
       "adjusted_rating": 4.594,
       "value_score": 67.3,
-      "premium_score": 66.75,
-      "search_text": "skechers go walk 6 | skechers go walk 6 - walking shoes. | walking shoes | fashion & footwear | skechers | walking footwear | comfortable shoes | standard tier | in stock available to buy | price 4999 inr | rs 4,999 | ₹4,999 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 9.93% off | save 551 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-05-014"
+      "premium_score": 96.75,
+      "search_text": "skechers go walk 6 | skechers go walk 6 - walking shoes. | walking shoes | fashion & footwear | skechers | walking footwear | comfortable shoes | premium tier | in stock available to buy | price 4999 inr | rs 4,999 | ₹4,999 | within 5000 rupees | up to 5000 inr | under 5000 rupees | within 5k | under 5k | 9.93% off | save 551 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-05-014"
     },
     {
       "product_id": "GHI-05-015",
@@ -2771,21 +2771,21 @@
       "description": "Bata Power running shoes - Running footwear.",
       "features": "Running footwear",
       "brand": "Bata",
-      "mrp_inr": 1300,
+      "mrp_inr": 1299,
       "sale_price_inr": 1299,
       "rating": 4.2,
       "verified_rating_count": 15993,
       "stock_quantity": 28,
-      "quality_tier": "standard",
+      "quality_tier": "budget",
       "keywords": "bata power running shoes | bata | running footwear | fashion & footwear | jogging shoes | trainers | sports footwear",
       "image_path": "images/GHI-05-016.jpg",
       "image_available": false,
-      "discount_pct": 0.08,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.1988,
-      "value_score": 58.81,
-      "premium_score": 63.59,
-      "search_text": "bata power running shoes | bata power running shoes - running footwear. | running footwear | fashion & footwear | bata | jogging shoes | trainers | sports footwear | standard tier | in stock available to buy | price 1299 inr | rs 1,299 | ₹1,299 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 0.08% off | save 1 rupees | discounted product | sale offer | rating 4.2 out of 5 | product id ghi-05-016"
+      "value_score": 58.78,
+      "premium_score": 33.59,
+      "search_text": "bata power running shoes | bata power running shoes - running footwear. | running footwear | fashion & footwear | bata | jogging shoes | trainers | sports footwear | budget tier | in stock available to buy | price 1299 inr | rs 1,299 | ₹1,299 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | rating 4.2 out of 5 | product id ghi-05-016"
     },
     {
       "product_id": "GHI-05-017",
@@ -2824,7 +2824,7 @@
       "rating": 4.6,
       "verified_rating_count": 952,
       "stock_quantity": 92,
-      "quality_tier": "standard",
+      "quality_tier": "budget",
       "keywords": "wildcraft wiki backpack | wildcraft | everyday backpack | fashion & footwear | rucksack | daypack | bag",
       "image_path": "images/GHI-05-018.jpg",
       "image_available": false,
@@ -2832,8 +2832,8 @@
       "savings_inr": 231,
       "adjusted_rating": 4.543,
       "value_score": 68.13,
-      "premium_score": 66.34,
-      "search_text": "wildcraft wiki backpack | wildcraft wiki backpack - everyday backpack. | everyday backpack | fashion & footwear | wildcraft | rucksack | daypack | bag | standard tier | in stock available to buy | price 1299 inr | rs 1,299 | ₹1,299 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 15.1% off | save 231 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-05-018"
+      "premium_score": 36.34,
+      "search_text": "wildcraft wiki backpack | wildcraft wiki backpack - everyday backpack. | everyday backpack | fashion & footwear | wildcraft | rucksack | daypack | bag | budget tier | in stock available to buy | price 1299 inr | rs 1,299 | ₹1,299 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 15.1% off | save 231 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-05-018"
     },
     {
       "product_id": "GHI-05-019",
@@ -2872,7 +2872,7 @@
       "rating": 4.7,
       "verified_rating_count": 4424,
       "stock_quantity": 26,
-      "quality_tier": "standard",
+      "quality_tier": "budget",
       "keywords": "skybags brat backpack | skybags | student backpack | fashion & footwear | school bag | college bag | student bag",
       "image_path": "images/GHI-05-020.jpg",
       "image_available": false,
@@ -2880,8 +2880,8 @@
       "savings_inr": 131,
       "adjusted_rating": 4.6845,
       "value_score": 68.54,
-      "premium_score": 67.48,
-      "search_text": "skybags brat backpack | skybags brat backpack - student backpack. | student backpack | fashion & footwear | skybags | school bag | college bag | student bag | standard tier | in stock available to buy | price 1199 inr | rs 1,199 | ₹1,199 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 9.85% off | save 131 rupees | discounted product | sale offer | high customer rating | rating 4.7 out of 5 | product id ghi-05-020"
+      "premium_score": 37.48,
+      "search_text": "skybags brat backpack | skybags brat backpack - student backpack. | student backpack | fashion & footwear | skybags | school bag | college bag | student bag | budget tier | in stock available to buy | price 1199 inr | rs 1,199 | ₹1,199 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 9.85% off | save 131 rupees | discounted product | sale offer | high customer rating | rating 4.7 out of 5 | product id ghi-05-020"
     },
     {
       "product_id": "GHI-05-021",
@@ -2891,21 +2891,21 @@
       "description": "Safari Thorium Neo cabin trolley - Cabin luggage.",
       "features": "Cabin luggage",
       "brand": "Safari",
-      "mrp_inr": 3000,
+      "mrp_inr": 2999,
       "sale_price_inr": 2999,
       "rating": 3.7,
       "verified_rating_count": 17159,
       "stock_quantity": 218,
-      "quality_tier": "premium",
+      "quality_tier": "standard",
       "keywords": "safari thorium neo cabin trolley | safari | cabin luggage | fashion & footwear | carry on | suitcase | wheeled luggage",
       "image_path": "images/GHI-05-021.jpg",
       "image_available": false,
-      "discount_pct": 0.03,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 3.7017,
-      "value_score": 51.83,
-      "premium_score": 89.61,
-      "search_text": "safari thorium neo cabin trolley | safari thorium neo cabin trolley - cabin luggage. | cabin luggage | fashion & footwear | safari | carry on | suitcase | wheeled luggage | premium tier | in stock available to buy | price 2999 inr | rs 2,999 | ₹2,999 | within 3000 rupees | up to 3000 inr | under 3000 rupees | within 3k | under 3k | 0.03% off | save 1 rupees | discounted product | sale offer | rating 3.7 out of 5 | product id ghi-05-021"
+      "value_score": 51.82,
+      "premium_score": 59.61,
+      "search_text": "safari thorium neo cabin trolley | safari thorium neo cabin trolley - cabin luggage. | cabin luggage | fashion & footwear | safari | carry on | suitcase | wheeled luggage | standard tier | in stock available to buy | price 2999 inr | rs 2,999 | ₹2,999 | within 3000 rupees | up to 3000 inr | under 3000 rupees | within 3k | under 3k | rating 3.7 out of 5 | product id ghi-05-021"
     },
     {
       "product_id": "GHI-05-022",
@@ -2920,7 +2920,7 @@
       "rating": 4.6,
       "verified_rating_count": 15508,
       "stock_quantity": 153,
-      "quality_tier": "premium",
+      "quality_tier": "standard",
       "keywords": "titan karishma analog watch | titan | analog wristwatch | fashion & footwear | wrist watch | analog timepiece",
       "image_path": "images/GHI-05-022.jpg",
       "image_available": false,
@@ -2928,8 +2928,8 @@
       "savings_inr": 621,
       "adjusted_rating": 4.5962,
       "value_score": 70.32,
-      "premium_score": 96.77,
-      "search_text": "titan karishma analog watch | titan karishma analog watch - analog wristwatch. | analog wristwatch | fashion & footwear | titan | wrist watch | analog timepiece | premium tier | in stock available to buy | price 2499 inr | rs 2,499 | ₹2,499 | within 2500 rupees | up to 2500 inr | under 2500 rupees | within 2.5k | under 2.5k | 19.9% off | save 621 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-05-022"
+      "premium_score": 66.77,
+      "search_text": "titan karishma analog watch | titan karishma analog watch - analog wristwatch. | analog wristwatch | fashion & footwear | titan | wrist watch | analog timepiece | standard tier | in stock available to buy | price 2499 inr | rs 2,499 | ₹2,499 | within 2500 rupees | up to 2500 inr | under 2500 rupees | within 2.5k | under 2.5k | 19.9% off | save 621 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-05-022"
     },
     {
       "product_id": "GHI-05-023",
@@ -2939,21 +2939,21 @@
       "description": "Fastrack Reflex Play - Smartwatch.",
       "features": "Smartwatch",
       "brand": "Fastrack",
-      "mrp_inr": 3000,
+      "mrp_inr": 2999,
       "sale_price_inr": 2999,
       "rating": 3.9,
       "verified_rating_count": 9497,
       "stock_quantity": 0,
-      "quality_tier": "premium",
+      "quality_tier": "standard",
       "keywords": "fastrack reflex play | fastrack | smartwatch | fashion & footwear | smart watch | wearable | wrist gadget",
       "image_path": "images/GHI-05-023.jpg",
       "image_available": false,
-      "discount_pct": 0.03,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 3.901,
-      "value_score": 54.62,
-      "premium_score": 91.21,
-      "search_text": "fastrack reflex play | fastrack reflex play - smartwatch. | smartwatch | fashion & footwear | fastrack | smart watch | wearable | wrist gadget | premium tier | out of stock unavailable | price 2999 inr | rs 2,999 | ₹2,999 | within 3000 rupees | up to 3000 inr | under 3000 rupees | within 3k | under 3k | 0.03% off | save 1 rupees | discounted product | sale offer | rating 3.9 out of 5 | product id ghi-05-023"
+      "value_score": 54.61,
+      "premium_score": 61.21,
+      "search_text": "fastrack reflex play | fastrack reflex play - smartwatch. | smartwatch | fashion & footwear | fastrack | smart watch | wearable | wrist gadget | standard tier | out of stock unavailable | price 2999 inr | rs 2,999 | ₹2,999 | within 3000 rupees | up to 3000 inr | under 3000 rupees | within 3k | under 3k | rating 3.9 out of 5 | product id ghi-05-023"
     },
     {
       "product_id": "GHI-05-024",
@@ -2963,21 +2963,21 @@
       "description": "Casio F-91W - Digital watch.",
       "features": "Digital watch",
       "brand": "Casio",
-      "mrp_inr": 1300,
+      "mrp_inr": 1299,
       "sale_price_inr": 1299,
       "rating": 4.0,
       "verified_rating_count": 7695,
       "stock_quantity": 208,
-      "quality_tier": "premium",
+      "quality_tier": "budget",
       "keywords": "casio f-91w | casio f 91w | casio | digital watch | fashion & footwear | wrist watch | digital timepiece",
       "image_path": "images/GHI-05-024.jpg",
       "image_available": false,
-      "discount_pct": 0.08,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.0,
-      "value_score": 56.02,
-      "premium_score": 92.0,
-      "search_text": "casio f-91w | casio f-91w - digital watch. | digital watch | fashion & footwear | casio | wrist watch | digital timepiece | premium tier | in stock available to buy | price 1299 inr | rs 1,299 | ₹1,299 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | 0.08% off | save 1 rupees | discounted product | sale offer | rating 4.0 out of 5 | product id ghi-05-024"
+      "value_score": 56.0,
+      "premium_score": 32.0,
+      "search_text": "casio f-91w | casio f-91w - digital watch. | digital watch | fashion & footwear | casio | wrist watch | digital timepiece | budget tier | in stock available to buy | price 1299 inr | rs 1,299 | ₹1,299 | within 1500 rupees | up to 1500 inr | under 1500 rupees | within 1.5k | under 1.5k | rating 4.0 out of 5 | product id ghi-05-024"
     },
     {
       "product_id": "GHI-05-025",
@@ -3659,7 +3659,7 @@
       "description": "Borosil Hydra Trek 500ml - Insulated bottle.",
       "features": "Insulated bottle",
       "brand": "Borosil",
-      "mrp_inr": 700,
+      "mrp_inr": 699,
       "sale_price_inr": 699,
       "rating": 4.6,
       "verified_rating_count": 15785,
@@ -3668,12 +3668,12 @@
       "keywords": "borosil hydra trek 500ml | borosil | insulated bottle | home & kitchen | thermos | flask | drink bottle",
       "image_path": "images/GHI-07-003.jpg",
       "image_available": false,
-      "discount_pct": 0.14,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.5962,
-      "value_score": 64.39,
+      "value_score": 64.35,
       "premium_score": 66.77,
-      "search_text": "borosil hydra trek 500ml | borosil hydra trek 500ml - insulated bottle. | insulated bottle | home & kitchen | borosil | thermos | flask | drink bottle | standard tier | in stock available to buy | price 699 inr | rs 699 | ₹699 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | 0.14% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-07-003"
+      "search_text": "borosil hydra trek 500ml | borosil hydra trek 500ml - insulated bottle. | insulated bottle | home & kitchen | borosil | thermos | flask | drink bottle | standard tier | in stock available to buy | price 699 inr | rs 699 | ₹699 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | high customer rating | rating 4.6 out of 5 | product id ghi-07-003"
     },
     {
       "product_id": "GHI-07-004",
@@ -3971,7 +3971,7 @@
       "description": "Wakefit Orthopedic Memory Foam mattress - Mattress.",
       "features": "Mattress",
       "brand": "Wakefit",
-      "mrp_inr": 12000,
+      "mrp_inr": 11999,
       "sale_price_inr": 11999,
       "rating": 4.0,
       "verified_rating_count": 8560,
@@ -3980,12 +3980,12 @@
       "keywords": "wakefit orthopedic memory foam mattress | wakefit | mattress | home & kitchen | bed mattress | foam mattress | bedding",
       "image_path": "images/GHI-07-016.jpg",
       "image_available": false,
-      "discount_pct": 0.01,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.0,
       "value_score": 56.0,
       "premium_score": 92.0,
-      "search_text": "wakefit orthopedic memory foam mattress | wakefit orthopedic memory foam mattress - mattress. | mattress | home & kitchen | wakefit | bed mattress | foam mattress | bedding | premium tier | in stock available to buy | price 11999 inr | rs 11,999 | ₹11,999 | within 15000 rupees | up to 15000 inr | under 15000 rupees | within 15k | under 15k | 0.01% off | save 1 rupees | discounted product | sale offer | rating 4.0 out of 5 | product id ghi-07-016"
+      "search_text": "wakefit orthopedic memory foam mattress | wakefit orthopedic memory foam mattress - mattress. | mattress | home & kitchen | wakefit | bed mattress | foam mattress | bedding | premium tier | in stock available to buy | price 11999 inr | rs 11,999 | ₹11,999 | within 15000 rupees | up to 15000 inr | under 15000 rupees | within 15k | under 15k | rating 4.0 out of 5 | product id ghi-07-016"
     },
     {
       "product_id": "GHI-07-017",
@@ -4163,7 +4163,7 @@
       "description": "Godrej New Stilo safe - Home safe.",
       "features": "Home safe",
       "brand": "Godrej",
-      "mrp_inr": 13000,
+      "mrp_inr": 12999,
       "sale_price_inr": 12999,
       "rating": 4.7,
       "verified_rating_count": 11769,
@@ -4172,12 +4172,12 @@
       "keywords": "godrej new stilo safe | godrej | home safe | home & kitchen | locker | security box | valuables storage",
       "image_path": "images/GHI-07-024.jpg",
       "image_available": false,
-      "discount_pct": 0.01,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.6941,
       "value_score": 65.72,
       "premium_score": 97.55,
-      "search_text": "godrej new stilo safe | godrej new stilo safe - home safe. | home safe | home & kitchen | godrej | locker | security box | valuables storage | premium tier | in stock available to buy | price 12999 inr | rs 12,999 | ₹12,999 | within 15000 rupees | up to 15000 inr | under 15000 rupees | within 15k | under 15k | 0.01% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.7 out of 5 | product id ghi-07-024"
+      "search_text": "godrej new stilo safe | godrej new stilo safe - home safe. | home safe | home & kitchen | godrej | locker | security box | valuables storage | premium tier | in stock available to buy | price 12999 inr | rs 12,999 | ₹12,999 | within 15000 rupees | up to 15000 inr | under 15000 rupees | within 15k | under 15k | high customer rating | rating 4.7 out of 5 | product id ghi-07-024"
     },
     {
       "product_id": "GHI-07-025",
@@ -4499,7 +4499,7 @@
       "description": "Kobo 2kg dumbbell pair - Strength training weights.",
       "features": "Strength training weights",
       "brand": "Kobo",
-      "mrp_inr": 800,
+      "mrp_inr": 799,
       "sale_price_inr": 799,
       "rating": 4.6,
       "verified_rating_count": 8645,
@@ -4508,12 +4508,12 @@
       "keywords": "kobo 2kg dumbbell pair | kobo | strength training weights | sports & fitness | hand weights | gym weights | home workout",
       "image_path": "images/GHI-08-013.jpg",
       "image_available": false,
-      "discount_pct": 0.12,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.5931,
-      "value_score": 64.34,
+      "value_score": 64.3,
       "premium_score": 66.74,
-      "search_text": "kobo 2kg dumbbell pair | kobo 2kg dumbbell pair - strength training weights. | strength training weights | sports & fitness | kobo | hand weights | gym weights | home workout | standard tier | in stock available to buy | price 799 inr | rs 799 | ₹799 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | 0.12% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-08-013"
+      "search_text": "kobo 2kg dumbbell pair | kobo 2kg dumbbell pair - strength training weights. | strength training weights | sports & fitness | kobo | hand weights | gym weights | home workout | standard tier | in stock available to buy | price 799 inr | rs 799 | ₹799 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | high customer rating | rating 4.6 out of 5 | product id ghi-08-013"
     },
     {
       "product_id": "GHI-08-014",
@@ -4739,7 +4739,7 @@
       "description": "Firefox Bad Attitude 8 - Mountain bicycle.",
       "features": "Mountain bicycle",
       "brand": "Firefox",
-      "mrp_inr": 16000,
+      "mrp_inr": 15999,
       "sale_price_inr": 15999,
       "rating": 4.9,
       "verified_rating_count": 5657,
@@ -4748,12 +4748,12 @@
       "keywords": "firefox bad attitude 8 | firefox | mountain bicycle | sports & fitness | mountain bike | mtb | cycling",
       "image_path": "images/GHI-08-023.jpg",
       "image_available": false,
-      "discount_pct": 0.01,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.8844,
       "value_score": 68.38,
       "premium_score": 99.08,
-      "search_text": "firefox bad attitude 8 | firefox bad attitude 8 - mountain bicycle. | mountain bicycle | sports & fitness | firefox | mountain bike | mtb | cycling | premium tier | out of stock unavailable | price 15999 inr | rs 15,999 | ₹15,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | 0.01% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.9 out of 5 | product id ghi-08-023"
+      "search_text": "firefox bad attitude 8 | firefox bad attitude 8 - mountain bicycle. | mountain bicycle | sports & fitness | firefox | mountain bike | mtb | cycling | premium tier | out of stock unavailable | price 15999 inr | rs 15,999 | ₹15,999 | within 20000 rupees | up to 20000 inr | under 20000 rupees | within 20k | under 20k | high customer rating | rating 4.9 out of 5 | product id ghi-08-023"
     },
     {
       "product_id": "GHI-08-024",
@@ -4787,7 +4787,7 @@
       "description": "Cultsport Smartbike C2 - Exercise bike.",
       "features": "Exercise bike",
       "brand": "Cultsport",
-      "mrp_inr": 25000,
+      "mrp_inr": 24999,
       "sale_price_inr": 24999,
       "rating": 4.2,
       "verified_rating_count": 5050,
@@ -4797,7 +4797,7 @@
       "image_path": "images/GHI-08-025.jpg",
       "image_available": false,
       "discount_pct": 0.0,
-      "savings_inr": 1,
+      "savings_inr": 0,
       "adjusted_rating": 4.1961,
       "value_score": 58.75,
       "premium_score": 93.57,
@@ -5171,7 +5171,7 @@
       "description": "Fisher-Price Rock-a-Stack - Infant stacking toy.",
       "features": "Infant stacking toy",
       "brand": "Fisher-Price",
-      "mrp_inr": 500,
+      "mrp_inr": 499,
       "sale_price_inr": 499,
       "rating": 4.7,
       "verified_rating_count": 8558,
@@ -5180,12 +5180,12 @@
       "keywords": "fisher-price rock-a-stack | fisher price rock a stack | fisher-price | infant stacking toy | toys & entertainment | stacking rings | baby toy | toddler play",
       "image_path": "images/GHI-09-016.jpg",
       "image_available": false,
-      "discount_pct": 0.2,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.6919,
-      "value_score": 65.75,
+      "value_score": 65.69,
       "premium_score": 37.54,
-      "search_text": "fisher-price rock-a-stack | fisher-price rock-a-stack - infant stacking toy. | infant stacking toy | toys & entertainment | fisher-price | stacking rings | baby toy | toddler play | budget tier | in stock available to buy | price 499 inr | rs 499 | ₹499 | within 500 rupees | up to 500 inr | under 500 rupees | low cost | affordable small purchase | 0.2% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.7 out of 5 | product id ghi-09-016"
+      "search_text": "fisher-price rock-a-stack | fisher-price rock-a-stack - infant stacking toy. | infant stacking toy | toys & entertainment | fisher-price | stacking rings | baby toy | toddler play | budget tier | in stock available to buy | price 499 inr | rs 499 | ₹499 | within 500 rupees | up to 500 inr | under 500 rupees | low cost | affordable small purchase | high customer rating | rating 4.7 out of 5 | product id ghi-09-016"
     },
     {
       "product_id": "GHI-09-017",
@@ -5360,8 +5360,8 @@
       "category_id": "C09",
       "category": "Toys & entertainment",
       "title": "Yamaha PSR-E373",
-      "description": "Yamaha PSR-E373 - Portable keyboard.",
-      "features": "Portable keyboard",
+      "description": "Yamaha PSR-E373 - Portable musical keyboard.",
+      "features": "Portable musical keyboard",
       "brand": "Yamaha",
       "mrp_inr": 15290,
       "sale_price_inr": 12999,
@@ -5369,7 +5369,7 @@
       "verified_rating_count": 17962,
       "stock_quantity": 102,
       "quality_tier": "premium",
-      "keywords": "yamaha psr-e373 | yamaha psr e373 | yamaha | portable keyboard | toys & entertainment | music keyboard | electronic piano | musical instrument",
+      "keywords": "yamaha psr-e373 | yamaha psr e373 | yamaha | portable musical keyboard | toys & entertainment | music keyboard | electronic piano | musical instrument",
       "image_path": "images/GHI-09-024.jpg",
       "image_available": false,
       "discount_pct": 14.98,
@@ -5377,7 +5377,7 @@
       "adjusted_rating": 4.5967,
       "value_score": 68.85,
       "premium_score": 96.77,
-      "search_text": "yamaha psr-e373 | yamaha psr-e373 - portable keyboard. | portable keyboard | toys & entertainment | yamaha | music keyboard | electronic piano | musical instrument | premium tier | in stock available to buy | price 12999 inr | rs 12,999 | ₹12,999 | within 15000 rupees | up to 15000 inr | under 15000 rupees | within 15k | under 15k | 14.98% off | save 2291 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-09-024"
+      "search_text": "yamaha psr-e373 | yamaha psr-e373 - portable musical keyboard. | portable musical keyboard | toys & entertainment | yamaha | music keyboard | electronic piano | musical instrument | premium tier | in stock available to buy | price 12999 inr | rs 12,999 | ₹12,999 | within 15000 rupees | up to 15000 inr | under 15000 rupees | within 15k | under 15k | 14.98% off | save 2291 rupees | discounted product | sale offer | high customer rating | rating 4.6 out of 5 | product id ghi-09-024"
     },
     {
       "product_id": "GHI-09-025",
@@ -5651,7 +5651,7 @@
       "description": "Nescafe Gold Blend 100g - Coffee gift item.",
       "features": "Coffee gift item",
       "brand": "Nescafe",
-      "mrp_inr": 600,
+      "mrp_inr": 599,
       "sale_price_inr": 599,
       "rating": 4.7,
       "verified_rating_count": 13775,
@@ -5660,12 +5660,12 @@
       "keywords": "nescafe gold blend 100g | nescafe | coffee gift item | christmas & gifting | instant coffee | coffee lover | beverage gift",
       "image_path": "images/GHI-10-011.jpg",
       "image_available": false,
-      "discount_pct": 0.17,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 4.695,
-      "value_score": 65.78,
+      "value_score": 65.73,
       "premium_score": 67.56,
-      "search_text": "nescafe gold blend 100g | nescafe gold blend 100g - coffee gift item. | coffee gift item | christmas & gifting | nescafe | instant coffee | coffee lover | beverage gift | standard tier | in stock available to buy | price 599 inr | rs 599 | ₹599 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | 0.17% off | save 1 rupees | discounted product | sale offer | high customer rating | rating 4.7 out of 5 | product id ghi-10-011"
+      "search_text": "nescafe gold blend 100g | nescafe gold blend 100g - coffee gift item. | coffee gift item | christmas & gifting | nescafe | instant coffee | coffee lover | beverage gift | standard tier | in stock available to buy | price 599 inr | rs 599 | ₹599 | within 1000 rupees | up to 1000 inr | under 1000 rupees | within 1k | under 1k | high customer rating | rating 4.7 out of 5 | product id ghi-10-011"
     },
     {
       "product_id": "GHI-10-012",
@@ -5753,7 +5753,7 @@
       "verified_rating_count": 1322,
       "stock_quantity": 46,
       "quality_tier": "budget",
-      "keywords": "christmas bauble set 12 pieces | tree decorations | christmas & gifting | xmas ornaments | tree balls | festive decor",
+      "keywords": "christmas bauble set 12 pieces | tree decorations | christmas & gifting | xmas ornaments | tree baubles | festive decor",
       "image_path": "images/GHI-10-015.jpg",
       "image_available": false,
       "discount_pct": 14.57,
@@ -5761,7 +5761,7 @@
       "adjusted_rating": 4.1859,
       "value_score": 62.97,
       "premium_score": 33.49,
-      "search_text": "christmas bauble set 12 pieces | christmas bauble set 12 pieces - tree decorations. | tree decorations | christmas & gifting | unbranded | xmas ornaments | tree balls | festive decor | budget tier | in stock available to buy | price 299 inr | rs 299 | ₹299 | within 500 rupees | up to 500 inr | under 500 rupees | low cost | affordable small purchase | 14.57% off | save 51 rupees | discounted product | sale offer | rating 4.2 out of 5 | product id ghi-10-015"
+      "search_text": "christmas bauble set 12 pieces | christmas bauble set 12 pieces - tree decorations. | tree decorations | christmas & gifting | unbranded | xmas ornaments | tree baubles | festive decor | budget tier | in stock available to buy | price 299 inr | rs 299 | ₹299 | within 500 rupees | up to 500 inr | under 500 rupees | low cost | affordable small purchase | 14.57% off | save 51 rupees | discounted product | sale offer | rating 4.2 out of 5 | product id ghi-10-015"
     },
     {
       "product_id": "GHI-10-016",
@@ -5987,7 +5987,7 @@
       "description": "The Body Shop Shea gift set - Personal care gift set.",
       "features": "Personal care gift set",
       "brand": "The Body Shop",
-      "mrp_inr": 2500,
+      "mrp_inr": 2499,
       "sale_price_inr": 2499,
       "rating": 3.7,
       "verified_rating_count": 7017,
@@ -5996,12 +5996,12 @@
       "keywords": "the body shop shea gift set | the body shop | personal care gift set | christmas & gifting | bath gift set | body care gift | festive hamper",
       "image_path": "images/GHI-10-025.jpg",
       "image_available": false,
-      "discount_pct": 0.04,
-      "savings_inr": 1,
+      "discount_pct": 0.0,
+      "savings_inr": 0,
       "adjusted_rating": 3.7042,
-      "value_score": 51.87,
+      "value_score": 51.86,
       "premium_score": 89.63,
-      "search_text": "the body shop shea gift set | the body shop shea gift set - personal care gift set. | personal care gift set | christmas & gifting | the body shop | bath gift set | body care gift | festive hamper | premium tier | in stock available to buy | price 2499 inr | rs 2,499 | ₹2,499 | within 2500 rupees | up to 2500 inr | under 2500 rupees | within 2.5k | under 2.5k | 0.04% off | save 1 rupees | discounted product | sale offer | rating 3.7 out of 5 | product id ghi-10-025"
+      "search_text": "the body shop shea gift set | the body shop shea gift set - personal care gift set. | personal care gift set | christmas & gifting | the body shop | bath gift set | body care gift | festive hamper | premium tier | in stock available to buy | price 2499 inr | rs 2,499 | ₹2,499 | within 2500 rupees | up to 2500 inr | under 2500 rupees | within 2.5k | under 2.5k | rating 3.7 out of 5 | product id ghi-10-025"
     }
   ],
   "search_notes": "Keywords are pipe-delimited product-specific aliases. Search_text is a generated index snapshot, not authoritative for price, availability, rating or budget; use numeric fields and hard filters. Price phrases are illustrative and should be regenerated after changes. Use strict < for under and <= for within."

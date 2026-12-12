@@ -194,3 +194,12 @@ When no combination fits the requested limit, the recommendation service can ret
 - `backend/services/agent_replies.py`: `round_up` and `budget_options` turn exact prices into round amounts for buttons; `raise_choices` builds "Set my budget to ₹X" buttons plus "Choose another amount".
 - `backend/services/recommendation_service.py`: `_direct` decides whether a request was specific enough to add straight to the cart. Otherwise the reply asks the customer to choose.
 - Security note: none of these files can approve or pay. The per-order budget is still enforced by the server at checkout, approval and payment.
+
+## Catalog audit and grounding (12 Dec 2026)
+
+- `scripts/audit_catalog.py`: reads the catalog JSON, applies three data rules (wording for product types with a second meaning, no token ₹1 discounts, quality tiers ordered by price inside each category), recomputes the derived columns with the same formulas the Excel workbook uses, and writes the JSON, the Excel file and `docs/CATALOG_AUDIT.md`. It edits the workbook XML directly with the standard library, so no new dependency is needed and formulas and styles stay. Running it again changes nothing (a test checks this).
+- `backend/catalog/search.py`: `SPECIALISED_SENSES` says that a product whose own type contains "musical" is only offered when the query has a music word, or when nothing else matches. `CONTEXT_WORDS` ("work", "office", "travel"...) are dropped from a query only when keeping them finds nothing. Inputs and outputs of `search_products` are unchanged.
+- `backend/catalog/guide.py`: `model_catalog_map()` lists each category with its product types, built from the catalog at start-up and cached. `backend/main.py` appends it to both model instructions. Security: it contains no product IDs, prices or stock, so the model still cannot choose prices; the backend still owns search, budget and payment.
+- `scripts/build_catalog_guides.py`: writes `docs/catalog/<id>-<category>.md` (types, brands, price range and a product table) from the same data, for reviewers and support.
+- `tests/test_catalog_audit.py`: formulas, tiers, no token offers, the keyboard cases and the reported "keyboard and mouse for work" request through `plan_turn`.
+
