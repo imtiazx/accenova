@@ -1,5 +1,12 @@
 # Progress
 
+## Round 5: shorter landing page, animated panels, 5-character passwords (12 Dec 2026)
+
+- **Passwords:** demo accounts now need 5 or more characters (server model, account check, both sign-in forms). New test `test_password_needs_five_characters`. The example name is now imtiazx.
+- **Landing hero:** one GHI Retail line, then Accenove: "It shops. You say yes.", one sentence, three short promises and the 10 catalog categories as links into the store (hidden on phones).
+- **Three panels replay on hover:** the customer panel types the request, shows a typing indicator, then the reply and pick, like iOS chat; the agent panel reveals linked timeline steps; operations lines land and their Allowed or Blocked tag pops. Quick steps, a 2 second hold on the final state, repeat while hovered; leaving shows the final state. Hidden steps keep their space and a CSS subgrid shares rows across panels, so the caption dividers stay at one height (measured equal). Reduced motion keeps the static final state. Figures shown (₹3,999, saving ₹1,331, ₹3,599.10 approved, ₹21,400.90 left) match the catalog and the store's budget panel.
+- **Checks:** 285 tests pass; attack suite 25 of 25; screenshots at 1440, 2560 dark and phone, including mid-animation.
+
 ## Round 4: manual checkout, landing copy and snow on every page (12 Dec 2026)
 
 - **Landing page bug fixed.** The snow canvas had no position rule on the landing stylesheet, so it sat in the page flow and added a screen-sized blank area below the footer (very visible in dark mode). Both effect canvases now position themselves inline, on every page.

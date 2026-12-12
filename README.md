@@ -34,7 +34,7 @@ $env:OPENAI_MODEL = 'gpt-5.4-mini'
 .\.venv\Scripts\python -m uvicorn backend.main:app --host 127.0.0.1 --port 8001
 ```
 
-Open `http://127.0.0.1:8001/` for the home page: enter a name and a password of at least 12 characters and press Continue (a new name creates the account; it is the same step). You land in the store at `/shop`; the operations view is at `/ops`. Without a key the storefront, cart and secure checkout still work; only the agent returns a clear "not configured" message.
+Open `http://127.0.0.1:8001/` for the home page: enter a name and a password of at least 5 characters and press Continue (a new name creates the account; it is the same step). You land in the store at `/shop`; the operations view is at `/ops`. Without a key the storefront, cart and secure checkout still work; only the agent returns a clear "not configured" message.
 
 Optional settings are listed in `.env.example` (placeholders only; it is documentation, not loaded automatically). `ACCENOVE_MANDATE_SECRET` sets the mandate signing secret; if unset, a random one is generated at each start. `ACCENOVE_DB_PATH` points a rehearsal at a separate database.
 

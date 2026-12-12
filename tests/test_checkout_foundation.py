@@ -140,3 +140,18 @@ def test_database_reopens_without_resetting_balance_or_cart(tmp_path):
         assert row['balance_paise'] == store.INITIAL_BALANCE
         assert row['cart_version'] == 1
         assert json.loads(row['cart_json'])[0]['product_id'] == 'GHI-01-001'
+
+
+def test_password_needs_five_characters(tmp_path, monkeypatch):
+    """Demo accounts accept a password of 5 or more characters and refuse anything shorter."""
+    import backend.main as main
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(main, 'CHECKOUT_DB', tmp_path / 'password.sqlite3')
+    client = TestClient(main.app, base_url='http://localhost')
+    headers = {'X-Accenove-Demo': '1'}
+    short = client.post('/api/demo/sign-in', headers=headers,
+                        json={'username': 'short_pw', 'password': 'abcd', 'create_account': True})
+    assert short.status_code == 422
+    ok = client.post('/api/demo/sign-in', headers=headers,
+                     json={'username': 'five_pw', 'password': 'abcde', 'create_account': True})
+    assert ok.status_code == 200

@@ -48,7 +48,7 @@ $('peek').addEventListener('click', () => {
 });
 $('access-password').addEventListener('input', e => {
   const v = e.target.value;
-  const score = Math.min(4, (v.length >= 12) + (v.length >= 16) + /[A-Z]/.test(v) + /[^A-Za-z0-9]/.test(v) + /\d/.test(v) - 1);
+  const score = Math.min(4, (v.length >= 8) + (v.length >= 12) + /[A-Z]/.test(v) + /[^A-Za-z0-9]/.test(v) + /\d/.test(v) - 1);
   $('strength-bar').style.width = v ? `${Math.max(8, score * 25)}%` : '0';
 });
 
@@ -62,7 +62,7 @@ $('access-form').addEventListener('submit', async event => {
   const name = $('access-name'), password = $('access-password'), error = $('access-error'), button = $('access-submit');
   error.textContent = '';
   if (!/^[A-Za-z0-9_]{3,32}$/.test(name.value.trim())) { error.textContent = 'Use 3 to 32 letters, numbers or underscores for your name.'; name.focus(); return; }
-  if (password.value.length < 12) { error.textContent = 'Your password needs at least 12 characters.'; password.focus(); return; }
+  if (password.value.length < 5) { error.textContent = 'Your password needs at least 5 characters.'; password.focus(); return; }
   button.setAttribute('aria-busy', 'true'); button.disabled = true;
   try {
     let status = await signIn(name.value.trim(), password.value, false);
@@ -106,6 +106,7 @@ fetch('/data/Accenove_products_v3.json').then(r => r.ok ? r.json() : null).then(
   set('products', data.products.length);
   set('categories', new Set(data.products.map(p => p.category)).size);
   samplePick(data.products);
+  aisles(data.products);
 }).catch(() => {});
 
 // The customer panel shows a real catalog product (name, price and drawn art from the catalog
@@ -157,4 +158,62 @@ document.querySelectorAll('.tilt').forEach(card => {
     if (!reducedMotion.matches) card.style.transform = `perspective(900px) rotateX(${(0.5 - y) * 6}deg) rotateY(${(x - 0.5) * 8}deg)`;
   });
   card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+});
+
+// ---------------------------------------------------------------- category aisles (from the catalog file)
+function aisles(products) {
+  const host = $('aisles');
+  if (!host) return;
+  const counts = new Map();
+  for (const p of products) counts.set(p.category, (counts.get(p.category) || 0) + 1);
+  host.replaceChildren(...[...counts.keys()].map(name => {
+    const link = document.createElement('a');
+    link.href = '/shop';
+    link.textContent = name;
+    return link;
+  }));
+}
+
+// ---------------------------------------------------------------- three-panel demos
+// Each panel always shows its final state. While the pointer is over a panel, it replays:
+// quick steps, a 2 second hold on the final state, then again, until the pointer leaves.
+// Hidden steps keep their space (opacity only), so nothing below them moves.
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+document.querySelectorAll('[data-demo]').forEach(panel => {
+  let run = 0;
+  const steps = [...panel.querySelectorAll('[data-step]')];
+  const typed = panel.querySelector('[data-type]');
+  const typing = panel.querySelector('.typing');
+  const finalState = () => {
+    panel.classList.remove('playing');
+    steps.forEach(step => step.classList.remove('shown'));
+    if (typed) typed.textContent = typed.dataset.type;
+    if (typing) typing.classList.remove('shown');
+  };
+  async function play(id) {
+    while (id === run) {
+      panel.classList.add('playing');
+      steps.forEach(step => step.classList.remove('shown'));
+      if (typed) {
+        typed.textContent = '';
+        typed.classList.add('shown');
+        for (const char of typed.dataset.type) {
+          if (id !== run) return;
+          typed.textContent += char;
+          await sleep(26);
+        }
+        await sleep(180);
+      }
+      if (typing) { typing.classList.add('shown'); await sleep(650); typing.classList.remove('shown'); }
+      for (const step of steps) {
+        if (id !== run) return;
+        step.classList.add('shown');
+        await sleep(panel.dataset.demo === 'customer' ? 380 : 480);
+      }
+      await sleep(2000);
+    }
+  }
+  if (reducedMotion.matches) return;
+  panel.addEventListener('pointerenter', () => { run += 1; play(run); });
+  panel.addEventListener('pointerleave', () => { run += 1; finalState(); });
 });

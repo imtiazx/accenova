@@ -1,5 +1,13 @@
 # Backend walkthrough
 
+## Round 5: landing panel demos (12 Dec 2026)
+
+**frontend/js/home.js.** Each `[data-demo]` panel always renders its final state. `pointerenter` starts a loop (`play`): type the `[data-type]` text, show the typing dots, reveal each `[data-step]` in turn, hold 2 seconds, repeat. A run counter cancels the loop on `pointerleave`, which restores the final state. `aisles()` lists the catalog's categories as store links.
+
+**frontend/css/home.css.** `.trio` uses `grid-template-rows: subgrid` so the title, demo, caption and link rows line up across panels. `.playing [data-step]` hides steps with opacity and transform only, so layout never shifts.
+
+**Password rule.** `SignInRequest.password` (backend/main.py) and `checkout_foundation.sign_in` both accept 5 to 128 characters.
+
 ## Round 4: order channel label and manual checkout (12 Dec 2026)
 
 **backend/security/checkout_security.py.** `connect()` adds a `channel` column to `checkout_requests` if missing (default 'agent'). `create_checkout(db, token, channel)` stores it and writes it into the audit detail; `recent_orders` returns it. It is a display label only, never an input to any security decision.

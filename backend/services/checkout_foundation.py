@@ -104,7 +104,7 @@ def customer(db, token):
 def reviewer_login(db, username, password, register=False):
     """Create or authenticate one local reviewer; never reuse the legacy demo wallet."""
     username = username.strip().lower()
-    if not re.fullmatch(r'[a-z0-9_]{3,32}', username) or not 12 <= len(password) <= 128:
+    if not re.fullmatch(r'[a-z0-9_]{3,32}', username) or not 5 <= len(password) <= 128:
         raise CartError('Invalid reviewer credentials')
     row = db.execute('SELECT * FROM reviewers WHERE username = ?', (username,)).fetchone()
     if register:

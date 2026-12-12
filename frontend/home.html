@@ -32,18 +32,19 @@
   <!-- Hero: the visitor's job is to get into the store, so the sign-in card sits beside the promise. -->
   <section class="hero wrap" id="top">
     <div class="hero-copy">
-      <p class="event"><img src="/frontend/img/accenove-logo.png" alt="" width="28" height="28">Accenove, the secure shopping agent at GHI Retail</p>
-      <h1>An agent that shops for you and pays only with your yes.</h1>
-      <p class="lede">Tell Accenove what you need. It builds an approval-ready cart from the GHI catalog in seconds, explains every pick, and stops at checkout until you approve the exact amount.</p>
+      <p class="event">GHI Retail. 250 products, 10 categories, one very good shopping agent.</p>
+      <h1>It shops.<br>You say yes.</h1>
+      <p class="lede"><img src="/frontend/img/accenove-logo.png" alt="" width="26" height="26"><span><b>Accenove</b> builds a ranked, in-budget cart in seconds. Checkout waits for you. Always.</span></p>
       <div class="ask" aria-live="off">
         <span>Try asking</span>
         <p><span id="typed"></span><span class="caret" aria-hidden="true"></span></p>
       </div>
       <ul class="promises">
-        <li>Saves you the search: ranked picks with the reason and the saving</li>
-        <li>Your budget for each order, enforced by the store, not the AI</li>
-        <li>Every payment is signed, single use and approved by you</li>
+        <li><span><b>Picks with receipts.</b> Every choice explained.</span></li>
+        <li><span><b>Budgets enforced by code,</b> not vibes.</span></li>
+        <li><span><b>No yes, no pay.</b> Not even a rupee.</span></li>
       </ul>
+      <nav class="aisles" id="aisles" aria-label="Shop by category"></nav>
     </div>
 
     <!-- Sign in and "new here" are one step: the same form, one Continue button. -->
@@ -56,10 +57,10 @@
       <p class="note" id="access-note">Returning or new, it's the same single step.</p>
       <form id="access-form" novalidate>
         <label class="field"><span>Name</span>
-          <input id="access-name" name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="e.g. priya_k" spellcheck="false">
+          <input id="access-name" name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="e.g. imtiazx" spellcheck="false">
         </label>
         <label class="field"><span>Password</span>
-          <input id="access-password" name="password" type="password" required minlength="12" maxlength="128" autocomplete="current-password" placeholder="12 characters or more">
+          <input id="access-password" name="password" type="password" required minlength="5" maxlength="128" autocomplete="current-password" placeholder="5 characters or more">
           <button type="button" class="peek" id="peek" aria-label="Show password">Show</button>
         </label>
         <div class="strength" aria-hidden="true"><i id="strength-bar"></i></div>
@@ -76,51 +77,57 @@
     </section>
   </section>
 
-  <!-- Signature: one request seen from the three sides the demo shows side by side. -->
+  <!-- Signature: one request seen from three sides. Hover a panel to replay it (home.js). -->
   <section class="views wrap" id="views" aria-labelledby="views-title">
     <div class="section-head">
-      <h2 id="views-title">Transparent by design, from every side</h2>
-      <p>The customer, the agent's visible steps and the operations team see the same request at the same time. These panels illustrate those screens.</p>
+      <h2 id="views-title">Three screens. One honest story.</h2>
+      <p>Hover a panel to watch one request play out. Illustrations of the live screens.</p>
     </div>
     <div class="trio">
-      <article class="view">
+      <article class="view" data-demo="customer">
         <h3>The customer</h3>
-        <p class="bubble">Noise-cancelling headphones under ₹5,000</p>
-        <div class="pick" id="sample-pick"><div class="pick-art" aria-hidden="true"></div><div><b>Soundcore Q20i</b><span>₹3,999, first pick for this request</span></div></div>
-        <p class="caption">You stay in charge: pick, change or reject anything the agent suggests.</p>
+        <div class="demo chat">
+          <p class="bubble me"><span class="ghost" aria-hidden="true">Noise-cancelling headphones under ₹5,000</span><span class="live" data-type="Noise-cancelling headphones under ₹5,000">Noise-cancelling headphones under ₹5,000</span></p>
+          <div class="slot"><p class="bubble them" data-step>Top pick for best value. Saves ₹1,331.</p><p class="bubble typing" aria-hidden="true"><i></i><i></i><i></i></p></div>
+          <div class="pick" id="sample-pick" data-step><div class="pick-art" aria-hidden="true"></div><div><b>Soundcore Q20i</b><span>₹3,999, saves ₹1,331 on MRP</span></div></div>
+        </div>
+        <p class="caption">You pick, change or reject. The agent suggests.</p>
+        <span class="foot-slot"></span>
       </article>
-      <article class="view">
+      <article class="view" data-demo="agent">
         <h3>The agent</h3>
-        <ol class="steps">
-          <li>Understood your request</li>
-          <li>Searched the GHI catalog</li>
-          <li>Ranked the options for best value</li>
-          <li>Checked them against your budget</li>
+        <ol class="demo timeline">
+          <li data-step><b>Understood your request</b><span>Headphones, under ₹5,000</span></li>
+          <li data-step><b>Searched the GHI catalog</b><span>Only real products, real stock</span></li>
+          <li data-step><b>Ranked for best value</b><span>Score, rating and saving</span></li>
+          <li data-step><b>Checked your budget</b><span>₹21,400.90 left this order</span></li>
         </ol>
-        <p class="caption">Each step it takes is shown in plain words, as it happens.</p>
+        <p class="caption">Every step, in plain words, as it happens.</p>
+        <span class="foot-slot"></span>
       </article>
-      <article class="view">
+      <article class="view" data-demo="ops">
         <h3>Operations</h3>
-        <ul class="checks">
-          <li><span class="ok">Allowed</span>Cart prepared for review</li>
-          <li><span class="no">Blocked</span>Payment without approval</li>
-          <li><span class="no">Blocked</span>A reused payment token</li>
+        <ul class="demo checks">
+          <li data-step><span class="line">Cart prepared for review</span><span class="tag ok">Allowed</span></li>
+          <li data-step><span class="line">Agent tries to pay on its own</span><span class="tag no">Blocked</span></li>
+          <li data-step><span class="line">Payment token used twice</span><span class="tag no">Blocked</span></li>
+          <li data-step><span class="line">Customer approves ₹3,599.10</span><span class="tag ok">Allowed</span></li>
         </ul>
-        <p class="caption">Each allowed and blocked action, with checks no one can switch off.</p>
-        <a class="text-link" href="/ops">Open the operations view</a>
+        <p class="caption">Rules nobody can switch off. Not the agent, not support.</p>
+        <a class="text-link foot-slot" href="/ops">Open the operations view</a>
       </article>
     </div>
   </section>
 
   <section class="safety wrap" id="safety" aria-labelledby="safety-title">
     <div class="section-head">
-      <h2 id="safety-title">Responsible AI, enforced in code</h2>
+      <h2 id="safety-title">Responsible AI, not a slogan.</h2>
     </div>
     <ul class="rules">
-      <li><b>You approve every payment</b><span>The agent proposes. Only you approve, in secure checkout.</span></li>
-      <li><b>Signed, single-use approvals</b><span>Each approval fits one cart and one amount, and can't be replayed.</span></li>
-      <li><b>A budget for every order</b><span>₹25,000 by default. The server checks every cart against it.</span></li>
-      <li><b>The AI proposes, the store decides</b><span>Prices, stock and limits come from the catalog and server checks, never from the model.</span></li>
+      <li><b>You approve every payment</b><span>The agent proposes. You decide.</span></li>
+      <li><b>Signed, single-use approvals</b><span>One cart, one amount, never replayed.</span></li>
+      <li><b>A budget for every order</b><span>Checked by the server, every time.</span></li>
+      <li><b>The AI proposes, the store decides</b><span>Prices and stock come from the catalog, never the model.</span></li>
     </ul>
   </section>
 </main>
