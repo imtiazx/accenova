@@ -31,3 +31,12 @@
   .ops-columns { grid-template-columns: 1fr; }
 }
 body.dark .eyebrow { color: #cd8cff; }
+
+/* Theme control (theme.js): three icon segments, sun, moon and monitor, the same on every page. */
+[data-theme-control].theme-switch{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--soft,rgba(127,90,180,.14));border:1px solid var(--line)}
+[data-theme-control].theme-switch button{display:grid;place-items:center;width:30px;height:30px;padding:0!important;border:0!important;border-radius:999px!important;background:none!important;color:var(--muted);cursor:pointer;transition:background-color .2s,color .2s,transform .2s}
+[data-theme-control].theme-switch button:hover{color:var(--text)}
+[data-theme-control].theme-switch button[aria-checked="true"]{background:var(--purple,#7b2cbf)!important;color:#fff;box-shadow:0 2px 8px rgba(70,0,115,.25)}
+[data-theme-control].theme-switch button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+[data-theme-control].theme-switch svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){[data-theme-control].theme-switch button{transition:none}}

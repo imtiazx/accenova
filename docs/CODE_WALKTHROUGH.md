@@ -203,3 +203,28 @@ When no combination fits the requested limit, the recommendation service can ret
 - `scripts/build_catalog_guides.py`: writes `docs/catalog/<id>-<category>.md` (types, brands, price range and a product table) from the same data, for reviewers and support.
 - `tests/test_catalog_audit.py`: formulas, tiers, no token offers, the keyboard cases and the reported "keyboard and mouse for work" request through `plan_turn`.
 
+
+
+## Accenove Lab (12 Dec 2026)
+
+**What it is.** A page at `/lab` where anyone can launch the security attacks from `docs/security/SECURITY_KPI_SPEC.md` against the running checkout and watch the result. It proves the rule "the agent proposes, the backend authorises" with evidence instead of claims.
+
+**`backend/services/attack_lab.py`**
+- `SCENARIOS`: id, group, title, what the attacker tries and the expected outcome for V1 and A1 to A15.
+- `run_scenario(app, db_path, id)`: signs in a synthetic lab shopper (`lab_` + random hex, random password kept only in memory), resets its cart and budget, runs the scenario's handler and decides `passed`. An attack passes only if the actual reason code matches and the lab wallet did not move (A14 must debit exactly once; V1 must settle). It writes one `audit_events` row with stage `lab`.
+- Handlers (`_a1` ... `_a15`) send real requests through `httpx.ASGITransport`, which calls the FastAPI app in the same process. That means the same `checkout_guard`, request schemas and `checkout_security` code a customer's request meets. Term: an *ASGI transport* lets an HTTP client talk to a Python web app without opening a network port.
+- Honest exceptions: A10 (fees pushing the total over budget) cannot happen live because there are no fees, so it runs `pytest -k a10` in a temporary folder and reports that real result, labelled "isolated test". A15 updates its own token's `expires_at` instead of waiting five minutes, and the trace says so.
+- Read model: `lab_stats` (attack runs, blocked, money moved by blocked attacks, time to block), `gate_counts` (counts by stage, decision and reason), `events_after(cursor)` (new rows tagged `lab` or `customer`), `payment_points` and `latency_samples`.
+
+**Routes in `backend/main.py`** (all behind `checkout_guard`, so local only with the demo header): `GET /api/lab/scenarios`, `POST /api/lab/run/{id}`, `GET /api/lab/feed?after=<id>`, and `GET /lab`. Sign-in refuses `lab_` names. `PUT /api/demo/cart` now records `cart_update` evidence.
+
+**Frontend: `frontend/lab.html`, `frontend/css/lab.css`, `frontend/js/lab.js`.** `poll()` fetches the feed once a second (slower when the tab is hidden, backs off on errors) and redraws from it. `gateOf(row)` maps each evidence row to one of eight gates; payment-time refusals are split by what failed (signature and mandate codes to Mandate, token codes to Token, the rest to Payment gate). Only rows that really arrived are animated. Charts are hand-written SVG, no libraries. The split view loads `/shop?accenove=compact|expanded` in an iframe laid out at desktop width and scaled to fit, so the store's own two-window compact layout stays intact.
+
+**Security notes.** Lab accounts are separate customers with their own wallets. Feed rows contain no tokens or signatures (a test checks this). The Lab cannot weaken any check: it only sends ordinary requests.
+
+**Tests.** `tests/test_attack_lab.py`: every live scenario behaves as expected, the feed reports runs and tagged events, the header guard and unknown ids, `lab_` names refused, and refused over-budget carts leave evidence.
+
+## Compact mode and theme control (12 Dec 2026)
+
+- `frontend/js/workspace.js` (end of file): `syncCompactLayout()` toggles `ws-compact` on the page, `renderCartDock()` draws the cart summary and checkout button above the chat box. `frontend/css/premium.css` turns the page and Accenove into two side-by-side windows above 1000 px wide.
+- `frontend/js/theme.js`: `GHITheme.mount(el)` renders the light, dark and "match my device" control; pages only include `<div data-theme-control>`. It stores the choice in `localStorage` (`ghi-theme`) and listens for changes from other tabs and frames.

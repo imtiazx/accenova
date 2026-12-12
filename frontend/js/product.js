@@ -9,19 +9,6 @@ const productId = decodeURIComponent(location.pathname.split('/').pop());
 const headers = {'X-Accenove-Demo': '1', 'Content-Type': 'application/json'};
 const art = p => window.GHIVisuals ? GHIVisuals.productArt(p, escapeHTML) : '';
 
-// Theme shared with the store: the button cycles System (follows the device), Light and Dark.
-const LABEL = {system: 'Theme: follows your device', light: 'Theme: light', dark: 'Theme: dark'};
-const systemDark = matchMedia('(prefers-color-scheme: dark)');
-function applyTheme(choice) {
-  localStorage.setItem('ghi-theme', choice);
-  const dark = choice === 'dark' || (choice === 'system' && systemDark.matches);
-  document.body.classList.toggle('dark', dark);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('theme').dataset.choice = choice; $('theme').setAttribute('aria-label', LABEL[choice]); $('theme').title = LABEL[choice];
-}
-applyTheme(localStorage.getItem('ghi-theme') || 'system');
-systemDark.addEventListener('change', () => { if ((localStorage.getItem('ghi-theme') || 'system') === 'system') applyTheme('system'); });
-$('theme').addEventListener('click', () => { const order = ['system', 'light', 'dark']; applyTheme(order[(order.indexOf(localStorage.getItem('ghi-theme') || 'system') + 1) % 3]); });
 
 // Add to cart goes through the same server cart as the store: the server prices it and checks
 // stock and the budget per order. Nothing here can pay.

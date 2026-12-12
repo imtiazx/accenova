@@ -1,5 +1,15 @@
 # Progress
 
+## Accenove Lab, compact mode fix and theme icons (12 Dec 2026)
+
+- **Accenove Lab (`/lab`):** 16 scenarios (the valid path V1 and attacks A1 to A15) run as real HTTP requests against this API, in-process through httpx, as synthetic `lab_` accounts that cannot touch a reviewer's wallet. Each run returns its steps with HTTP status and reason code, expected vs actual, wallet before and after and run time, and writes one `lab` summary row. A10 runs its automated test in an isolated database (no tax or shipping exists live); A15 moves the lab token's own expiry into the past. People cannot register `lab_` names.
+- **Lab page:** KPI instruments (block-rate gauge, one dot per settled payment, payment-to-budget bars against the 100% line, latency strip plot against 60 s with p50 and p95), a live eight-gate pipeline where each new evidence row travels to the gate that handled it and passes or bursts with its reason code, the attack bench with Run all, a step-by-step trace, a filterable evidence log, event-rate bars, blocked-by-reason bars, a defense matrix and time to block. It polls `/api/lab/feed` every second. Views: Lab only, Lab + store compact, Lab + store expanded (the store in a scaled iframe, resizable splitter).
+- **New evidence:** cart edits now log `cart_update` rows (`CART_PRICED_BY_SERVER`, or `EXCEEDS_BUDGET` when refused).
+- **Compact mode:** the store and Accenove are two rounded windows side by side; the product grid fits the remaining width, so no column hides behind the panel; a cart summary with the total, budget left and "Review cart and checkout" sits above the chat box, and a Cart tab shows the full cart. `?accenove=compact|expanded` opens it directly.
+- **Theme control:** one shared control (sun, moon, monitor for "match my device") on every page and inside Accenove, synced across tabs and the Lab's iframe.
+- **Checks:** 323 tests pass (19 new in `tests/test_attack_lab.py`); attack suite 25 of 25; in the browser, Run all 16 gave 16 of 16 as expected; `node --check` on all scripts.
+- **Next:** rehearse the demo script with the split view; record a run for the submission video.
+
 ## Catalog audit and agent grounding (12 Dec 2026)
 
 - **Reported bug:** "a keyboard and mouse for work" picked the Yamaha PSR-E373 musical keyboard. Its type was just "Portable keyboard", so it matched every keyboard search, and as a "premium" product it won premium-quality ranking.

@@ -25,6 +25,7 @@ from backend.services.recommendation_service import MAX_AGENT_BUDGET, plan_turn
 from backend.services import checkout_foundation as foundation
 from backend.security import checkout_security as security
 from backend.services import invoice_pdf
+from backend.services import attack_lab
 import re
 import unicodedata
 from contextlib import closing
@@ -161,6 +162,9 @@ def demo_preferences(body: PreferencesRequest, request: Request, accenove_demo: 
 def demo_sign_in(body: ReviewerRequest, request: Request, response: Response, accenove_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
     with closing(foundation.connect(CHECKOUT_DB)) as db:
+        # "lab_" names belong to the Accenove Lab's synthetic accounts; people cannot take or use them.
+        if body.username.strip().lower().startswith(attack_lab.LAB_PREFIX):
+            raise HTTPException(401, 'Unable to sign in or create reviewer')
         if not foundation.reserve_reviewer_attempt(db):
             raise HTTPException(429, 'Too many attempts; try again later')
         try:
@@ -192,9 +196,19 @@ def demo_cart(body: CanonicalCartRequest, request: Request, accenove_demo: str |
         if not foundation.customer(db, accenove_demo):
             raise HTTPException(401, 'Demo session required')
         try:
-            return foundation.replace_cart(db, accenove_demo, [line.model_dump() for line in body.items], body.version)
+            saved = foundation.replace_cart(db, accenove_demo, [line.model_dump() for line in body.items], body.version)
         except foundation.CartError as error:
+            if str(error) == 'EXCEEDS_BUDGET':
+                # A cart above the per-order budget is a refused spending attempt: keep evidence of it.
+                with closing(security.connect(CHECKOUT_DB)) as audit_db, audit_db:
+                    security.audit(audit_db, 'cart_update', 'blocked', 'EXCEEDS_BUDGET',
+                                   foundation.customer(audit_db, accenove_demo)['id'])
             raise HTTPException(409, str(error)) from None
+        # Evidence for the Lab's cart gate: the server re-priced the cart from the catalog and it fits the budget.
+        with closing(security.connect(CHECKOUT_DB)) as audit_db, audit_db:
+            security.audit(audit_db, 'cart_update', 'allowed', 'CART_PRICED_BY_SERVER',
+                           foundation.customer(audit_db, accenove_demo)['id'], lines=len(body.items))
+        return saved
 
 
 @app.put('/api/demo/budget')
@@ -356,6 +370,40 @@ def ops_kpis(request: Request):
     """Read-only KPI counters from stored evidence. Local demo only."""
     checkout_guard(request)
     return run_secure(security.kpi_snapshot)
+
+
+# ---------------------------------------------------------------- Accenove Lab
+
+@app.get('/api/lab/scenarios')
+def lab_scenarios(request: Request):
+    checkout_guard(request)
+    return {'scenarios': attack_lab.catalogue()}
+
+
+@app.post('/api/lab/run/{scenario_id}')
+async def lab_run(scenario_id: str, request: Request):
+    """Run one attack (or the valid path) as real HTTP requests against this API, as a synthetic lab account."""
+    checkout_guard(request)
+    if scenario_id not in attack_lab.SCENARIO_BY_ID:
+        raise HTTPException(404, 'Unknown scenario')
+    return await attack_lab.run_scenario(app, CHECKOUT_DB, scenario_id)
+
+
+@app.get('/api/lab/feed')
+def lab_feed(request: Request, after: int = 0):
+    """Everything the Lab draws, from stored evidence only: new events after a cursor, KPIs, gate counts and lab runs."""
+    checkout_guard(request)
+    with closing(security.connect(CHECKOUT_DB)) as db:
+        return {'events': attack_lab.events_after(db, max(0, after), 300 if after == 0 else 200),
+                'kpis': security.kpi_snapshot(db), 'lab': attack_lab.lab_stats(db), 'gates': attack_lab.gate_counts(db),
+                'payments': attack_lab.payment_points(db),
+                'latency_samples': attack_lab.latency_samples(db),
+                'server_time': time.time()}
+
+
+@app.get("/lab")
+def lab_page() -> FileResponse:
+    return FileResponse(ROOT / "frontend" / "lab.html", headers=NO_STORE)
 
 
 @app.get("/api/health")
@@ -622,9 +670,9 @@ def operations_page() -> FileResponse:
 def frontend_file(folder: str, filename: str) -> FileResponse:
     """Serve only the public stylesheets and scripts used by the page."""
     allowed = {
-        "css": {"styles.css", "workspace.css", "ops.css", "product.css", "home.css", "premium.css"},
+        "css": {"styles.css", "workspace.css", "ops.css", "product.css", "home.css", "premium.css", "lab.css"},
         "js": {"app.js", "workspace.js", "checkout.js", "ops.js", "product.js", "profile.js", "home.js", "theme.js",
-               "visuals.js", "pages.js", "festive.js", "effects.js"},
+               "visuals.js", "pages.js", "festive.js", "effects.js", "lab.js"},
         "img": {"accenove-logo.png"},
     }
     if filename not in allowed.get(folder, set()):

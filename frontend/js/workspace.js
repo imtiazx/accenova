@@ -406,3 +406,96 @@ function withContext(message){
   const leftover=message.toLowerCase().replace(/[₹$€,.\d]/g,' ').replace(/\b(under|below|less than|up ?to|within|around|about|above|over|at least|between|and|to|max(imum)?|budget|rs|inr|rupees|k|lakhs?|thousand|only|please|ok(ay)?|yes|use|make it|for|is|my|of)\b/g,' ').trim();
   return !leftover&&context.product?`${context.product} ${message}`:message;
 }
+
+// ---------------------------------------------------------------- compact mode: two windows side by side
+// Compact mode docks Accenove as a window on the right while the store stays usable on the left
+// (the store reflows into the remaining width, so no column hides behind the panel). Inside the
+// compact window, Chat and Cart are two tabs, and a cart summary sits above the composer so the
+// customer can always see what is in the cart and go to checkout.
+const MODE_ICONS = {
+  compact: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/></svg>',
+  expanded: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v4M15 4h4a1 1 0 0 1 1 1v4M9 20H5a1 1 0 0 1-1-1v-4M15 20h4a1 1 0 0 0 1-1v-4"/></svg>',
+};
+const cartDock = document.createElement('div');
+cartDock.id = 'ws-cart-dock';
+cartDock.className = 'cart-dock';
+cartDock.hidden = true;
+$('ws-form').before(cartDock);
+
+function isCompact() { return !root.hidden && root.classList.contains('compact'); }
+
+function renderCartDock() {
+  const t = totals();
+  const tab = root.querySelector('.ws-tabs [data-tab="bag"]');
+  if (tab) tab.textContent = t.count ? `Cart · ${t.count}` : 'Cart';
+  cartDock.hidden = !t.count;
+  if (!t.count) { cartDock.innerHTML = ''; return; }
+  const open = cartDock.dataset.open === 'true';
+  const lines = [...cart].map(([id, qty]) => {
+    const p = byId(id);
+    return p ? `<li><span>${escapeHTML(p.title)}</span><b>${qty} × ${money(p.sale_price_inr)}</b></li>` : '';
+  }).join('');
+  cartDock.innerHTML = `
+    <button type="button" class="dock-summary" aria-expanded="${open}" aria-controls="ws-dock-lines">
+      <span class="dock-bag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg><i>${t.count}</i></span>
+      <span class="dock-text"><b>${t.count} ${t.count === 1 ? 'item' : 'items'} in your cart</b><small>${t.discount ? `${money(t.discount)} coupon applied · ` : ''}${money(Math.max(0, ws.budget - t.total))} left of ${money(ws.budget)}</small></span>
+      <strong>${money(t.total)}</strong>
+      <svg class="dock-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+    </button>
+    <ul id="ws-dock-lines" class="dock-lines"${open ? '' : ' hidden'}>${lines}</ul>
+    <button type="button" class="dock-checkout" data-dock-checkout>Review cart and checkout</button>`;
+}
+
+function syncCompactLayout() {
+  const compact = isCompact();
+  document.documentElement.classList.toggle('ws-compact', compact);
+  document.body.classList.toggle('ws-compact', compact);
+  if (compact && ws.activeTab === 'activity') ws.activeTab = 'chat';
+  if (!compact && innerWidth > 1000) ws.activeTab = 'chat';
+  const mode = $('ws-mode');
+  mode.innerHTML = `${MODE_ICONS[compact ? 'expanded' : 'compact']}<span>${compact ? 'Expand' : 'Compact'}</span>`;
+  mode.setAttribute('aria-label', compact ? 'Switch to expanded mode' : 'Switch to compact mode, side by side with the store');
+  mode.title = compact ? 'Expanded mode' : 'Compact mode';
+  renderCartDock();
+  layout();
+}
+
+// The original handlers toggle the mode; this runs after them and updates the page layout.
+document.addEventListener('click', e => {
+  // composedPath, not closest: the original handler replaces the button's text, detaching the clicked icon.
+  if (e.composedPath().some(n => n instanceof Element && n.matches('#ws-mode, #ws-close, .agent-open'))) setTimeout(syncCompactLayout, 0);
+  if (e.target.closest('.dock-summary')) {
+    cartDock.dataset.open = String(cartDock.dataset.open !== 'true');
+    renderCartDock();
+  }
+  if (e.target.closest('[data-dock-checkout]')) {
+    ws.activeTab = 'bag';
+    layout();
+    eventLog('Cart opened', 'You opened the cart from the compact window.');
+    root.querySelector('.ws-bag .ws-scroll').scrollTop = 0;
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && isCompact() && ws.activeTab === 'bag' && !document.querySelector('dialog[open]')) { ws.activeTab = 'chat'; layout(); }
+});
+
+// Keep the summary in step with every cart change, from the store window or from the agent.
+const renderWorkspaceCompactBase = renderWorkspace;
+renderWorkspace = function () { renderWorkspaceCompactBase(); renderCartDock(); };
+const renderCartCompactBase = renderCart;
+renderCart = function () { renderCartCompactBase(); if (!root.hidden) renderWorkspace(); };
+
+// /shop?accenove=compact or ?accenove=expanded opens the assistant directly (used by the Lab's side-by-side view).
+{
+  const wanted = new URLSearchParams(location.search).get('accenove');
+  if (wanted === 'compact' || wanted === 'expanded') {
+    addEventListener('load', () => {
+      openWorkspace();
+      if (wanted === 'compact') { ws.mode = 'compact'; root.classList.add('compact'); }
+      syncCompactLayout();
+    });
+  }
+}
+syncCompactLayout();
+// The theme control is reachable inside Accenove too, since the workspace covers the store header.
+{ const control = document.createElement('div'); control.dataset.themeControl = ''; control.className = 'ws-theme'; $('ws-settings').before(control); if (window.GHITheme) GHITheme.mount(control); }

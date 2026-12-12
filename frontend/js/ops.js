@@ -37,7 +37,7 @@ function detailText(event) {
   if (d.candidate_count !== undefined) parts.push(`${d.candidate_count} candidates`);
   if (d.product_ids) parts.push(d.product_ids.join(', '));
   if (d.total_tokens) parts.push(`${d.total_tokens} tokens`);
-  if (d.elapsed_ms !== undefined) parts.push(`${seconds(d.elapsed_ms)} measured in browser`);
+  if (d.elapsed_ms !== undefined) parts.push(`${seconds(d.elapsed_ms)} ${event.stage === 'lab' ? `Lab run, expected ${d.expected}, got ${d.actual}` : 'measured in browser'}`);
   if (d.duration_ms !== undefined) parts.push(`${seconds(d.duration_ms)} server time`);
   if (d.error) parts.push(d.error);
   return parts.join(' · ');
@@ -95,7 +95,6 @@ async function refresh() {
   }
 }
 
-$('ops-theme').addEventListener('click', () => document.body.classList.toggle('dark'));
 if (matchMedia('(prefers-color-scheme: dark)').matches) document.body.classList.add('dark');
 refresh();
 setInterval(refresh, 2000);

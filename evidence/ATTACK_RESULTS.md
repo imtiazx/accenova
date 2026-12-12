@@ -1,8 +1,8 @@
 # Attack suite results
 
-Generated 2026-12-12 08:40 UTC by `scripts/run_attack_suite.py` on commit `ca2e831` with uncommitted changes, Python 3.13.14, Windows.
+Generated 2026-12-12 09:39 UTC by `scripts/run_attack_suite.py` on commit `cb5ec04` with uncommitted changes, Python 3.13.14, Windows.
 
-- pytest result: `23 passed, 1 warning in 16.12s` (exit code 0), 17.6 s wall time
+- pytest result: `23 passed, 1 warning in 13.14s` (exit code 0), 14.5 s wall time
 - Scenarios checked: 25 rows covering 15 of 15 attack IDs (A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15) plus the valid path
 - Rows where the actual outcome matched the expected outcome and the wallet was unchanged: 25 of 25
 - Each scenario was run once in an isolated temporary database. The OpenAI model is not called; A12 checks the

@@ -167,16 +167,7 @@ function budget(value){
 }
 // Delegate product and cart button actions so newly rendered cards also respond.
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return; if(t.dataset.close)$(t.dataset.close).close(); if(t.dataset.category){$('category-filter').value=t.dataset.category;renderProducts();$('shop').scrollIntoView();} if(t.dataset.detail)details(t.dataset.detail);if(t.dataset.preset)budget(t.dataset.preset);if(t.dataset.add){const added=changeCart(t.dataset.add,1);t.textContent=added?'Added':'Stock limit reached';t.classList.toggle('added',added);clearTimeout(t.feedbackTimer);t.feedbackTimer=setTimeout(()=>{t.textContent='Add to cart';t.classList.remove('added');},2000);}if(t.dataset.minus)changeCart(t.dataset.minus,-1);if(t.dataset.plus)changeCart(t.dataset.plus,1);if(t.dataset.remove){cart.delete(t.dataset.remove);cartSources.delete(t.dataset.remove);renderCart();syncCanonicalCart();}if(t.classList.contains('agent-open'))$('agent-dialog').showModal();});
-// Storefront controls: switch theme, open the bag and focus search.
-// The theme choice is remembered so product pages opened in a new tab match it.
-// 'ghi-theme' is shared with the home page: 'light', 'dark' or 'system' (the default, following the device).
-// The theme button cycles System (follows the device), Light and Dark.
-const THEME_LABEL={system:'Theme: follows your device',light:'Theme: light',dark:'Theme: dark'};
-const systemDark=matchMedia('(prefers-color-scheme: dark)');
-function applyStoreTheme(choice){localStorage.setItem('ghi-theme',choice);const dark=choice==='dark'||(choice==='system'&&systemDark.matches);document.body.classList.toggle('dark',dark);document.documentElement.dataset.theme=dark?'dark':'light';$('theme').dataset.choice=choice;$('theme').setAttribute('aria-label',THEME_LABEL[choice]);$('theme').title=THEME_LABEL[choice];}
-applyStoreTheme(localStorage.getItem('ghi-theme')||'system');
-systemDark.addEventListener('change',()=>{if((localStorage.getItem('ghi-theme')||'system')==='system')applyStoreTheme('system');});
-$('theme').addEventListener('click',()=>{const order=['system','light','dark'];const now=localStorage.getItem('ghi-theme')||'system';applyStoreTheme(order[(order.indexOf(now)+1)%3]);});
+// Storefront controls: open the bag and focus search. The theme control lives in theme.js.
 // Cards lean toward the pointer and the illustration turns, like an object in your hand.
 const tiltMotion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.addEventListener('pointermove',e=>{const c=e.target.closest?.('.tilt');if(!c||!tiltMotion)return;const b=c.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;c.style.setProperty('--rx',`${(0.5-y)*7}deg`);c.style.setProperty('--ry',`${(x-0.5)*9}deg`);c.style.setProperty('--mx',`${x*100}%`);c.style.setProperty('--my',`${y*100}%`);});

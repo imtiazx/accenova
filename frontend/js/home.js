@@ -5,17 +5,6 @@ const $ = id => document.getElementById(id);
 const headers = {'X-Accenove-Demo': '1', 'Content-Type': 'application/json'};
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// ---------------------------------------------------------------- theme: System (default), Light, Dark
-const systemDark = matchMedia('(prefers-color-scheme: dark)');
-function applyTheme(choice) {
-  localStorage.setItem('ghi-theme', choice);
-  const dark = choice === 'dark' || (choice === 'system' && systemDark.matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelectorAll('.theme-switch [data-theme-choice]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themeChoice === choice)));
-}
-document.querySelectorAll('.theme-switch [data-theme-choice]').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.themeChoice)));
-systemDark.addEventListener('change', () => { if ((localStorage.getItem('ghi-theme') || 'system') === 'system') applyTheme('system'); });
-applyTheme(localStorage.getItem('ghi-theme') || 'system');
 
 // ---------------------------------------------------------------- one step for returning and new customers
 const panel = $('access');

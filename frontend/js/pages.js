@@ -8,18 +8,6 @@ const headers = {'X-Accenove-Demo': '1', 'Content-Type': 'application/json'};
 const page = document.body.dataset.page;
 let catalog = new Map();
 
-// ---------------------------------------------------------------- theme: System, Light, Dark
-const systemDark = matchMedia('(prefers-color-scheme: dark)');
-function applyTheme(choice) {
-  localStorage.setItem('ghi-theme', choice);
-  const dark = choice === 'dark' || (choice === 'system' && systemDark.matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.body.classList.toggle('dark', dark);
-  document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themeChoice === choice)));
-}
-document.querySelectorAll('[data-theme-choice]').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.themeChoice)));
-systemDark.addEventListener('change', () => { if ((localStorage.getItem('ghi-theme') || 'system') === 'system') applyTheme('system'); });
-applyTheme(localStorage.getItem('ghi-theme') || 'system');
 
 const art = p => window.GHIVisuals ? GHIVisuals.productArt(p, escapeHTML) : '';
 const when = seconds => new Date(seconds * 1000).toLocaleString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});

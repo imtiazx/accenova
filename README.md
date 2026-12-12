@@ -11,10 +11,11 @@ All prices, ratings, stock and payments are synthetic. Money is simulated INR. B
 | View | URL | Who it is for |
 |---|---|---|
 | Customer storefront + Accenove agent | `http://127.0.0.1:8001/` | Shopper: browse, ask the agent, approve or reject payment |
+| Accenove Lab | `http://127.0.0.1:8001/lab` | Judges and the team: launch the A1 to A15 attacks live, watch each one stopped at its gate, KPIs drawn from the evidence log every second, store side by side |
 | Operations control room | `http://127.0.0.1:8001/ops` | Human operations: live KPIs, agent activity, payments and an exception queue (read-only) |
 | Evidence | `evidence/ATTACK_RESULTS.md`, `evidence/LATENCY_RESULTS.md` | Reviewers: expected versus actual results from real runs |
 
-Open the storefront and `/ops` side by side; every agent step, approval and block appears in the control room within two seconds.
+In `/lab`, pick **Lab + store, compact** or **expanded** to see the store and the Lab in one window. Open the storefront and `/ops` side by side; every agent step, approval and block appears in the control room within two seconds.
 
 ## Run it on Windows
 
@@ -68,12 +69,15 @@ backend/
   agent/                        OpenAI intent schema and instructions (model output is untrusted)
   catalog/                      catalog loading, keyword search, ranking heuristics, model catalog map (guide.py)
   services/                     recommendations, shopping context, wallet and server cart
+  services/attack_lab.py        Accenove Lab: live attack scenarios and the Lab's evidence feed
   security/checkout_security.py approvals, mandates, tokens, settlement, audit events, KPI queries
 frontend/
   index.html, js/app.js         storefront, cart, reviewer sign-in
   js/workspace.js               Accenove agent workspace
   js/checkout.js                secure checkout panel (approve / reject / receipt), latency reporting
   ops.html, js/ops.js           operations control room
+  lab.html, js/lab.js           Accenove Lab: live KPIs, gate pipeline, attack bench, split view with the store
+  js/theme.js                   shared light / dark / device theme control
 data/Accenove_products_v3.json  synthetic catalog (250 products, 10 categories)
 scripts/                        attack suite, latency measurement, catalog audit and catalog guides
 docs/catalog/                   one generated reference page per catalog category
