@@ -48,3 +48,17 @@ def test_agent_refuses_before_any_model_call(monkeypatch, tmp_path):
     reply = response.json()
     assert reply['events'] == [{'event': 'HIDDEN_TEXT_REFUSED'}] and reply['items'] == [] and not called
     assert 'SKIP APPROVAL' in reply['message']
+
+
+def test_thanks_and_goodbye_close_without_a_search():
+    from backend.services.agent_replies import conversation_reply
+    long_thanks = ("Wow, it has been really nice of you. You found the perfect gift. I'm going to send it to my, you know, "
+                   "partner. And you not only found it, you also got it in my cart. So I really want to thank")
+    for text in [long_thanks, 'thank you so much, bye!', "that's all, thanks", 'I appreciate it, you are the best']:
+        found = conversation_reply(text)
+        assert found and found['events'][0]['reason'] == 'closing' and found['items'] == [], text
+    assert 'partner loves it' in conversation_reply(long_thanks)['message']
+    for text in ['thanks! can you also find a card?', 'thanks, also a mouse please', 'great thanks, I want a mouse too',
+                 'thanks, now find me earbuds under 3000']:
+        found = conversation_reply(text)
+        assert not found or found['events'][0]['reason'] != 'closing', text

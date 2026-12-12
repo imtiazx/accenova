@@ -175,6 +175,40 @@ def free_reply(message):
                  "free_request")
 
 
+# A goodbye or a longer thank-you ("you found the perfect gift for my partner, thank you so much").
+# It is a closing only when, after the thanks is taken out, nothing in it asks for anything: no search,
+# no question, no new item. Then it gets a warm sign-off instead of a new search.
+CLOSING = re.compile(r"\b(?:thanks?|thank you|thankyou|thx|appreciate(?:d| it)?|grateful|bye+|goodbye|good night|see you|take care"
+                     r"|that'?s (?:all|it|everything)|nothing else|all set|i'?m (?:done|good|set)|we'?re done|you(?:'re| are) (?:the best|awesome|amazing|a star))\b")
+GRATITUDE = re.compile(r"\b(?:i (?:really |just )?(?:want|wanted|would like|'d like) to (?:say )?thank(?: you)?|thank(?:s| you)?(?: (?:so|very) much| a lot)?"
+                       r"|i appreciate (?:it|that|this)|appreciated?)\b")
+ASKS = re.compile(r"\?|\b(?:find|show|search|look(?:ing)? for|recommend|suggest|compare|need|want|buy|order|add|remove|change|swap|replace"
+                  r"|cheaper|another|instead|more options|other options|under|below|within|budget|price|how much|can you|could you"
+                  r"|would you|will you|please|what about|do you have|is there|are there|also (?:a|an|some|get|find|add|show)"
+                  r"|(?:a|an|some) \w+ (?:too|as well))\b")
+RECIPIENT = re.compile(r"\bmy\b[\w ,]{0,12}?\b(partner|wife|husband|mom|mum|mother|dad|father|parents|friend|best friend|sister|brother|girlfriend|boyfriend"
+                       r"|family|kids|son|daughter|boss|team|colleague|grandma|grandpa|fiance|fiancee)\b")
+FAREWELL = re.compile(r"\b(?:bye+|goodbye|good night|see you|take care)\b")
+
+
+def closing_reply(message):
+    """A warm sign-off for a thanks or goodbye that asks for nothing new. Never searches, never calls the model."""
+    lowered = " ".join(message.casefold().replace("’", "'").split())
+    if not CLOSING.search(lowered) or ASKS.search(GRATITUDE.sub(" ", lowered)):
+        return None
+    who = RECIPIENT.search(lowered)
+    hope = f" I hope your {who.group(1)} loves it." if who else ""
+    if FAREWELL.search(lowered):
+        text = (f"Goodbye, and thanks for shopping with GHI!{hope} Anything you picked is waiting in your cart; open it and approve "
+                "the payment whenever you're ready. Come back any time.")
+    else:
+        text = (f"You're very welcome, it was a pleasure!{hope} Anything you picked is waiting in your cart: open it to review, then "
+                "approve the payment whenever you're ready. If anything else comes to mind, I'm right here.")
+    closing = reply(text, [{"label": "Review my cart", "open_cart": True}, {"label": "Something else", "focus": True}], "closing")
+    closing["events"] = [{"event": "CONVERSATION_CLOSED", "reason": "closing"}]   # a sign-off, not a question
+    return closing
+
+
 def conversation_reply(message):
     """Small talk and off-topic questions: a friendly answer and a nudge back to shopping.
 
@@ -189,6 +223,9 @@ def conversation_reply(message):
         return reply("Doing great, thanks for asking! 250 products, zero queues. What can I help you find today?", STARTERS, "small_talk")
     if THANKS.match(lowered):
         return reply("You're welcome! Anything else on your list?", [{"label": "Something else", "focus": True}], "thanks")
+    closing = closing_reply(message)
+    if closing:
+        return closing
     if IDENTITY.search(lowered):
         return reply("I'm Accenove, a shopping assistant built by Team Accenove for the Accenture × OpenAI hackathon. An OpenAI model "
                      "helps me understand what you ask; everything that matters (prices, stock, your budget and payment) is checked by "

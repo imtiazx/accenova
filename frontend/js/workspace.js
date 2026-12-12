@@ -110,6 +110,7 @@ const AGENT_STEPS={
   CANDIDATES_RANKED:['Ranked the options','Compared the options using your shopping preference.'],
   USER_CONFIRMATION_REQUIRED:['Waiting for your choice','These picks need your selection before anything is added.'],
   CLARIFICATION_REQUIRED:['Asked you a question','I needed one more detail before searching.'],
+  CONVERSATION_CLOSED:['Said thanks and goodbye','No new search: nothing new was asked for.'],
   EMPTY_REQUEST:['Asked what you need','The message did not name anything to shop for.'],
   ITEMS_NOT_FOUND:['Some items not found','Part of your request had no match in the catalog.'],
   PRICED_OUT:['Checked your budget','The closest match costs more than your limit, so nothing was added.'],
@@ -282,7 +283,8 @@ async function submitShopping(message){
       // A rule-answered question carries only the product words, so a typed answer such as "under 9000"
       // is read with "phone" rather than with the impossible amount again.
       ws.clarificationContext=result.status!=='clarification'?null:result.source==='rules'?{product:result.context||''}:message;
-      eventLog('More information needed',result.message,'clarification_needed','agent');}
+      if((result.events||[]).some(e=>e.event==='CONVERSATION_CLOSED')){ws.clarificationContext=null;eventLog('Conversation wrapped up','Replied to your thanks. Your cart is unchanged.',null,'agent');}
+      else eventLog('More information needed',result.message,'clarification_needed','agent');}
     renderWorkspace();
   }catch(error){
     // Customers see a friendly line; the technical detail goes to the activity log for the team.
@@ -422,6 +424,7 @@ document.addEventListener('click',e=>{
   const card=button.closest('.agent-choices'),choice=(card.agentChoices||[])[Number(button.dataset.agentChoice)];if(!choice)return;
   const group=button.closest('.choice-buttons');
   if(choice.focus){group.innerHTML='<p class="muted">Sure, type it below.</p>';$('ws-input').focus();return;}
+  if(choice.open_cart){group.innerHTML='<p class="muted">Opening your cart.</p>';const review=$('ws-review');if(review)review.click();return;}
   if(choice.edit_budget){group.innerHTML='<p class="muted">Set any amount up to ₹2,00,000 in preferences, then ask again.</p>';ws.lastRequest=ws.lastMessage;openPreferences();setTimeout(()=>{$('budget-number').focus();$('budget-number').select();},150);return;}
   group.innerHTML=`<p class="muted">You chose: ${escapeHTML(choice.label)}</p>`;
   if(choice.budget){

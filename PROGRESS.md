@@ -1,5 +1,11 @@
 # Progress
 
+## Closing messages (13 Dec 2026)
+- A thank-you or goodbye that asks for nothing new (even a long one, such as "you found the perfect gift for my partner... I really want to thank") now gets a warm sign-off with a nudge to review the cart, plus "Review my cart" and "Something else" buttons. No search runs and no model is called. Before, such a message started a fresh gift search because it mentioned a person.
+- A thanks that also asks for something ("thanks, can you also find a card?", "thanks, now earbuds under 3000") still goes to the agent.
+- Activity shows "Said thanks and goodbye" (event CONVERSATION_CLOSED) instead of "Asked you a question".
+- Checks: full suite 347 passed (new test in tests/test_prompt_guard.py); browser test of the user's message after adding items: sign-off shown, no new picks, cart unchanged.
+
 ## Add from chat and RAI puzzle (12 Dec 2026)
 - "Add it to my cart" (typed or spoken) now adds the picks on screen instead of being treated as a new search, which archived them as "skipped". Naming a pick ("the Redragon one") adds only that pick; speech variants such as "red dragon" and "add to card" are matched. "Add a webcam to my cart" or anything with a negation still goes to the agent. It runs the same path as the Add button: server-priced cart, budget check, payment still needs approval.
 - Responsible AI cards are laid out symmetrically (4 on top, 3 centred below like interlocking bricks; 2+2+2+1 centred on tablets, one column on phones) and assemble like puzzle pieces the first time they scroll into view, with a one-time glow as each lands. Reduced motion shows them without animation.
