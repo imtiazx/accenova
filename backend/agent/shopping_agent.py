@@ -1,4 +1,6 @@
 """Structured intent extraction: no catalog, prices, tools, or payment authority."""
+import json
+
 from backend.agent.schemas import ShoppingIntent
 
 INSTRUCTIONS = (
@@ -41,4 +43,52 @@ def response_format():
 
 
 def validate_intent(raw):
-    return ShoppingIntent.model_validate_json(raw)
+    """Parse the model's JSON, repair harmless out-of-range values, then validate strictly.
+
+    The API schema fixes the shape but not the ranges, so a model can return a budget of 0 for
+    "free", a quantity of 0 or 50, an empty query, or no items without a question. Rejecting those
+    made ordinary requests fail at random. Repairs only clamp, trim or drop values; they never
+    add a product, a price or a permission. Anything still invalid raises, as before.
+    """
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("Intent must be an object")
+    if not isinstance(data.get("requested_items"), list) or len(data["requested_items"]) > 10:
+        raise ValueError("requested_items must be a list of at most 10")
+    items = []
+    for item in data["requested_items"]:
+        if not isinstance(item, dict):
+            continue
+        query = " ".join(str(item.get("query") or "").split())[:100]
+        if not query:
+            continue
+        quantity = item.get("quantity")
+        quantity = min(20, max(1, quantity)) if isinstance(quantity, int) and not isinstance(quantity, bool) else 1
+        items.append({**item, "query": query, "quantity": quantity,
+                      "brand_preference": _short(item.get("brand_preference"), 80),
+                      "category_hint": _short(item.get("category_hint"), 100)})
+    data["requested_items"] = items
+    data["budget_inr"] = _positive(data.get("budget_inr"))
+    update = data.get("update")
+    if isinstance(update, dict):
+        update["price_inr"] = _positive(update.get("price_inr"))
+        for key in ("hard_attributes", "excluded_brands"):
+            if isinstance(update.get(key), list):
+                update[key] = update[key][:10]
+    question = _short(data.get("clarification_question"), 300)
+    if not items and not data.get("clarification_needed"):
+        data["clarification_needed"] = True
+    if data.get("clarification_needed") and not question:
+        question = "Tell me a little more: what are you shopping for, and roughly how much would you like to spend?"
+    data["clarification_question"] = question
+    return ShoppingIntent.model_validate(data)
+
+
+def _positive(value):
+    """A price or budget of zero or less means "not a usable amount", so it becomes unspecified."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 10_000_000 else None
+
+
+def _short(value, limit):
+    text = " ".join(str(value).split())[:limit] if isinstance(value, str) else None
+    return text or None

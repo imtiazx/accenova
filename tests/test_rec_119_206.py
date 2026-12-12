@@ -309,10 +309,17 @@ BAD_OUTPUTS = {
 
 @pytest.mark.parametrize("case", list(BAD_OUTPUTS))
 def test_rec177_190_malformed_model_output_fails_safely(case, client, monkeypatch):
+    """Unreadable or unsafe model output never reaches the catalog or the cart: the customer gets a
+    question about their own words instead of an error (a negative budget is simply dropped)."""
     fake_model(monkeypatch, BAD_OUTPUTS[case])
     response = ask(client, "Recommend headphones")
-    assert response.status_code == 502, case
-    assert "OpenAI" not in response.json()["detail"] and "<" not in response.json()["detail"], case
+    assert response.status_code == 200, case
+    body = response.json()
+    if case != "REC-182 negative budget":
+        assert body["status"] == "clarification" and body["items"] == [], case
+        assert "headphones" in body["message"] and "running shoes" not in body["message"], case
+    assert "OpenAI" not in body["message"] and "<" not in body["message"], case
+    assert "FAKE-1" not in response.text, case
     assert cart_items(client) == [], case
 
 

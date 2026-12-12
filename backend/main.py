@@ -18,6 +18,8 @@ from pydantic import ValidationError
 from backend.config import settings
 from backend.agent.shopping_agent import INSTRUCTIONS, CHAT_INSTRUCTIONS, response_format, validate_intent
 from backend.services.agent_replies import precheck
+from backend.catalog.repository import load_catalog
+from backend.services.request_parser import product_words
 from backend.services.recommendation_service import MAX_AGENT_BUDGET, plan_turn
 from backend.services import checkout_foundation as foundation
 from backend.security import checkout_security as security
@@ -517,14 +519,25 @@ async def call_model(body, response, accenove_session, intent):
         session["tokens"] += usage.total_tokens
         if intent:
             try:
-                parsed = validate_intent(result.output_text)
+                data = validate_intent(result.output_text).model_dump()
             except (ValidationError, ValueError, TypeError):
-                raise HTTPException(502, "I didn't quite catch that. Could you say it another way, for example \"running shoes under ₹5,000\"?")
-            data = parsed.model_dump()
+                # Unreadable model output: ask about this message, not a fixed example (see unclear_intent).
+                data = unclear_intent(body.message)
             if data["clarification_question"]:
                 data["clarification_question"] = clean_agent_text(data["clarification_question"])
             return {"intent": data, "usage": {"input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens, "total_tokens": usage.total_tokens}, "source": "openai"}
         return {"message": clean_agent_text(result.output_text), "usage": {"input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens, "total_tokens": usage.total_tokens}}
+
+
+def unclear_intent(message):
+    """A clarification intent shaped like the model's, built from the customer's own words."""
+    brands = {p.get("brand", "") for p in load_catalog()} - {""}
+    words = product_words(message, brands)
+    question = (f"I want to get this right. When you say \"{words[:60]}\", which kind of product do you mean, and what budget "
+                "should I keep to?") if words else "I want to get this right. What are you shopping for, and roughly how much would you like to spend?"
+    return {"requested_items": [], "budget_inr": None, "preference": "best_value", "clarification_needed": True,
+            "clarification_question": question, "update": {"hard_attributes": [], "excluded_brands": [], "brand_is_hard": False,
+                                                            "price_kind": "unspecified", "price_inr": None, "cart_reference": "none"}}
 
 
 def clean_agent_text(text):

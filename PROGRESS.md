@@ -1,5 +1,12 @@
 # Progress
 
+## Fix: random "I didn't quite catch that" replies (12 Dec 2026)
+
+- **Cause:** the model's JSON shape is enforced by the API, but our local range checks rejected harmless values, and any rejection showed one fixed reply with a running-shoes example. "Free" made the model return a budget of 0 (below the minimum of 1); a quantity of 0 or over 20, an empty query, or no items without a question did the same.
+- **Fix:** `validate_intent` now repairs harmless values (amounts of 0 or less become unspecified, quantities are clamped to 1 to 20, empty queries are dropped, a missing question gets a default) and still refuses anything that changes permissions (unknown preference, extra fields such as product IDs or prices, over 10 items, wrong types). If the output is still unreadable, the customer gets a question that quotes their own product words, never a canned example.
+- **"Free" requests** are answered before any model call: a light joke, then the three cheapest in-stock catalog products for that product type (or the gifting aisle), with buttons for the cheapest options and options under ₹500. "Sugar free", "hands free", "gluten-free" and "free size" are not treated as free.
+- **Checks:** 288 tests pass (malformed-output tests now expect a safe clarification instead of an error; new tests for repairs and free requests); attack suite 25 of 25.
+
 ## Round 5: shorter landing page, animated panels, 5-character passwords (12 Dec 2026)
 
 - **Passwords:** demo accounts now need 5 or more characters (server model, account check, both sign-in forms). New test `test_password_needs_five_characters`. The example name is now imtiazx.

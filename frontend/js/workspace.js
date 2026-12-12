@@ -281,7 +281,7 @@ async function submitShopping(message){
     renderWorkspace();
   }catch(error){
     // Customers see a friendly line; the technical detail goes to the activity log for the team.
-    notice.classList.remove('typing');notice.textContent=error.status===502?error.message:error.status===429?'You are sending requests faster than I can shop. Give me a few seconds and try again.':'I\'m having trouble reaching the shopping service right now. Please try again in a moment.';
+    notice.classList.remove('typing');notice.textContent=error.status===502?error.message:error.status===503?'My AI connection is not set up on this server yet, so I can only answer simple questions. Ask the team to restart the server with the OpenAI key and model set.':error.status===429?'You are sending requests faster than I can shop. Give me a few seconds and try again.':'I\'m having trouble reaching the shopping service right now. Please try again in a moment.';
     eventLog('Request failed',error.message,'request_failed','agent');}
 }
 $('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;closeBudgetChoices();closeAgentChoices();archiveRecommendations(ws.recommendationsLocked?'Added to cart':'Cancelled');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=withContext(message);ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});

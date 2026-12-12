@@ -140,6 +140,41 @@ OFF_TOPIC = {
 }
 
 
+# Asking for something free. "Hands-free", "sugar-free" and "free size" are product words, not prices.
+FREE = re.compile(r"\b(?:for free|free of cost|at no cost|costs? nothing|zero rupees|without paying|no money)\b"
+                  r"|(?:₹|rs\.?|inr)\s?0\b|\b0\s?(?:rupees|rs|inr)\b"
+                  r"|(?<![-\w])(?<!sugar )(?<!gluten )(?<!dairy )(?<!lactose )(?<!fat )(?<!hands )(?<!cruelty )(?<!alcohol )(?<!paraben )"
+                  r"free(?![-\w])(?!\s+(?:size|shipping|delivery|returns?|trial|from))")
+FREE_FILLER = re.compile(r"\b(?:find|show|get|give|me|some|something|any|a|an|the|for|free|of|cost|please|i|want|need|my)\b")
+GIFT_WORDS = re.compile(r"\b(?:gifts?|presents?|christmas|xmas|secret santa|stocking)\b")
+
+
+def free_reply(message):
+    """A request for free products: a cheerful no, then the cheapest real catalog options.
+
+    Every product and price comes from the catalog file, so the joke never invents a deal.
+    """
+    lowered = " ".join(message.casefold().split())
+    if not FREE.search(lowered):
+        return None
+    products = [p for p in load_catalog() if p["stock_quantity"] > 0]
+    brands = {p.get("brand", "") for p in products} - {""}
+    noun = " ".join(FREE_FILLER.sub(" ", product_words(message, brands) or "").split())
+    pool = matching_products(noun) if noun and not GIFT_WORDS.search(noun) else []
+    if pool:
+        label, query = plural(noun), noun
+    else:   # a gift, a person ("for my mom") or nothing specific: the gifting aisle
+        pool = [p for p in products if "gift" in p["category"].casefold()]
+        label, query = "gifts", "christmas gifts"
+    cheapest = sorted(pool, key=lambda p: (p["sale_price_inr"], p["title"]))[:3]
+    picks = ", ".join(f"{p['title']} (₹{p['sale_price_inr']:,})" for p in cheapest)
+    return reply(f"Free? I asked the warehouse and it laughed for a full minute. Everything at GHI costs something, but I can "
+                 f"keep it tiny: the cheapest {label} right now are {picks}. Want me to line them up?",
+                 [{"label": f"Show the cheapest {label}", "send": f"cheapest {query}"},
+                  {"label": f"{label.capitalize()} under ₹500", "send": f"{query} under ₹500"}],
+                 "free_request")
+
+
 def conversation_reply(message):
     """Small talk and off-topic questions: a friendly answer and a nudge back to shopping.
 
@@ -159,6 +194,9 @@ def conversation_reply(message):
                      "helps me understand what you ask; everything that matters (prices, stock, your budget and payment) is checked by "
                      "GHI's own server code, and only you can approve a payment. I can search the catalog, compare picks, explain "
                      "scores and savings, and build a cart within your budget.", STARTERS, "identity")
+    free = free_reply(message)
+    if free:
+        return free
     brands = {p.get("brand", "") for p in load_catalog()} - {""}
     noun = product_words(message, brands)
     if not noun or not matching_products(noun):

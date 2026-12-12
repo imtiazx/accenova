@@ -55,3 +55,18 @@ def test_gifts_for_someone_get_a_warm_reply_and_picks_to_choose(message, opening
     assert opening in result["message"].split(". Here")[0]
     assert result["confirmation_required"] is True       # broad request: shown to choose, never auto-added
     assert sum(i["unit_price_inr"] * i["quantity"] for i in result["items"]) <= 25000
+
+
+def test_free_requests_get_a_cheeky_no_and_real_cheapest_picks():
+    from backend.catalog.repository import load_catalog
+    from backend.services.agent_replies import precheck
+    titles = {p["title"] for p in load_catalog()}
+    for message in ("find me free christmas gift", "free earbuds", "something free for my mom", "headphones under rs 0"):
+        found = precheck(message, 25000)
+        assert found and found["events"][0]["reason"] == "free_request", message
+        assert "Free?" in found["message"] and found["choices"]
+        named = [t for t in titles if t in found["message"]]
+        assert len(named) >= 3, message          # cheapest picks are real catalog titles
+    for message in ("sugar free chocolate", "hands free earbuds", "free size t-shirt", "gluten-free cookies"):
+        found = precheck(message, 25000)
+        assert not found or found["events"][0]["reason"] != "free_request", message
