@@ -866,4 +866,6 @@ def product_photo(filename: str) -> FileResponse:
 
 @app.get("/data/Accenove_products_v3.json")
 def catalog() -> FileResponse:
-    return FileResponse(ROOT / "data" / "Accenove_products_v3.json")
+    # "no-cache" makes the browser check for a newer catalog every time (a quick 304 when unchanged),
+    # so catalog updates such as new product photos show up without a hard refresh.
+    return FileResponse(ROOT / "data" / "Accenove_products_v3.json", headers={"Cache-Control": "no-cache"})
