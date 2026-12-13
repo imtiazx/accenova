@@ -50,6 +50,8 @@ Optional settings are listed in `.env.example` (placeholders only; it is documen
 - `scripts/pad_product_photos.ps1`: pads new product screenshots to square catalog photos (`images/GHI-xx-xxx.jpg`).
 - `frontend/js/showcase.js`: product page drag-to-turn and Spin for products with a photo.
 - `backend/agent/vision.py`: photo search: checks an attached photo, asks the vision model what product it shows, and turns that into a normal catalog request.
+- `images/test_images/`: 10 real photos (laptop, steel bottle, split AC, TV, analog watch, neckband earphones, perfume, gaming mouse, steam iron, moisturizer) for trying photo search: open Accenove in the store, press the camera button and pick one. They are kept in the repository on purpose so anyone with the code can test. The TV is not sold in the catalog, so the expected answer is that we don't stock it; the neckband earphones get the closest kind we sell (wireless earbuds).
+- `images/categories/`: the 10 category images (C01 to C10, in catalog category order). The store shows the web-sized copies in `images/categories/web/`, made by `scripts/make_category_images.ps1` (padded to the tile shape, scaled down evenly, originals untouched). Run it again after replacing an image.
 ```
 
 The latency script needs the server running with a key. Reports are generated from actual runs; nothing in `evidence/` is typed by hand.

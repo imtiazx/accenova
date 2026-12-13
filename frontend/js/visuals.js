@@ -134,6 +134,14 @@
     }
     return drawnArt(p, escape);
   }
+  // A category tile's photo (images/categories/web/Cxx.jpg), with the drawn category icon as its fallback.
+  function categoryArt(category, id, escape) {
+    const drawn = () => drawnArt({ category, title: '', keywords: '', brand: '' }, escape);
+    if (!/^C\d{2}$/.test(id || '')) return drawn();
+    const key = 'ph' + (counter++);
+    fallbacks.set(key, drawn);
+    return `<span class="product-photo" data-photo="${key}"><img class="product-img" src="/images/categories/${id}.jpg" alt="" loading="lazy" decoding="async" draggable="false"></span>`;
+  }
 
   // A loaded photo fades in over its placeholder sheen (load events do not bubble, so listen in capture).
   document.addEventListener('load', e => {
@@ -162,7 +170,7 @@
   document.addEventListener('pointermove', e => {
     if (!fine.matches || calm.matches) return;
     // The whole store card is one big link button, so find the photo from the card the pointer is over.
-    const host = e.target.closest && e.target.closest('.product-card, .tilt-photo'), box = host && host.querySelector('.tilt-photo .product-photo');
+    const host = e.target.closest && e.target.closest('.product-card, .category-tile, .tilt-photo'), box = host && host.querySelector('.tilt-photo .product-photo');
     if (!box) return;
     const r = box.getBoundingClientRect(), clamp = v => Math.max(-.5, Math.min(.5, v));
     const x = clamp((e.clientX - r.left) / r.width - .5), y = clamp((e.clientY - r.top) / r.height - .5);
@@ -170,7 +178,7 @@
     box.style.setProperty('--lx', ((x + .5) * 100).toFixed(1) + '%'); box.style.setProperty('--ly', ((y + .5) * 100).toFixed(1) + '%');
   }, {passive: true});
   document.addEventListener('pointerout', e => {
-    const host = e.target.closest && e.target.closest('.product-card, .tilt-photo'), box = host && host.querySelector('.tilt-photo .product-photo');
+    const host = e.target.closest && e.target.closest('.product-card, .category-tile, .tilt-photo'), box = host && host.querySelector('.tilt-photo .product-photo');
     if (box && !host.contains(e.relatedTarget)) ['--rx', '--ry'].forEach(v => box.style.setProperty(v, '0deg'));
   });
 
@@ -186,5 +194,5 @@
       <g class="art-object"><g fill="#fff" fill-opacity=".1" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(18 16) scale(.7)">${S[shapeFor(p)]}</g></g>
       <text x="60" y="112" text-anchor="middle" fill="#fff" fill-opacity=".55" font-size="6.5" font-weight="700" letter-spacing="1.6" font-family="Inter, -apple-system, Segoe UI, sans-serif">${brand}</text></svg>`;
   }
-  window.GHIVisuals = {productArt, shapeFor};
+  window.GHIVisuals = {productArt, categoryArt, shapeFor};
 })();

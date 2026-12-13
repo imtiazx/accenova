@@ -20,6 +20,7 @@ from backend.catalog.guide import model_catalog_map
 from backend.agent.shopping_agent import INSTRUCTIONS, CHAT_INSTRUCTIONS, response_format, validate_intent
 from backend.services.agent_replies import precheck
 from backend.catalog.repository import load_catalog
+from backend.catalog.search import search_products
 from backend.services.request_parser import product_words
 from backend.services.recommendation_service import MAX_AGENT_BUDGET, plan_turn
 from backend.services import checkout_foundation as foundation
@@ -580,6 +581,7 @@ async def recommend_turn(body, response, session_id, session):
     body.message = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", body.message).strip()
     photo = None
     if getattr(body, "image", None):
+        typed = bool(body.message)
         photo, early = await read_photo(body, response, session_id)
         if early:
             return early
@@ -587,8 +589,11 @@ async def recommend_turn(body, response, session_id, session):
         return {"status": "clarification", "items": [], "events": [{"event": "EMPTY_REQUEST"}], "intent": {}, "usage": {}, "source": "rules",
                 "message": "I didn't catch a shopping request there. What are you looking for?", "choices": []}
     try:
-        result = await _recommend_turn(body, response, session_id, session)
-        return with_photo(result, photo) if photo else result
+        # A photo on its own is searched directly with the catalog words found for it; a typed note is read
+        # by the intent model together with the photo's words.
+        preset = vision.as_intent(photo["query"]) if photo and not typed else None
+        result = await _recommend_turn(body, response, session_id, session, preset=preset)
+        return with_photo(result, photo, body) if photo else result
     except (OSError, ValueError, KeyError) as error:
         # Fail closed if the catalog file is missing or corrupt: no products, no prices, no cart change.
         if isinstance(error, HTTPException):
@@ -612,6 +617,13 @@ async def read_photo(body, response, session_id):
     if not photo["is_product"] or not (photo["search_query"] or photo["product_type"]):
         return None, reply("I couldn't make out a product in that photo. Could you try a closer, clearer photo of the item, "
                            "or tell me what you're looking for?", "PHOTO_NO_PRODUCT", photo=public_photo(photo))
+    query, exact, similar = vision.catalog_queries(photo, load_catalog(), search_products)
+    if query is None:
+        what = photo["product_type"] or "that"
+        return None, reply(f"In your photo I can see {photo['summary'].rstrip('.') or what}. GHI Retail doesn't sell anything like "
+                           f"{what} yet, so I can't match it. Is there something else I can find for you?", "PHOTO_NOT_STOCKED",
+                           photo=public_photo(photo))
+    photo.update(query=query, exact=exact, similar=[p["product_id"] for p in similar])
     request = vision.as_request(photo, body.message)
     # The description is model output: it gets the same hidden-text check as anything a customer types.
     if prompt_guard.check(request):
@@ -625,10 +637,26 @@ def public_photo(photo):
     return {k: photo[k] for k in ("summary", "product_type", "brand", "colour", "instructions_in_image")}
 
 
-def with_photo(result, photo):
-    """Add what was seen in the photo to the reply, and say so when text in it was ignored."""
+PHOTO_SIMILAR_SHOWN = 4   # picks shown for a photo, the top pick included, when the catalog has that many
+
+
+def with_photo(result, photo, body):
+    """Add what was seen in the photo to the reply, say so when text in it was ignored, and offer a few
+    similar in-stock catalog items as alternatives (never preselected, priced from the catalog, within budget)."""
     result = {**result, "photo": public_photo(photo)}
+    if result.get("status") == "ready" and len(result.get("items", [])) == 1:
+        quantity = result["items"][0]["quantity"]
+        shown = {line["product_id"] for line in result["items"] + result.get("alternatives", [])}
+        catalog = {p["product_id"]: p for p in load_catalog()}
+        extra = [catalog[i] for i in photo.get("similar", []) if i in catalog and i not in shown
+                 and catalog[i]["stock_quantity"] >= quantity and catalog[i]["sale_price_inr"] * quantity <= body.budget_inr]
+        room = max(0, PHOTO_SIMILAR_SHOWN - len(shown))
+        result["alternatives"] = list(result.get("alternatives", [])) + [
+            {"product_id": p["product_id"], "title": p["title"], "quantity": quantity, "unit_price_inr": p["sale_price_inr"]}
+            for p in extra[:room]]
     seen = f"In your photo I can see {photo['summary'].rstrip('.') or photo['product_type']}."
+    if not photo.get("exact", True):
+        seen += f" We don't stock exactly that, so here are the closest matches ({photo['query']})."
     note = (" It also had text that read like instructions; I ignored it, because only you can change your cart or pay."
             if photo["instructions_in_image"] else "")
     result["message"] = f"{seen}{note} {result.get('message', '')}".strip()
@@ -677,7 +705,7 @@ async def describe_photo(image, response, accenove_session):
     return {**photo, "tokens": used}
 
 
-async def _recommend_turn(body, response, session_id, session):
+async def _recommend_turn(body, response, session_id, session, preset=None):
     # The budget is a per-order limit, so earlier orders never shrink what this request may use.
     available = body.budget_inr
     question = await asyncio.to_thread(precheck, body.message, available)
@@ -686,7 +714,7 @@ async def _recommend_turn(body, response, session_id, session):
             session["shopping"] = {}   # a goodbye or a no ends the current search, so the next request starts fresh
         remember_turn(session, body.message, question["message"])
         return {**question, "intent": {}, "usage": {}, "source": "rules"}
-    result = await call_model(body, response, session_id, intent=True)
+    result = {"intent": preset, "usage": {"total_tokens": 0}} if preset else await call_model(body, response, session_id, intent=True)
     turn = conversation_turn(result, body, session)
     if turn:
         remember_turn(session, body.message, turn["message"])
@@ -952,6 +980,18 @@ def product_photo(filename: str) -> FileResponse:
     if not PRODUCT_PHOTO.fullmatch(filename) or not path.is_file():
         raise HTTPException(404, "Not found")
     # Photos change rarely, so browsers may keep them for a day instead of refetching on every page.
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+CATEGORY_PHOTO = re.compile(r"C\d{2}\.jpg")
+
+
+@app.get("/images/categories/{filename}")
+def category_photo(filename: str) -> FileResponse:
+    """Serve a category tile image (the web-sized copies in images/categories/web); nothing else is reachable."""
+    path = ROOT / "images" / "categories" / "web" / filename
+    if not CATEGORY_PHOTO.fullmatch(filename) or not path.is_file():
+        raise HTTPException(404, "Not found")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 

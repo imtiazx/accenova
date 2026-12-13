@@ -303,3 +303,10 @@ When no combination fits the requested limit, the recommendation service can ret
 - **backend/main.py**: `RecommendationRequest` accepts `image` and an empty `message`. `recommend_turn` calls `read_photo` before the empty-message check; `describe_photo` makes the vision call with the same error handling as the text model; `with_photo` adds the "In your photo I can see..." line, the PHOTO_READ and PHOTO_TEXT_IGNORED events and the token count.
 - **frontend/js/workspace.js**: camera button, hidden file input, chip, paste and drop handlers, `shrinkPhoto` (canvas, JPEG, tries smaller sizes until under the limit), and `submitShopping(message, photo)`.
 - Security: the model only describes; prices, stock and IDs come from the catalog search, the cart still checks the budget, and payment still needs the customer's approval. The key stays on the server.
+
+## Category photos and photo-search tuning (13 Dec 2026)
+- **scripts/make_category_images.ps1**: pads each `images/categories/Cxx.png` to 16:10 with its border colour and scales it evenly to 960 x 600 JPEG in `images/categories/web/`.
+- **backend/main.py** `category_photo`: serves only `C\d{2}.jpg` from that folder.
+- **frontend/js/visuals.js** `categoryArt(category, id, escape)`: the tile photo, with the drawn icon as fallback; the tilt handler now also reacts anywhere on a `.category-tile`.
+- **backend/agent/vision.py**: `broader_query` in the schema; `catalog_queries` picks the first of search_query, product_type, broader_query that the catalog stocks (full-word matches only) and collects similar products; `as_intent` builds the request for a photo sent alone, so no intent-model call is needed.
+- **backend/main.py**: `read_photo` answers PHOTO_NOT_STOCKED when nothing matches; `with_photo` says when the matches are only the closest kind and adds up to 4 similar picks as alternatives (catalog prices, in stock, within budget).

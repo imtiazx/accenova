@@ -1,5 +1,12 @@
 # Progress
 
+## Category photos and photo-search tuning (13 Dec 2026)
+- Store category tiles show the 10 new category photos (images/categories, web copies in images/categories/web from scripts/make_category_images.ps1) with the same hover tilt and light sweep as product cards; the drawn icon is the fallback if a photo fails. New route `/images/categories/Cxx.jpg` serves only those 10 names.
+- Photo search: the vision model now also returns a broader kind of product (`broader_query`), using the catalog map's words. The server searches the catalog with the exact words first, then the product type, then the broader kind, and counts only full-word matches. A photo on its own is searched directly (no intent-model call); a typed note still goes through the intent model.
+- When the catalog has nothing like the photo (the TV test photo), the reply says so plainly (PHOTO_NOT_STOCKED). When only the broader kind matches (neckband earphones), the reply says these are the closest matches. Up to 4 similar in-stock picks within budget are shown, none preselected.
+- images/test_images (10 photos) is kept in the repository for testing, documented in the README.
+- Checks: tests/test_photo_search.py now 22 tests, including one per test photo kind (our side only; the vision model's answers still need a run with the key). Browser check of the tiles (dark, hover) and a photo search with an offline stand-in.
+
 ## Photo search in the chat: find similar items (13 Dec 2026)
 - Camera button in the Accenove chat (also paste or drag a photo onto the composer). The photo shows as a chip with a remove button; it is shrunk in the browser (longest side 1024 px, JPEG) and sent only on Send. A photo alone means "Find similar items"; a typed note is read with it ("like this but cheaper").
 - Server (`backend/agent/vision.py`, `read_photo` and `describe_photo` in main.py): checks the type (JPEG, PNG, WebP), that the bytes match it and the size (2 MB) before any model call; asks the OpenAI vision model (OPENAI_VISION_MODEL, default OPENAI_MODEL, `detail: low`, `store=False`) for a strict JSON description; turns it into an ordinary text request, which then goes through the same intent, catalog search, budget and approval path as typed text.

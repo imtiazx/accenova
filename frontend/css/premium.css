@@ -977,3 +977,9 @@ body.store #ws-form textarea{padding-right:142px}
 body.store #ws-form>#ws-attach{position:static;right:auto;top:auto;gap:10px}
 body.store #ws-form>#ws-attach[hidden]{display:none}
 body.store #ws-form:has(#ws-attach:not([hidden]))>div:not(#ws-attach){top:84px}
+
+/* Category tiles with photos: white stage, same tilt and light sweep as product cards. */
+.category-art:has(.product-photo){background:#fefefe}
+body.store .category-tile:hover .product-photo .product-img{transform:rotateX(var(--rx)) rotateY(var(--ry)) scale(1.06)}
+body.store .category-tile:hover .product-photo::after{opacity:1;animation:photo-sheen 1.1s ease-out both}
+@media (prefers-reduced-motion:reduce){body.store .category-tile:hover .product-photo .product-img{transform:scale(1.03)}}
