@@ -954,3 +954,9 @@ body.store .product-card:hover .product-visual:has(.product-photo) .hover-detail
 .spin-button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 body.product-body .product-hero .product-visual:has(.product-photo){background:#fefefe}
 body.product-body .product-hero .product-visual .spin-button svg{position:static;inset:auto;width:15px;height:15px}
+/* While a photo is still on its way (fast scrolling), its tile shows a soft moving sheen, not a blank box. */
+.product-photo:not(.loaded){background:linear-gradient(100deg,#f6f2fb 30%,#ffffff 50%,#f6f2fb 70%) 0 0/300% 100%;animation:photo-wait 1.4s linear infinite}
+.product-photo:not(.loaded) .product-img{opacity:0}
+.product-photo .product-img{opacity:1;transition:opacity .35s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes photo-wait{to{background-position:-300% 0}}
+@media (prefers-reduced-motion:reduce){.product-photo:not(.loaded){animation:none}}

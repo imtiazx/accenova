@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_every_product_marked_with_a_photo_has_a_square_jpeg():
     marked = [p for p in load_catalog() if p["image_available"]]
-    assert len(marked) == 40
+    assert len(marked) == 250   # every product now has its photo
     for p in marked:
         path = ROOT / p["image_path"]
         data = path.read_bytes()

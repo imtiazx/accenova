@@ -135,6 +135,19 @@
     return drawnArt(p, escape);
   }
 
+  // A loaded photo fades in over its placeholder sheen (load events do not bubble, so listen in capture).
+  document.addEventListener('load', e => {
+    const img = e.target;
+    if (img instanceof HTMLImageElement && img.classList.contains('product-img')) img.closest('.product-photo')?.classList.add('loaded');
+  }, true);
+  // Photos already in the browser cache may finish before this script runs.
+  const markLoaded = () => document.querySelectorAll('.product-photo:not(.loaded) .product-img').forEach(img => {
+    if (img.complete && img.naturalWidth) img.closest('.product-photo').classList.add('loaded');
+  });
+  let pending = false;   // at most one check per frame, however busy the page is
+  new MutationObserver(() => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; markLoaded(); }); } })
+    .observe(document.documentElement, {childList: true, subtree: true});
+
   // A photo that cannot load is swapped for the drawing (error events do not bubble, so listen in capture).
   document.addEventListener('error', e => {
     const img = e.target;

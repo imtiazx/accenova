@@ -288,3 +288,7 @@ When no combination fits the requested limit, the recommendation service can ret
 - **showcase.js** (product page only): wraps the photo in a 3D stage with a front and back face (the back is rotated 180 degrees so it is never mirrored). `animate` eases angles with easeOutQuart; Spin goes three turns ahead; drag sets the angle from pointer movement, then coasts with friction and settles facing front or back. Arrow keys turn by 30 degrees. Purely visual.
 - **main.py `product_photo`**: `/images/{filename}` accepts only `GHI-NN-NNN.jpg` that exists, with a one-day cache header.
 - **scripts/pad_product_photos.ps1**: pads screenshots to a square of their measured border colour at 1:1 and saves the catalog names; originals moved to `images/originals/`.
+
+## Photos for all 250 products (13 Dec 2026)
+- **scripts/pad_product_photos.ps1** now reads a map file (screenshot path, product ID per line), takes the most common border colour as the background, trims thin non-background lines at the edges (up to 6 px), pads to a square at 1:1 and saves `images/<id>.jpg`.
+- **visuals.js**: photos start hidden over a moving sheen and get the `loaded` class on their load event (or when already cached), then fade in.

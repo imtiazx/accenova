@@ -1,5 +1,13 @@
 # Progress
 
+## Photos for all 250 products (13 Dec 2026)
+- The other 210 photos (206 screenshots plus 4 already named GHI-07-003 to 006) were matched to their products in catalog order and checked by eye on labelled contact sheets; all 210 matched.
+- Same treatment as the first 40: square canvas of the photo's own background, 1:1 pixels, saved as `images/<product id>.jpg`, originals kept in `images/originals/` (git-ignored). The padding script now takes the most common border colour and trims thin screenshot lines at the very edge (it trimmed 1 to 3 px on 3 photos: GHI-04-023, GHI-04-025, GHI-10-016).
+- `image_available` is true for all 250 products; every product shows its photo, with the drawing kept only as a fallback. The Excel copy still says false.
+- Photos that are still loading show a soft sheen and fade in, so fast scrolling never shows blank tiles.
+- Some screenshots were cropped tightly, so the product touches the edge (for example the Samsung microwave GHI-04-017 and the Samsung side-by-side fridge GHI-04-025); the padding shows that cut as a straight edge. A wider screenshot would fix it.
+- Checks: full suite 367 passed; all 250 photo URLs return a JPEG from the server; browser checks of gifts, sports product page (dark) and store.
+
 ## Product photos for the first 40 items (13 Dec 2026)
 - The 40 team-made photos are padded onto a square canvas of their own near-white background (1:1 pixels, nothing stretched or cropped, about 8% breathing room) and saved as `images/GHI-xx-xxx.jpg`, exactly the catalog `image_path`. Originals are kept untouched in `images/originals/` (git-ignored). Script: `scripts/pad_product_photos.ps1` (built-in Windows imaging, no installs).
 - `image_available` is now true for those 40 products in `data/Accenove_products_v3.json` (no other field changed). The Excel copy still says false: update that column there if you keep the Excel in sync.
