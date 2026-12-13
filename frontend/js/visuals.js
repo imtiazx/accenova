@@ -1,7 +1,8 @@
 'use strict';
-// Product illustrations. The catalog has no photos, and we never use brand imagery, so every
-// product gets a drawn line illustration chosen from its own product type (the keyword segment
-// before its category), on a gradient tinted by category. Nothing here comes from the network.
+// Product pictures. Products whose catalog record says image_available get their photo from
+// /images/<product id>.jpg (the team's own padded photos); every other product gets a drawn line
+// illustration chosen from its own product type, on a gradient tinted by category. If a photo
+// fails to load, the drawing takes its place, so a missing file never leaves a hole.
 (function () {
   // Line drawings on a 120 x 120 grid, stroke only, in the style of system icons.
   const S = {
@@ -122,7 +123,45 @@
   }
   let counter = 0;
   // Returns an inline SVG string. Text from the catalog is escaped by the caller's escapeHTML.
+  const PHOTO_PATH = /^images\/GHI-\d{2}-\d{3}\.jpg$/;
+  const fallbacks = new Map();   // photo key -> drawn illustration, used only if the photo fails
+
   function productArt(p, escape) {
+    if (p.image_available && PHOTO_PATH.test(p.image_path || '')) {
+      const key = 'ph' + (counter++);
+      fallbacks.set(key, () => drawnArt(p, escape));
+      return `<span class="product-photo" data-photo="${key}"><img class="product-img" src="/${p.image_path}" alt="${escape(p.title)}" loading="lazy" decoding="async" draggable="false"></span>`;
+    }
+    return drawnArt(p, escape);
+  }
+
+  // A photo that cannot load is swapped for the drawing (error events do not bubble, so listen in capture).
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || !img.classList.contains('product-img')) return;
+    const box = img.closest('.product-photo'), draw = box && fallbacks.get(box.dataset.photo);
+    if (draw) box.outerHTML = draw();
+  }, true);
+
+  // Premium hover: on a mouse or trackpad, a photo tilts gently toward the pointer and a soft light
+  // sweeps across it. Touch screens and reduced motion get the plain zoom from CSS only.
+  const fine = matchMedia('(hover: hover) and (pointer: fine)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  document.addEventListener('pointermove', e => {
+    if (!fine.matches || calm.matches) return;
+    // The whole store card is one big link button, so find the photo from the card the pointer is over.
+    const host = e.target.closest && e.target.closest('.product-card, .tilt-photo'), box = host && host.querySelector('.tilt-photo .product-photo');
+    if (!box) return;
+    const r = box.getBoundingClientRect(), clamp = v => Math.max(-.5, Math.min(.5, v));
+    const x = clamp((e.clientX - r.left) / r.width - .5), y = clamp((e.clientY - r.top) / r.height - .5);
+    box.style.setProperty('--ry', (x * 10).toFixed(2) + 'deg'); box.style.setProperty('--rx', (-y * 8).toFixed(2) + 'deg');
+    box.style.setProperty('--lx', ((x + .5) * 100).toFixed(1) + '%'); box.style.setProperty('--ly', ((y + .5) * 100).toFixed(1) + '%');
+  }, {passive: true});
+  document.addEventListener('pointerout', e => {
+    const host = e.target.closest && e.target.closest('.product-card, .tilt-photo'), box = host && host.querySelector('.tilt-photo .product-photo');
+    if (box && !host.contains(e.relatedTarget)) ['--rx', '--ry'].forEach(v => box.style.setProperty(v, '0deg'));
+  });
+
+  function drawnArt(p, escape) {
     const id = 'pa' + (counter++);
     const [a, b] = TINTS[p.category] || ['#a100ff', '#460073'];
     const brand = escape(String(p.brand || '').toUpperCase());

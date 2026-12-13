@@ -842,13 +842,26 @@ def frontend_file(folder: str, filename: str) -> FileResponse:
     allowed = {
         "css": {"styles.css", "workspace.css", "product.css", "home.css", "premium.css", "lab.css"},
         "js": {"app.js", "workspace.js", "checkout.js", "product.js", "profile.js", "home.js", "theme.js",
-               "visuals.js", "pages.js", "festive.js", "effects.js", "lab.js"},
+               "visuals.js", "showcase.js", "pages.js", "festive.js", "effects.js", "lab.js"},
         "img": {"accenove-logo.png"},
     }
     if filename not in allowed.get(folder, set()):
         raise HTTPException(404, "Not found")
     media = {".svg": "image/svg+xml", ".png": "image/png"}.get(Path(filename).suffix)
     return FileResponse(ROOT / "frontend" / folder / filename, headers=NO_STORE, media_type=media)
+
+
+PRODUCT_PHOTO = re.compile(r"GHI-\d{2}-\d{3}\.jpg")
+
+
+@app.get("/images/{filename}")
+def product_photo(filename: str) -> FileResponse:
+    """Serve a product photo named exactly like a catalog image_path; nothing else in images/ is reachable."""
+    path = ROOT / "images" / filename
+    if not PRODUCT_PHOTO.fullmatch(filename) or not path.is_file():
+        raise HTTPException(404, "Not found")
+    # Photos change rarely, so browsers may keep them for a day instead of refetching on every page.
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/data/Accenove_products_v3.json")

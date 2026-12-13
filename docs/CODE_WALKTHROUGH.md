@@ -282,3 +282,9 @@ When no combination fits the requested limit, the recommendation service can ret
 - **agent_replies.py `decline_reply`**: fixed-rule "no problem" for plain declines, before any model call.
 - **workspace.js**: sends `shown`; archives picks only after the reply (Replaced / Declined), above the reply bubble; handles `add_shown` and `conversation` statuses; removes stale shortcut-only buttons.
 - **scripts/eval_conversation_turns.py**: runs 11 varied follow-ups against the real model and prints what it did. Needs OPENAI_API_KEY and OPENAI_MODEL.
+
+## Product photos (13 Dec 2026)
+- **visuals.js `productArt`**: if the product has `image_available` and an `images/GHI-..jpg` path, returns a `.product-photo` with a lazy-loaded `<img>`; otherwise the drawn illustration (`drawnArt`). A capture-phase `error` listener swaps a broken photo for its drawing. A pointer handler sets `--rx/--ry/--lx/--ly` so store card photos tilt and catch light (mouse or trackpad only, not with reduced motion).
+- **showcase.js** (product page only): wraps the photo in a 3D stage with a front and back face (the back is rotated 180 degrees so it is never mirrored). `animate` eases angles with easeOutQuart; Spin goes three turns ahead; drag sets the angle from pointer movement, then coasts with friction and settles facing front or back. Arrow keys turn by 30 degrees. Purely visual.
+- **main.py `product_photo`**: `/images/{filename}` accepts only `GHI-NN-NNN.jpg` that exists, with a one-day cache header.
+- **scripts/pad_product_photos.ps1**: pads screenshots to a square of their measured border colour at 1:1 and saves the catalog names; originals moved to `images/originals/`.

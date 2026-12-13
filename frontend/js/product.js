@@ -41,7 +41,7 @@ function render(product, siblings){
   document.title = `GHI Retail | ${product.title}`;
   $('crumb-category').textContent = product.category;
   const saving = product.mrp_inr - product.sale_price_inr;
-  $('product').innerHTML = `<div class="product-visual">${art(product)}${product.discount_pct >= 1 ? `<span class="discount">${Math.round(product.discount_pct)}% off</span>` : ''}</div>
+  $('product').innerHTML = `<div class="product-visual tilt-photo">${art(product)}${product.discount_pct >= 1 ? `<span class="discount">${Math.round(product.discount_pct)}% off</span>` : ''}</div>
     <div class="product-copy"><span class="eyebrow">${escapeHTML(product.brand)}</span><h1>${escapeHTML(product.title)}</h1>
     <p class="rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8z"/></svg>${escapeHTML(product.rating)} <span>${Number(product.verified_rating_count).toLocaleString('en-IN')} verified reviews</span></p>
     <p class="price">${money(product.sale_price_inr)}${saving > 0 ? ` <del>${money(product.mrp_inr)}</del><span class="save">Save ${money(saving)}</span>` : ''}</p>
@@ -52,6 +52,8 @@ function render(product, siblings){
     <h2>Highlights</h2><ul>${String(product.features || '').split(/[;|]/).map(f => f.trim()).filter(Boolean).map(f => `<li>${escapeHTML(f)}</li>`).join('')}</ul>
     <dl class="facts"><div><dt>Product ID</dt><dd>${escapeHTML(product.product_id)}</dd></div><div><dt>Quality tier</dt><dd>${escapeHTML(product.quality_tier)}</dd></div><div><dt>Value score</dt><dd>${Number(product.value_score).toFixed(1)} / 100</dd></div><div><dt>Premium score</dt><dd>${Number(product.premium_score).toFixed(1)} / 100</dd></div></dl>
     </div>`;
+  // A product with a photo can be turned by dragging, or spun with the Spin button.
+  if (window.GHIShowcase) GHIShowcase.attach($('product').querySelector('.product-visual'));
   let quantity = 1;
   const setQty = n => { quantity = Math.max(1, Math.min(product.stock_quantity || 1, n)); $('qty').textContent = quantity; };
   $('qty-minus').addEventListener('click', () => setQty(quantity - 1));

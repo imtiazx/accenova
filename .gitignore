@@ -33,3 +33,6 @@ docs/*.pptx
 data/*.xlsx
 # Local pytest temp folder
 .pytest-tmp/
+
+# Original product screenshots before padding (kept locally; the padded GHI-*.jpg files are what the site uses)
+images/originals/

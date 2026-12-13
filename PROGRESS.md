@@ -1,5 +1,14 @@
 # Progress
 
+## Product photos for the first 40 items (13 Dec 2026)
+- The 40 team-made photos are padded onto a square canvas of their own near-white background (1:1 pixels, nothing stretched or cropped, about 8% breathing room) and saved as `images/GHI-xx-xxx.jpg`, exactly the catalog `image_path`. Originals are kept untouched in `images/originals/` (git-ignored). Script: `scripts/pad_product_photos.ps1` (built-in Windows imaging, no installs).
+- `image_available` is now true for those 40 products in `data/Accenove_products_v3.json` (no other field changed). The Excel copy still says false: update that column there if you keep the Excel in sync.
+- One shared renderer (`visuals.js`) shows the photo wherever a product appears: store cards, product page, chat picks, cart, orders, similar items. Other products keep their drawn illustration, and a photo that fails to load falls back to it.
+- Store cards: the photo tilts toward the pointer with a soft light sweep; the details summary now slides in a moment later so the photo is seen first.
+- Product page: drag the photo to turn it (with momentum), arrow keys turn it too, and "Spin" does three fast turns that ease to a stop facing front, with a floor shadow and a light sweep. One photo per product, so it turns like a card on a turntable; a true 360 view would need 24 to 36 photos per product. Reduced motion hides Spin.
+- `/images/<id>.jpg` serves only catalog photo names (anything else is 404) and lets browsers cache for a day.
+- Checks: full suite 367 passed (new tests/test_product_photos.py); browser checks of the store, hover, product page spin (light and dark) and chat picks; 40 of 40 photos loaded.
+
 ## Conversation flow (13 Dec 2026)
 - The model now labels every message as a new request, an add of the picks on screen, a decline, a goodbye or a chat, reading it with the last four exchanges and the picks on screen (titles from the catalog, never from the browser). Only a new request searches. Declines, goodbyes and chats get a short natural reply; an add goes through the normal Add path (server prices, budget check, approval still needed).
 - Picks stay on screen until the reply says what the message meant. New picks show "Earlier picks: replaced", a no or goodbye shows "You passed on these picks", and anything else leaves them alone.
