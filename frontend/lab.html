@@ -129,7 +129,7 @@
         </section>
 
         <section class="card trace" aria-labelledby="trace-title">
-          <header class="card-head"><h2 id="trace-title">Attacker console</h2><p id="trace-sub">Pick a scenario. You will see how the attack works, each real request and the server's answer.</p></header>
+          <header class="card-head"><button type="button" class="trace-max" id="trace-max" aria-pressed="false" aria-label="Maximize the console" title="Maximize: full details, exact values"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><h2 id="trace-title">Attacker console</h2><p id="trace-sub">Pick a scenario. You will see how the attack works, each real request and the server's answer.</p></header>
           <div class="scroll trace-scroll">
             <div class="method" id="method" hidden></div>
             <ol class="trace-steps" id="trace-steps" aria-live="polite"></ol>

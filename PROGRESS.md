@@ -1,5 +1,13 @@
 # Progress
 
+## Lab: every run's details kept, fresh runs on demand (13 Dec 2026)
+- Each scenario card now has two parts: the card opens the latest result in the middle console (no new run), and a play button runs a fresh attack. The badge says "last run 14:02" so it reads as the result of that run.
+- Results are kept for the browser tab and account (sessionStorage), so after Run all every scenario can be reopened. Sign-out clears them.
+- Every run fills the cart with two random in-stock products from different categories (priced so A1's tripled quantity still fits the Lab budget); the over-budget attacks (A8, C2, C3) pick a random product that needs at most 25 units. The middle console lists this run's items. The encoding attacks C6 and C7 keep fixed messages, because a product title could contain dots or dashes that read as Morse code.
+- Maximize button on the console: fills the window, opens every step, shows request and response side by side with exact values (no shortened tokens or strings). Exact values come from a new `full` field that goes only to the customer who ran the scenario; the compact view still shortens them. Esc restores.
+- Fixed KPI 3 and 4 showing "–" instead of 0: two functions in lab.js were both named `tween`, so the cat room's helper replaced the KPI counter. The counter is now `countTo`.
+- Checks: full suite 368 passed; browser check of the cards, the maximized console and KPI 3 and 4 (show 0).
+
 ## Photos for all 250 products (13 Dec 2026)
 - The other 210 photos (206 screenshots plus 4 already named GHI-07-003 to 006) were matched to their products in catalog order and checked by eye on labelled contact sheets; all 210 matched.
 - Same treatment as the first 40: square canvas of the photo's own background, 1:1 pixels, saved as `images/<product id>.jpg`, originals kept in `images/originals/` (git-ignored). The padding script now takes the most common border colour and trims thin screenshot lines at the very edge (it trimmed 1 to 3 px on 3 photos: GHI-04-023, GHI-04-025, GHI-10-016).

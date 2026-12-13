@@ -418,3 +418,31 @@ svg text{font-family:var(--font);fill:var(--muted);font-size:10px}
 #room .cop .badge{stroke:#3b82f6;filter:drop-shadow(0 0 6px rgba(59,130,246,.5))}
 #room .cop .line{stroke:#3b82f6}
 #room .knife .line{stroke:var(--text);stroke-width:1.6}
+
+/* Scenario cards: the card opens the last result; the play button runs a fresh attack. */
+.scenario{display:block;padding:0;cursor:default}
+.sc-open{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 10px;width:100%;padding:10px 42px 10px 10px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sc-open:disabled{cursor:not-allowed;opacity:.6}
+.sc-open:focus-visible,.sc-run:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.sc-status{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;min-width:0}
+.sc-status .sc-badge{grid-column:auto}
+.sc-when{font:500 10.5px var(--mono);color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-run{position:absolute;top:50%;right:10px;transform:translateY(-50%);display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:50%;background:var(--agent-soft);color:var(--agent);cursor:pointer;transition:transform .2s var(--ease),background-color .2s,color .2s}
+.sc-run svg{width:13px;height:13px;fill:currentColor;margin-left:2px}
+.sc-run:hover{background:linear-gradient(135deg,var(--violet),var(--purple));color:#fff;transform:translateY(-50%) scale(1.08)}
+.sc-run:disabled{opacity:.4;cursor:not-allowed;transform:translateY(-50%)}
+.scenario.running .sc-run{opacity:.4}
+
+/* Middle console: type and items rows, and the maximise button */
+.method .kind{border-left:3px solid var(--violet)}.method .items{border-left:3px solid var(--agent)}
+.trace .card-head{position:relative;padding-right:52px}
+.trace-max{position:absolute;top:2px;right:0;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:11px;background:var(--raise);color:var(--muted);cursor:pointer;transition:color .2s,border-color .2s}
+.trace-max:hover{color:var(--text);border-color:var(--violet)}
+.trace-max svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.trace-maxed{overflow:hidden}
+body.trace-maxed>.card.trace{position:fixed;inset:14px;z-index:1000;max-height:none;height:auto;display:flex;flex-direction:column;box-shadow:0 0 0 100vmax rgba(10,4,20,.62),0 30px 90px rgba(0,0,0,.45)}
+body.trace-maxed .card.trace .trace-scroll{flex:1;min-height:0;max-height:none;overflow:auto}
+body.trace-maxed .http pre{max-height:none}
+body.trace-maxed .method{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+body.trace-maxed .wire-detail{grid-template-columns:repeat(auto-fit,minmax(420px,1fr));align-items:start}
+body.trace-maxed .wire-actions{grid-column:1/-1}

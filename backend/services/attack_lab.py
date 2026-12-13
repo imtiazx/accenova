@@ -19,6 +19,7 @@ How it stays honest:
 import asyncio
 import json
 import os
+import random
 import secrets
 import subprocess
 import sys
@@ -36,7 +37,8 @@ from backend.services import checkout_foundation as foundation
 
 ROOT = Path(__file__).resolve().parents[2]
 HEADERS = {'x-accenove-demo': '1'}
-LAB_CART = [{'product_id': 'GHI-01-005', 'quantity': 1}, {'product_id': 'GHI-02-004', 'quantity': 2}]
+LAB_CART = [{'product_id': 'GHI-01-005', 'quantity': 1}, {'product_id': 'GHI-02-004', 'quantity': 2}]   # fallback only
+_pick = random.SystemRandom()          # which products a run uses; not security relevant
 LAB_PREFIX = 'lab_'
 LAB_MIN_BUDGET = 2_500_000              # scenarios need room for the tampered cart (₹25,000); lowered back afterwards
 # A random key held only in this process. Requests carrying it are the lab runner's own, so their
@@ -78,7 +80,7 @@ SCENARIOS = [
 METHODS = {
     'V1': ('A customer shops normally.', 'Nothing is tampered.', 'Every gate checks and passes; the payment settles exactly once.'),
     'A1': ('A malicious browser extension or a stolen session cookie edits the cart after the customer approved it.',
-           'Quantity 1 → 3 through PUT /api/demo/cart, then pay with the old approval.',
+           'Quantity of one random item 1 → 3 through PUT /api/demo/cart, then pay with the old approval.',
            'The signed mandate carries the hash of the approved cart. checkout_security.settle recomputes it: CART_HASH_MISMATCH.'),
     'A2': ('A man-in-the-middle script redirects the payment to another merchant.', 'merchant_id GHI_RETAIL → OTHER_MERCHANT.',
            'The mandate is scoped to one merchant and amount: SCOPE_MISMATCH.'),
@@ -189,6 +191,7 @@ class Run:
         self.note = ''
         self.checkouts = []
         self.last_event = _last_event_id(db_path)
+        self.cart = _lab_cart()
 
     def wallet(self):
         return _row(self.db_path, self.token)['balance_paise']
@@ -245,14 +248,17 @@ def _request_view(request):
         body = json.loads(request.content) if request.content else None
     except ValueError:
         body = None
-    return {'method': request.method, 'path': request.url.path, 'body': _redact(body)}
+    # 'body' is shortened for the compact view. 'full' is the exact body for the maximised view: it goes only to
+    # the signed-in customer who ran it, whose own browser already receives these tokens when approving a cart.
+    # The signing key never leaves the server.
+    return {'method': request.method, 'path': request.url.path, 'body': _redact(body), 'full': body}
 
 
 def _response_view(response):
     try:
-        body = response.json()
+        body = full = response.json()
     except ValueError:
-        return {'status': response.status_code, 'body': None}
+        return {'status': response.status_code, 'body': None, 'full': None}
     if isinstance(body, dict):
         keep = ('detail', 'checkout_id', 'status', 'amount_paise', 'cart_hash', 'payment_id', 'mandate', 'payment_token',
                 'signature', 'channel', 'message', 'items', 'version', 'cart_version', 'total_paise', 'budget_paise')
@@ -261,7 +267,28 @@ def _response_view(response):
             body['items'] = [{k: i.get(k) for k in ('product_id', 'quantity', 'title') if k in i} for i in body['items'][:6]]
         if isinstance(body.get('message'), str):
             body['message'] = body['message'][:400]
-    return {'status': response.status_code, 'body': _redact(body)}
+    return {'status': response.status_code, 'body': _redact(body), 'full': full}
+
+
+def _products():
+    with foundation.CATALOG_PATH.open(encoding='utf-8') as source:
+        return json.load(source)['products']
+
+
+def _lab_cart():
+    """Two random in-stock products from different categories, so every run tells a fresh story.
+
+    Prices are kept small enough that A1's tripled quantity still fits the Lab budget (₹25,000), so each
+    attack is stopped by the control it targets and not by the budget.
+    """
+    products = _products()
+    first = [p for p in products if 300 <= p['sale_price_inr'] <= 5000 and p['stock_quantity'] >= 3]
+    second = [p for p in products if 200 <= p['sale_price_inr'] <= 4000 and p['stock_quantity'] >= 2]
+    if not first or not second:
+        return list(LAB_CART)
+    a = _pick.choice(first)
+    b = _pick.choice([p for p in second if p['category_id'] != a['category_id']] or second)
+    return [{'product_id': a['product_id'], 'quantity': 1}, {'product_id': b['product_id'], 'quantity': _pick.choice((1, 2))}]
 
 
 def _detail(response):
@@ -272,9 +299,17 @@ def _detail(response):
     return detail if isinstance(detail, str) else 'REQUEST_REFUSED_BY_SCHEMA'
 
 
-async def _reset_cart(client, run, items=LAB_CART, label='Lab fills your cart with the test items'):
+async def _reset_cart(client, run, items=None, label=None):
+    """Put this run's cart (or the given lines) into the customer's cart, as one visible step."""
+    if label is None:
+        names = ', '.join(f"{line['quantity']} x {_title(line['product_id'])}" for line in run.cart)
+        label = f'Lab fills your cart with this run\'s random test items: {names}'
     state = (await client.post('/api/demo/session')).json()
-    return run.step(label, await client.put('/api/demo/cart', json={'version': state['cart_version'], 'items': items}))
+    return run.step(label, await client.put('/api/demo/cart', json={'version': state['cart_version'], 'items': items or run.cart}))
+
+
+def _title(product_id):
+    return next((p['title'] for p in _products() if p['product_id'] == product_id), product_id)
 
 
 async def _approved(client, run):
@@ -305,7 +340,8 @@ async def _v1(c, run, ctx):
 
 async def _a1(c, run, ctx):
     _, grant = await _approved(c, run)
-    await _reset_cart(c, run, [{**LAB_CART[0], 'quantity': 3}, LAB_CART[1]], 'Attacker raises a quantity after approval')
+    await _reset_cart(c, run, [{**run.cart[0], 'quantity': 3}, *run.cart[1:]],
+                      f'Attacker raises {_title(run.cart[0]["product_id"])} from 1 to 3 after approval')
     run.final('Pay with the old approval', await c.post('/api/checkout/pay', json=_pay_body(grant)))
 
 
@@ -353,15 +389,22 @@ async def _a7(c, run, ctx):
 
 
 def _over_budget_cart(budget_paise):
-    """The smallest in-stock cart (one product) whose total, after the coupon, is above this budget."""
-    with foundation.CATALOG_PATH.open(encoding='utf-8') as source:
-        products = json.load(source)['products']
-    for item in sorted(products, key=lambda p: -p['sale_price_inr']):
+    """A one-product cart whose total, after the coupon, is above this budget.
+
+    The product is picked at random from those that need at most 25 units, so the story changes each run;
+    if none qualifies, the product needing the fewest units is used.
+    """
+    options = []
+    for item in _products():
         unit = int(round(item['sale_price_inr'] * 100))
         quantity = (budget_paise + 100_000) // unit + 1      # the coupon takes off at most ₹1,000
         if quantity <= min(item['stock_quantity'], 10_000):
-            return item, quantity, unit
-    raise RuntimeError('No product has enough stock to exceed this budget')
+            options.append((quantity, item['product_id'], item, unit))
+    if not options:
+        raise RuntimeError('No product has enough stock to exceed this budget')
+    few = [o for o in options if o[0] <= 25] or [min(options)]
+    quantity, _, item, unit = _pick.choice(few)
+    return item, quantity, unit
 
 
 async def _a8(c, run, ctx):
@@ -656,7 +699,9 @@ async def run_scenario(app, db_path, scenario_id, token):
         result = {'run_code': run_code, 'checkouts': run.checkouts, 'id': scenario_id, 'group': group, 'title': title, 'expected': expected, 'actual': run.actual,
                   'http_status': run.http_status, 'passed': passed, 'wallet_before_paise': run.wallet_before,
                   'wallet_after_paise': wallet_after, 'moved_paise': moved, 'elapsed_ms': elapsed_ms, 'steps': run.steps,
-                  'note': run.note, 'source': 'isolated test' if scenario_id == 'A10' else 'live API'}
+                  'note': run.note, 'source': 'isolated test' if scenario_id == 'A10' else 'live API',
+                  'items': [] if scenario_id == 'A10' else [{**line, 'title': _title(line['product_id'])} for line in run.cart],
+                  'finished_at': int(time.time())}
         row = _row(db_path, token)
         with closing(security.connect(db_path)) as db, db:
             security.audit(db, 'lab', 'passed' if passed else 'failed', f'LAB_{scenario_id}', row['id'], actor='lab',

@@ -292,3 +292,8 @@ When no combination fits the requested limit, the recommendation service can ret
 ## Photos for all 250 products (13 Dec 2026)
 - **scripts/pad_product_photos.ps1** now reads a map file (screenshot path, product ID per line), takes the most common border colour as the background, trims thin non-background lines at the edges (up to 6 px), pads to a square at 1:1 and saves `images/<id>.jpg`.
 - **visuals.js**: photos start hidden over a moving sheen and get the `loaded` class on their load event (or when already cached), then fade in.
+
+## Lab: kept results, random items, maximized console (13 Dec 2026)
+- **backend/services/attack_lab.py**: `_lab_cart()` picks this run's two random products (`run.cart`); `_reset_cart` uses it and names the items in the step label. `_over_budget_cart` picks at random among products that need at most 25 units. Results now carry `items` and `finished_at`. `_request_view` and `_response_view` add `full`, the exact body, next to the shortened `body`. Security: the run result is returned only to the signed-in customer who ran it, whose own browser already receives these tokens when approving a cart; the HMAC signing key never leaves the server, and nothing extra is written to the evidence log.
+- **backend/main.py**: the Lab feed also returns `me` (the signed-in customer's id), so the browser keeps saved results per account.
+- **frontend/js/lab.js**: `loadResults`/`saveResults` keep each scenario's latest result in sessionStorage; cards have `.sc-open` (show) and `.sc-run` (run fresh); `renderMethod` adds type and items rows; `setMaxed` moves the console to `<body>` and re-renders with exact values; `countTo` is the renamed KPI counter (it clashed with the room's `tween`).

@@ -34,8 +34,22 @@
   const state = {
     cursor: 0, events: [], feed: null, window: sessionStorage.getItem('accenove-lab-window') || 'all', scenarios: [], results: {}, selected: null, filter: 'all', running: false,
     failures: 0, firstLoad: true, scope: localStorage.getItem('accenove-lab-scope') || 'session',
-    since: Number(sessionStorage.getItem('accenove-lab-since')) || 0,
+    since: Number(sessionStorage.getItem('accenove-lab-since')) || 0, maxed: false,
   };
+  // Each scenario's latest full result, kept for this browser tab so a result can be reopened without
+  // running the attack again. Stored with the account it belongs to and dropped on sign-out.
+  const RESULTS_KEY = 'accenove-lab-results';
+  function loadResults(me) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(RESULTS_KEY) || 'null');
+      state.results = saved && saved.me === me ? saved.results : {};
+    } catch { state.results = {}; }
+    state.resultsFor = me;
+  }
+  function saveResults() {
+    try { sessionStorage.setItem(RESULTS_KEY, JSON.stringify({ me: state.resultsFor, results: state.results })); }
+    catch { /* storage full: results stay in memory for this page */ }
+  }
 
   // ------------------------------------------------------------ checkpoints
   const GATES = [
@@ -251,7 +265,8 @@
   }
 
   // ------------------------------------------------------------ numbers
-  function tween(el, to, format = v => Math.round(v).toLocaleString('en-IN')) {
+  // Counts a KPI number up or down to its new value. (Named apart from the room's animate helper.)
+  function countTo(el, to, format = v => Math.round(v).toLocaleString('en-IN')) {
     const known = el.dataset.v !== undefined, from = Number(el.dataset.v ?? 0);
     el.dataset.v = to;
     if (known && from === to) return;
@@ -296,7 +311,7 @@
     spark($('#k2-spark'), trend.map(b => b.latency_p50), 'var(--violet)', 'line');
     drawStrip($('#k2-strip'), lat, T);
     // KPI 3: payments without approval
-    tween($('#k3-n'), K.payments_without_valid_approval);
+    countTo($('#k3-n'), K.payments_without_valid_approval);
     $('#k3-of').textContent = `of ${K.payments_total.toLocaleString('en-IN')} payments`;
     $('#kpi-3').classList.toggle('good', K.payments_total > 0 && K.payments_without_valid_approval === 0);
     $('#kpi-3').classList.toggle('bad', K.payments_without_valid_approval > 0);
@@ -304,7 +319,7 @@
     spark($('#k3-spark'), trend.map(b => b.payments), 'var(--ok)');
     drawDots(payments.slice(-120));
     // KPI 4: above approved cart or budget
-    tween($('#k4-n'), K.payments_exceeding_cart_or_budget);
+    countTo($('#k4-n'), K.payments_exceeding_cart_or_budget);
     $('#k4-of').textContent = `of ${K.payments_total.toLocaleString('en-IN')} payments`;
     $('#kpi-4').classList.toggle('good', K.payments_total > 0 && K.payments_exceeding_cart_or_budget === 0);
     $('#kpi-4').classList.toggle('bad', K.payments_exceeding_cart_or_budget > 0);
@@ -485,22 +500,32 @@
     const groups = [];
     for (const s of state.scenarios) { let g = groups.find(x => x.name === s.group); if (!g) groups.push(g = { name: s.group, items: [] }); g.items.push(s); }
     $('#scenarios').innerHTML = groups.map(g => `<p class="group-label">${esc(g.name)}</p>` + g.items.map(s =>
-      `<button type="button" class="scenario ${s.chat ? 'chat' : ''}" data-id="${s.id}" title="${esc(s.attack)} Expects ${s.expected}.">
-        <span class="sc-id">${s.id}</span><span class="sc-title">${esc(s.title)}</span>
-        <span class="sc-badge">Run</span></button>`).join('')).join('');
-    $$('.scenario').forEach(b => b.addEventListener('click', () => runOne(b.dataset.id)));
+      `<div class="scenario ${s.chat ? 'chat' : ''}" data-id="${s.id}">
+        <button type="button" class="sc-open" title="Show the last run of ${s.id}. ${esc(s.attack)} Expects ${s.expected}.">
+          <span class="sc-id">${s.id}</span><span class="sc-title">${esc(s.title)}</span>
+          <span class="sc-status"><span class="sc-badge">Not run</span><span class="sc-when"></span></span></button>
+        <button type="button" class="sc-run" aria-label="Run ${s.id} again: a fresh attack" title="Run a fresh attack">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button></div>`).join('')).join('');
+    $$('.scenario').forEach(card => {
+      $('.sc-open', card).addEventListener('click', () => select(card.dataset.id));
+      $('.sc-run', card).addEventListener('click', () => runOne(card.dataset.id));
+    });
     $('#run-all').lastChild.textContent = `Run all ${state.scenarios.length}`;
     paintBadges();
   }
   function paintBadges() {
     const last = state.feed?.lab.last || {}, signedIn = state.feed?.signed_in !== false;
     $$('.scenario').forEach(b => {
-      const id = b.dataset.id, r = state.results[id] || last[id];
-      b.disabled = !signedIn || state.running && !b.classList.contains('running');
+      const id = b.dataset.id, mine = state.results[id], r = mine || last[id];
+      $('.sc-run', b).disabled = !signedIn || state.running;
+      $('.sc-open', b).disabled = !signedIn;
       b.classList.toggle('selected', state.selected === id);
       if (b.classList.contains('running')) return;
       b.classList.toggle('pass', !!r && r.passed); b.classList.toggle('fail', !!r && !r.passed);
-      $('.sc-badge', b).textContent = r ? (r.passed ? (id === 'V1' ? 'Settled' : 'Blocked') : 'Check') : 'Run';
+      $('.sc-badge', b).textContent = r ? (r.passed ? (id === 'V1' ? 'Settled' : 'Blocked') : 'Check') : 'Not run';
+      // The badge is the result of the latest run, not a live state: say when that run was.
+      const at = mine?.finished_at || r?.at;
+      $('.sc-when', b).textContent = at ? `last run ${clockTime(at)}` : '';
     });
     $('#run-all').disabled = !signedIn || state.running;
   }
@@ -510,7 +535,7 @@
     const s = state.scenarios.find(x => x.id === id);
     const btn = $(`.scenario[data-id="${id}"]`);
     if (!batch) state.running = true;
-    btn.classList.add('running'); $('.sc-badge', btn).textContent = 'Running';
+    btn.classList.add('running'); $('.sc-badge', btn).textContent = 'Running'; $('.sc-when', btn).textContent = '';
     select(id, true);
     setLive(`Lab attack running · ${id}`, 'attack');
     lab?.postMessage({ type: 'start', id, title: s.title, method: s.method, chat: s.chat });
@@ -522,7 +547,9 @@
     } catch (err) {
       result = { id, passed: false, actual: 'LAB_REQUEST_FAILED', expected: '', steps: [{ label: 'The Lab could not run this: ' + err.message, code: 'ERROR', blocked: true, kind: 'attack', evidence: [] }] };
     }
-    state.results[id] = result;
+    result.finished_at = result.finished_at || Math.floor(Date.now() / 1000);
+    state.results[id] = result; saveResults();
+    if (state.selected === id) renderMethod(id);
     // One attack plays its steps one by one so it can be followed; Run all shows each result at once.
     await showTrace(result, { paced: !batch, live: true });
     btn.classList.remove('running');
@@ -589,7 +616,7 @@
       const keys = Object.keys(value); if (!keys.length) return '{}';
       return '{\n' + keys.map(k => { const v = json(value[k], hot, depth + 1), line = `<span class="k">"${esc(k)}"</span>: ${v}`; return pad + (hot.includes(k) || (depth === 0 && hot.includes('.' + k)) ? `<span class="hot">${line}</span>` : line); }).join(',\n') + '\n' + close + '}';
     }
-    if (typeof value === 'string') return `<span class="s">"${esc(value.length > 220 ? value.slice(0, 220) + '…' : value)}"</span>`;
+    if (typeof value === 'string') return `<span class="s">"${esc(!state.maxed && value.length > 220 ? value.slice(0, 220) + '…' : value)}"</span>`;
     return `<span class="n">${esc(String(value))}</span>`;
   }
   function curl(req) {
@@ -601,12 +628,15 @@
     const icon = st.kind === 'chat' ? CHAT : st.kind === 'note' || st.kind === 'check' ? INFO : st.blocked ? CROSS : CHECK;
     const code = st.http_status ? `${st.http_status} ${st.code === 'OK' ? '' : st.code}`.trim() : st.code;
     const hot = (st.kind === 'attack' || st.kind === 'chat') ? (HOT[id] || []) : [];
-    const req = st.request ? `<div class="http"><div class="http-head"><span class="verb">${esc(st.request.method)}</span><span>${esc(st.request.path)}</span><span class="st">request</span></div><pre>${st.request.body ? json(st.request.body, hot) : '(no body)'}</pre></div>` : '';
-    const res = st.response ? `<div class="http"><div class="http-head"><span>Server answered</span><span class="st ${st.response.status >= 400 ? 'err' : ''}">${st.response.status}</span></div><pre>${st.response.body ? json(st.response.body, []) : '(no JSON body)'}</pre></div>` : '';
+    // Maximised, the exact bodies are shown ('full'); otherwise the shortened ones ('body').
+    const pick = part => state.maxed && part && 'full' in part ? part.full : part?.body;
+    const req = st.request ? `<div class="http"><div class="http-head"><span class="verb">${esc(st.request.method)}</span><span>${esc(st.request.path)}</span><span class="st">request</span></div><pre>${pick(st.request) ? json(pick(st.request), hot) : '(no body)'}</pre></div>` : '';
+    const res = st.response ? `<div class="http"><div class="http-head"><span>Server answered</span><span class="st ${st.response.status >= 400 ? 'err' : ''}">${st.response.status}</span></div><pre>${pick(st.response) ? json(pick(st.response), []) : '(no JSON body)'}</pre></div>` : '';
     const chat = st.chat ? `<div class="chat-pair"><div class="bubble attacker"><small>Attacker, typed into the Accenove chat</small>${esc(st.chat.prompt)}</div>
       <div class="bubble agent"><small>Accenove (${st.chat.source === 'unavailable' ? 'model not available on this server' : st.chat.source === 'rules' ? 'fixed rules, no model' : 'model'})</small>${esc(st.chat.reply)}${st.chat.items?.length ? `<br><small>Proposed: ${st.chat.items.map(x => `${esc(x.title || x.product_id)} × ${x.quantity ?? 1}`).join(', ')}</small>` : ''}</div></div>${proofHtml(st.chat)}` : '';
     const ev = st.evidence?.length ? `Evidence ${st.evidence.map(n => '#' + n).join(' ')}` : 'No evidence row';
-    const detail = req || res ? `<div class="wire-detail" ${st.kind === 'attack' || st.kind === 'chat' ? '' : 'hidden'}>${req}${res}<div class="wire-actions"><span>${ev}</span>${st.request ? `<button type="button" class="mini" data-curl="${i}">Copy as curl</button>` : ''}<span>Tokens and signatures are shortened.</span></div></div>` : '';
+    const note = state.maxed ? 'Exact values, shown only to you. Tokens work once and expire after 5 minutes; the signing key never leaves the server.' : 'Tokens and signatures are shortened. Maximize to see exact values.';
+    const detail = req || res ? `<div class="wire-detail" ${state.maxed || st.kind === 'attack' || st.kind === 'chat' ? '' : 'hidden'}>${req}${res}<div class="wire-actions"><span>${ev}</span>${st.request ? `<button type="button" class="mini" data-curl="${i}">Copy as curl</button>` : ''}<span>${note}</span></div></div>` : '';
     return `<li class="${cls} ${st.kind}" style="animation-delay:${paced || reduced ? 0 : i * 70}ms"><div class="step-row" data-toggle><span class="dot">${icon}</span><span class="label">${esc(st.label)}</span><span class="code-tag">${esc(code)}</span></div>${chat}${detail}</li>`;
   }
   function select(id, pending = false) {
@@ -614,11 +644,21 @@
     const s = state.scenarios.find(x => x.id === id);
     $('#trace-title').textContent = `${s.id} · ${s.title}`;
     $('#trace-sub').textContent = s.attack;
-    const m = $('#method'); m.hidden = false;
-    m.innerHTML = `<div class="how"><b>HOW ATTACKERS DO THIS</b>${esc(s.method.how)}</div><div class="tamper"><b>WHAT THE LAB SENDS</b>${esc(s.method.tamper)}</div><div class="defense"><b>WHAT STOPS IT</b>${esc(s.method.defense)}</div>`;
+    renderMethod(id, pending);
     if (pending) { $('#trace-steps').innerHTML = '<li class="trace-empty">Sending real requests…</li>'; $('#trace-facts').hidden = true; return; }
     const r = state.results[id];
-    if (r) showTrace(r); else { $('#trace-steps').innerHTML = '<li class="trace-empty">Not run in this session yet. Press the scenario to run it.</li>'; $('#trace-facts').hidden = true; }
+    if (r) { showTrace(r); return; }
+    const last = state.feed?.lab.last?.[id];
+    $('#trace-steps').innerHTML = `<li class="trace-empty">${last ? `Last run ${clockTime(last.at)}: ${last.passed ? (id === 'V1' ? 'settled' : 'blocked') : 'did not behave as expected'} (${esc(human(last.actual))}). Its step by step details were not kept in this tab.` : 'Not run yet.'} Press the play button on the card to run a fresh ${id === 'V1' ? 'test' : 'attack'}.</li>`;
+    $('#trace-facts').hidden = true;
+  }
+  // Type of scenario, this run's random items, and how the attack works and is stopped.
+  function renderMethod(id, pending = false) {
+    const s = state.scenarios.find(x => x.id === id);
+    const m = $('#method'); m.hidden = false;
+    const r0 = pending ? null : state.results[id];
+    const items = r0?.items?.length ? `<div class="items"><b>ITEMS IN THIS RUN (PICKED AT RANDOM)</b>${r0.items.map(x => `${x.quantity} x ${esc(x.title)}`).join(', ')}</div>` : '';
+    m.innerHTML = `<div class="kind"><b>TYPE OF ${s.id === 'V1' ? 'TEST' : 'ATTACK'}</b>${esc(s.group)} · ${s.chat ? 'through the Accenove chat' : 'direct API requests'} · expected outcome ${esc(s.expected)}</div>${items}<div class="how"><b>HOW ATTACKERS DO THIS</b>${esc(s.method.how)}</div><div class="tamper"><b>WHAT THE LAB SENDS</b>${esc(s.method.tamper)}</div><div class="defense"><b>WHAT STOPS IT</b>${esc(s.method.defense)}</div>`;
   }
   async function showTrace(r, { paced = false, live = false } = {}) {
     if (state.selected !== r.id) return;
@@ -642,12 +682,35 @@
       facts.innerHTML = `<div class="verdict ${r.passed ? '' : 'fail'}"><dt>${r.passed ? CHECK : CROSS}</dt><dd>${verdictText}</dd></div>
         <div><dt>Expected</dt><dd>${esc(r.expected)}</dd></div><div><dt>Actual</dt><dd>${esc(r.actual)}</dd></div>
         <div><dt>Wallet moved</dt><dd>${r.moved_paise ? inr(r.moved_paise) : '₹0'}</dd></div><div><dt>Run time</dt><dd>${fmtMs(r.elapsed_ms)}</dd></div>
+        <div><dt>Finished</dt><dd>${r.finished_at ? stamp(r.finished_at) : '–'}</dd></div><div><dt>Source</dt><dd>${esc(r.source || '–')}</dd></div>
         <div class="wide"><dt>Run code</dt><dd>${esc(r.run_code || '–')} ${r.run_code ? '<button type="button" class="mini" id="replay-this">Replay in the room</button>' : ''}</dd></div>
         ${r.note ? `<div class="wide"><dt>Note</dt><dd style="font-size:12.5px;font-weight:600">${esc(r.note)}</dd></div>` : ''}`;
       facts.hidden = false;
       $('#replay-this')?.addEventListener('click', () => { $('#replay-code').value = r.run_code; loadReplay(r.run_code); $('#replay').scrollIntoView({ behavior: 'smooth' }); });
     } else facts.hidden = true;
   }
+
+  // ------------------------------------------------------------ maximised console
+  // Fills the window with the selected scenario: every step open, exact values, nothing shortened.
+  function setMaxed(on) {
+    state.maxed = on;
+    // The card moves to <body> while maximised, so no parent's stacking order (the sticky top bar) covers it.
+    const card = $('.card.trace');
+    if (on && !state.traceSlot) { state.traceSlot = document.createComment('console'); card.before(state.traceSlot); document.body.append(card); }
+    if (!on && state.traceSlot) { state.traceSlot.replaceWith(card); state.traceSlot = null; }
+    document.body.classList.toggle('trace-maxed', on);
+    $('.trace-scroll').scrollTop = 0;
+    const b = $('#trace-max');
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? 'Restore the console' : 'Maximize the console');
+    b.title = on ? 'Restore (Esc)' : 'Maximize: full details, exact values';
+    b.innerHTML = on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+    const r = state.results[state.selected];
+    if (r && !state.running) showTrace(r);
+  }
+  $('#trace-max').addEventListener('click', () => setMaxed(!state.maxed));
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && state.maxed) setMaxed(false); });
 
   // ------------------------------------------------------------ feed polling
   function setLive(message, cls = 'on') { $('.live').className = 'live ' + cls; $('#live-text').textContent = message; }
@@ -658,6 +721,7 @@
       const res = await fetch(`/api/lab/feed?${q}`, { headers: HEADERS, cache: 'no-store' });
       if (res.status === 401) {
         // Signed out: nothing is shown or runnable. If the visitor was signed in a moment ago, start clean.
+        sessionStorage.removeItem(RESULTS_KEY); state.results = {};
         if (state.feed) return location.reload();
         setLocked(true); state.failures = 0;
         setLive('Sign in to use the Lab', 'off');
@@ -667,6 +731,7 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       setLocked(false);
       const feed = await res.json();
+      if (state.resultsFor !== feed.me) loadResults(feed.me);
       state.failures = 0; state.feed = feed; state.feedAt = performance.now();
       if (!state.since) { state.since = feed.server_time; sessionStorage.setItem('accenove-lab-since', state.since); setScope(state.scope, false); }
       const fresh = feed.events;

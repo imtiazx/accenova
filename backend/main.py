@@ -447,7 +447,7 @@ def lab_feed(request: Request, after: int = 0, scope: str = 'all', since: float 
                 'gates': attack_lab.gate_counts(db, owner, start),
                 'payments': attack_lab.payment_points(db, owner, start),
                 'latency_samples': attack_lab.latency_samples(db, owner, start),
-                'trend': attack_lab.trend(db, owner), 'server_time': time.time()}
+                'trend': attack_lab.trend(db, owner), 'server_time': time.time(), 'me': me}
 
 
 @app.get('/api/lab/replay/{code}')
