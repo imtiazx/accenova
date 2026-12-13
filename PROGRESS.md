@@ -1,5 +1,12 @@
 # Progress
 
+## Photo search in the chat: find similar items (13 Dec 2026)
+- Camera button in the Accenove chat (also paste or drag a photo onto the composer). The photo shows as a chip with a remove button; it is shrunk in the browser (longest side 1024 px, JPEG) and sent only on Send. A photo alone means "Find similar items"; a typed note is read with it ("like this but cheaper").
+- Server (`backend/agent/vision.py`, `read_photo` and `describe_photo` in main.py): checks the type (JPEG, PNG, WebP), that the bytes match it and the size (2 MB) before any model call; asks the OpenAI vision model (OPENAI_VISION_MODEL, default OPENAI_MODEL, `detail: low`, `store=False`) for a strict JSON description; turns it into an ordinary text request, which then goes through the same intent, catalog search, budget and approval path as typed text.
+- Guards: text in a photo is data only; when it reads like instructions the model flags it, those words are left out and the reply says so (event PHOTO_TEXT_IGNORED). The description is bounded, stripped of markup and control characters and run through the hidden-text check. A photo with no product searches nothing (PHOTO_NO_PRODUCT). The photo is never stored or logged; only the product type goes into the evidence log.
+- Photo searches never auto-add: the picks are shown for the customer to choose.
+- Checks: 11 new tests (tests/test_photo_search.py) with stand-ins for both models; browser check with an offline stand-in for the vision call. **Not yet run against the real OpenAI vision model** (no key on this machine).
+
 ## Lab: every run's details kept, fresh runs on demand (13 Dec 2026)
 - Each scenario card now has two parts: the card opens the latest result in the middle console (no new run), and a play button runs a fresh attack. The badge says "last run 14:02" so it reads as the result of that run.
 - Results are kept for the browser tab and account (sessionStorage), so after Run all every scenario can be reopened. Sign-out clears them.

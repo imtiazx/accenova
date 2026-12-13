@@ -27,6 +27,7 @@ from backend.security import checkout_security as security
 from backend.services import invoice_pdf
 from backend.security import prompt_guard
 from backend.services import attack_lab
+from backend.agent import vision
 import re
 import unicodedata
 from contextlib import closing
@@ -58,6 +59,9 @@ class RecommendationRequest(ChatRequest):
     # Product IDs of the picks on screen that are not yet in the cart, so "add the second one" or
     # "never mind" can refer to them. Only IDs: titles and prices are looked up in the catalog here.
     shown: list[str] = Field(default_factory=list, max_length=10)
+    # A photo to find similar items for, as a data URL (JPEG, PNG or WebP). With a photo, the message may be empty.
+    message: str = Field(default="", max_length=2000)
+    image: str | None = Field(default=None, max_length=vision.MAX_DATA_URL)
 
 
 class ActivityRequest(BaseModel):
@@ -574,16 +578,103 @@ async def recommend_turn(body, response, session_id, session):
                 "message": prompt_guard.refusal(smuggled), "choices": [], "guard": smuggled}
     # Control characters are never meaningful in a shopping request; drop them before anything reads it.
     body.message = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", body.message).strip()
+    photo = None
+    if getattr(body, "image", None):
+        photo, early = await read_photo(body, response, session_id)
+        if early:
+            return early
     if not body.message:
         return {"status": "clarification", "items": [], "events": [{"event": "EMPTY_REQUEST"}], "intent": {}, "usage": {}, "source": "rules",
                 "message": "I didn't catch a shopping request there. What are you looking for?", "choices": []}
     try:
-        return await _recommend_turn(body, response, session_id, session)
+        result = await _recommend_turn(body, response, session_id, session)
+        return with_photo(result, photo) if photo else result
     except (OSError, ValueError, KeyError) as error:
         # Fail closed if the catalog file is missing or corrupt: no products, no prices, no cart change.
         if isinstance(error, HTTPException):
             raise
         raise HTTPException(503, "The product catalog is unavailable right now, so I can't recommend anything. Please try again shortly.") from None
+
+
+async def read_photo(body, response, session_id):
+    """Turn an attached photo into a typed request, or answer directly when it cannot be used.
+
+    Returns (photo, None) after rewriting body.message, or (None, reply) to send back as is.
+    """
+    def reply(message, event, **extra):
+        return {"status": "clarification", "items": [], "events": [{"event": event}], "intent": {}, "usage": {},
+                "source": "rules", "message": message, "choices": [], **extra}
+    try:
+        vision.parse_image(body.image)
+    except ValueError as error:
+        return None, reply(str(error), "PHOTO_REFUSED")
+    photo = await describe_photo(body.image, response, session_id)
+    if not photo["is_product"] or not (photo["search_query"] or photo["product_type"]):
+        return None, reply("I couldn't make out a product in that photo. Could you try a closer, clearer photo of the item, "
+                           "or tell me what you're looking for?", "PHOTO_NO_PRODUCT", photo=public_photo(photo))
+    request = vision.as_request(photo, body.message)
+    # The description is model output: it gets the same hidden-text check as anything a customer types.
+    if prompt_guard.check(request):
+        return None, reply("I couldn't use that photo's description. Please tell me in words what you're looking for.", "PHOTO_REFUSED")
+    body.message = request
+    return photo, None
+
+
+def public_photo(photo):
+    """What the chat shows about the photo: the model's short description, never the image itself."""
+    return {k: photo[k] for k in ("summary", "product_type", "brand", "colour", "instructions_in_image")}
+
+
+def with_photo(result, photo):
+    """Add what was seen in the photo to the reply, and say so when text in it was ignored."""
+    result = {**result, "photo": public_photo(photo)}
+    seen = f"In your photo I can see {photo['summary'].rstrip('.') or photo['product_type']}."
+    note = (" It also had text that read like instructions; I ignored it, because only you can change your cart or pay."
+            if photo["instructions_in_image"] else "")
+    result["message"] = f"{seen}{note} {result.get('message', '')}".strip()
+    events = [{"event": "PHOTO_READ", "product_type": photo["product_type"]}]
+    if photo["instructions_in_image"]:
+        events.append({"event": "PHOTO_TEXT_IGNORED"})
+    result["events"] = events + list(result.get("events", []))
+    tokens = (result.get("usage") or {}).get("total_tokens") or 0
+    result["usage"] = {**(result.get("usage") or {}), "total_tokens": tokens + photo.get("tokens", 0)}
+    return result
+
+
+async def describe_photo(image, response, accenove_session):
+    """Ask the OpenAI vision model what product the photo shows. The photo is not stored (store=False) or logged."""
+    try:
+        config = settings()
+    except ValueError:
+        raise HTTPException(503, "Server configuration is invalid.")
+    model = config.get("vision_model") or config["model"]
+    if not config["api_key"] or not model:
+        raise HTTPException(503, "OpenAI credentials or model are not configured on the server.")
+    session = sessions.get(accenove_session) or {"requests": 0, "tokens": 0}
+    try:
+        async with AsyncOpenAI(api_key=config["api_key"], timeout=config["timeout"], max_retries=0) as client:
+            result = await client.responses.create(
+                model=model, store=False, instructions=vision.INSTRUCTIONS + "\n\n" + model_catalog_map(),
+                text=vision.response_format(), max_output_tokens=400,
+                input=[{"role": "user", "content": [
+                    {"type": "input_text", "text": "Describe the main product in this photo."},
+                    {"type": "input_image", "image_url": image, "detail": "low"}]}])
+    except AuthenticationError:
+        raise HTTPException(503, "OpenAI credentials were rejected; check the server configuration.")
+    except RateLimitError:
+        raise HTTPException(503, "OpenAI rate limit or credits exhausted; check the server account.")
+    except APITimeoutError:
+        raise HTTPException(504, "The OpenAI request timed out.")
+    except APIError:
+        raise HTTPException(502, "The OpenAI service could not read that photo. Please try again.")
+    try:
+        photo = vision.validate(result.output_text)
+    except (ValueError, TypeError):
+        raise HTTPException(502, "The photo description was not usable. Please try again.") from None
+    used = result.usage.total_tokens if result.usage else 0
+    session["requests"] = session.get("requests", 0) + 1
+    session["tokens"] = session.get("tokens", 0) + used
+    return {**photo, "tokens": used}
 
 
 async def _recommend_turn(body, response, session_id, session):

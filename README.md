@@ -36,7 +36,7 @@ $env:OPENAI_MODEL = 'gpt-5.4-mini'
 
 Open `http://127.0.0.1:8001/` for the home page: enter a name and a password of at least 5 characters and press Continue (a new name creates the account; it is the same step). You land in the store at `/shop`; the Lab is at `/lab`. Without a key the storefront, cart and secure checkout still work; only the agent returns a clear "not configured" message.
 
-Optional settings are listed in `.env.example` (placeholders only; it is documentation, not loaded automatically). `ACCENOVE_MANDATE_SECRET` sets the mandate signing secret; if unset, a random one is generated at each start. `ACCENOVE_DB_PATH` points a rehearsal at a separate database.
+Optional settings are listed in `.env.example` (placeholders only; it is documentation, not loaded automatically). `ACCENOVE_MANDATE_SECRET` sets the mandate signing secret; if unset, a random one is generated at each start. `ACCENOVE_DB_PATH` points a rehearsal at a separate database. Photo search in the chat uses `OPENAI_MODEL` (it must accept images; GPT-5 mini models do) unless `OPENAI_VISION_MODEL` names another model.
 
 ## Tests and evidence
 
@@ -49,6 +49,7 @@ Optional settings are listed in `.env.example` (placeholders only; it is documen
 - `scripts/eval_conversation_turns.py`: checks how the real model reads follow-ups (decline, goodbye, add, new request).
 - `scripts/pad_product_photos.ps1`: pads new product screenshots to square catalog photos (`images/GHI-xx-xxx.jpg`).
 - `frontend/js/showcase.js`: product page drag-to-turn and Spin for products with a photo.
+- `backend/agent/vision.py`: photo search: checks an attached photo, asks the vision model what product it shows, and turns that into a normal catalog request.
 ```
 
 The latency script needs the server running with a key. Reports are generated from actual runs; nothing in `evidence/` is typed by hand.

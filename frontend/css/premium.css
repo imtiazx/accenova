@@ -960,3 +960,20 @@ body.product-body .product-hero .product-visual .spin-button svg{position:static
 .product-photo .product-img{opacity:1;transition:opacity .35s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
 @keyframes photo-wait{to{background-position:-300% 0}}
 @media (prefers-reduced-motion:reduce){.product-photo:not(.loaded){animation:none}}
+
+/* Photo search in the chat: attach button, attached-photo chip and the photo in the sent bubble. */
+body.store #ws-photo{display:grid;place-items:center;width:36px;height:36px;padding:0!important;border-radius:50%!important;border:0!important;background:var(--soft)!important;color:var(--text)!important;cursor:pointer;transition:background-color .2s}
+body.store #ws-photo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+body.store #ws-photo:hover{background:color-mix(in srgb,var(--violet) 18%,var(--soft))!important}
+#ws-attach{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:6px 8px 6px 6px;border-radius:14px;background:color-mix(in srgb,var(--violet) 9%,transparent);border:1px solid color-mix(in srgb,var(--violet) 25%,transparent);font-size:12.5px;line-height:1.3;animation:bubble-in .3s ease both}
+#ws-attach[hidden]{display:none}
+#ws-attach img{width:44px;height:44px;flex:none;border-radius:10px;object-fit:cover;background:#fff}
+#ws-attach span{flex:1;color:var(--muted,inherit)}
+#ws-attach button{flex:none;width:26px;height:26px;border:0;border-radius:50%;background:var(--soft,#eee);color:inherit;font-size:16px;line-height:1;cursor:pointer}
+#ws-form.dropping{outline:2px dashed var(--violet);outline-offset:4px;border-radius:18px}
+body.store .user-message.with-photo{display:grid;gap:6px;justify-items:end}
+body.store .user-message.with-photo img{display:block;width:150px;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;background:#fff}
+body.store #ws-form textarea{padding-right:142px}
+body.store #ws-form>#ws-attach{position:static;right:auto;top:auto;gap:10px}
+body.store #ws-form>#ws-attach[hidden]{display:none}
+body.store #ws-form:has(#ws-attach:not([hidden]))>div:not(#ws-attach){top:84px}

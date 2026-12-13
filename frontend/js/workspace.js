@@ -112,6 +112,10 @@ const AGENT_STEPS={
   CLARIFICATION_REQUIRED:['Asked you a question','I needed one more detail before searching.'],
   CONVERSATION_CLOSED:['Said thanks and goodbye','No new search: nothing new was asked for.'],
   PICKS_DECLINED:['Understood your no','You turned the picks down, so nothing was added.'],
+  PHOTO_READ:['Looked at your photo','An OpenAI vision model described the product; the photo is not stored.'],
+  PHOTO_TEXT_IGNORED:['Ignored text in the photo','Text in the photo read like instructions, so it was left out.'],
+  PHOTO_NO_PRODUCT:['No product in the photo','Nothing was searched.'],
+  PHOTO_REFUSED:['Photo not used','The photo could not be used, so nothing was searched.'],
   CHAT_REPLY:['Replied in chat','The message needed an answer, not a search.'],
   ADD_SHOWN_REQUESTED:['Understood: add the picks shown','Adding through the normal cart path, with server prices and your budget check.'],
   EMPTY_REQUEST:['Asked what you need','The message did not name anything to shop for.'],
@@ -260,7 +264,7 @@ function streamText(node,text){
   const words=String(text).split(/(\s+)/);node.textContent='';node.classList.add('streaming');
   return new Promise(done=>{let i=0;const step=()=>{node.textContent+=words.slice(i,i+3).join('');i+=3;if(i<words.length)setTimeout(step,24);else{node.classList.remove('streaming');done();}};step();});
 }
-async function submitShopping(message){
+async function submitShopping(message,photo=null){
   ws.lastRequest=message;ws.lastMessage=message;renderWorkspace();
   const notice=document.createElement('p');notice.className='assistant-message typing';notice.setAttribute('role','status');notice.setAttribute('aria-label','Accenove is looking');notice.innerHTML='<span></span><span></span><span></span>';$('ws-messages').append(notice);
   eventLog('Shopping request sent','','request_submitted');ws.events[ws.events.length-1].request=message.split('\nCustomer clarification: ').pop().slice(0,60);
@@ -268,7 +272,7 @@ async function submitShopping(message){
   try {
     const preference={'Best value':'best_value','Premium quality':'premium_quality','Highest rated':'highest_rated','Maximum savings':'maximum_savings'}[ws.preference];
     const categories=$('all-categories').checked?[]:[...document.querySelectorAll('#agent-categories input:checked')].map(x=>x.value);
-    const response=await fetch('/api/agent/recommend',{method:'POST',headers:demoHeaders,body:JSON.stringify({message,budget_inr:ws.budget,preference,categories,shown:ws.recommendationsLocked?[]:ws.recommendations.map(r=>r.id).slice(0,10),cart:[...cart].map(([product_id,quantity])=>({product_id,quantity}))})});
+    const response=await fetch('/api/agent/recommend',{method:'POST',headers:demoHeaders,body:JSON.stringify({message,...(photo?{image:photo}:{}),budget_inr:ws.budget,preference,categories,shown:ws.recommendationsLocked?[]:ws.recommendations.map(r=>r.id).slice(0,10),cart:[...cart].map(([product_id,quantity])=>({product_id,quantity}))})});
     const result=await response.json();if(!response.ok){const failure=Error(result.detail||'Unable to request recommendations.');failure.status=response.status;throw failure;}
     const said=new Set((result.events||[]).map(e=>e.event));
     // New picks replace the old ones; a no or a goodbye lets them go. Anything else leaves them on screen.
@@ -284,7 +288,8 @@ async function submitShopping(message){
       ws.ranking=result.ranking||null;ws.rankings=result.rankings||null;
       ws.recommendationNotice=result.message;
       ws.lastRequest=null;eventLog('Recommendations ready','The catalog and budget checks completed.','recommendation_ready','agent');
-      if(ws.autoAdd&&!result.confirmation_required&&result.status==='ready')addRecommendations(true);
+      // Photo searches always leave the choice to the customer, even with auto-add on.
+      if(ws.autoAdd&&!photo&&!result.confirmation_required&&result.status==='ready')addRecommendations(true);
       // KPI 2: time from sending the request to the cart proposal being painted for review.
       requestAnimationFrame(()=>requestAnimationFrame(()=>reportAgentLatency(performance.now()-requestStarted,result.status,result.backend_ms)));
     }else if(result.status==='add_shown'){
@@ -344,7 +349,51 @@ function addFromMessage(message){
   eventLog('Added from chat','The customer asked in chat to add the picks shown.',null);
   return true;
 }
-$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();if(!message)return;if(addFromMessage(message)){input.value='';return;}closeBudgetChoices();closeAgentChoices();if(ws.recommendationsLocked)archiveRecommendations('Added to cart');const node=document.createElement('p');node.className='user-message';node.textContent=message;$('ws-messages').append(node);input.value='';const combined=withContext(message);ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
+$('ws-form').addEventListener('submit',e=>{e.preventDefault();const input=$('ws-input'),message=input.value.trim();const photo=ws.photo;if(!message&&!photo)return;
+  if(!photo&&addFromMessage(message)){input.value='';return;}
+  closeBudgetChoices();closeAgentChoices();if(ws.recommendationsLocked)archiveRecommendations('Added to cart');
+  const node=document.createElement('p');node.className='user-message'+(photo?' with-photo':'');
+  if(photo){const img=document.createElement('img');img.src=photo.preview;img.alt='Your photo';node.append(img);}
+  node.append(document.createTextNode(message||(photo?'Find similar items':'')));$('ws-messages').append(node);input.value='';
+  if(photo){clearPhoto();ws.clarificationContext=null;submitShopping(message.slice(0,2000),photo.data);return;}
+  const combined=withContext(message);ws.clarificationContext=null;submitShopping(combined.slice(0,2000));});
+// Photo search. The photo is shrunk in the browser (longest side 1024 px, JPEG) and sent once with the
+// request; the server checks its type and size, asks an OpenAI vision model what product it shows and
+// searches our own catalog. The photo is not stored anywhere, and text inside it is never obeyed.
+const photoInput=document.createElement('input');photoInput.type='file';photoInput.accept='image/jpeg,image/png,image/webp';photoInput.hidden=true;photoInput.id='ws-photo-file';
+const photoButton=document.createElement('button');photoButton.type='button';photoButton.id='ws-photo';photoButton.setAttribute('aria-label','Attach a photo to find similar items');photoButton.title='Find similar items from a photo';
+photoButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+$('ws-mic').before(photoButton);$('ws-form').append(photoInput);
+const attachChip=document.createElement('div');attachChip.id='ws-attach';attachChip.hidden=true;
+attachChip.innerHTML='<img alt="Attached photo"><span>Photo attached. Send it alone to find similar items, or add a note.</span><button type="button" aria-label="Remove photo">×</button>';
+$('ws-input').before(attachChip);
+function clearPhoto(){if(ws.photo)URL.revokeObjectURL(ws.photo.preview);ws.photo=null;attachChip.hidden=true;photoInput.value='';$('ws-input').placeholder='Ask for anything in the catalog';}
+async function shrinkPhoto(file){
+  const url=URL.createObjectURL(file);const img=new Image();img.src=url;await img.decode();
+  for(const [side,quality] of [[1024,.85],[800,.75],[640,.7]]){
+    const scale=Math.min(1,side/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement('canvas');
+    canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);
+    const g=canvas.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,canvas.width,canvas.height);g.drawImage(img,0,0,canvas.width,canvas.height);
+    const data=canvas.toDataURL('image/jpeg',quality);if(data.length<2_600_000)return {data,preview:url};
+  }
+  URL.revokeObjectURL(url);throw Error('too large');
+}
+async function attachPhoto(file){
+  if(!file)return;
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){chatNote('Please attach a JPEG, PNG or WebP photo.');return;}
+  if(file.size>15_000_000){chatNote('That photo is too large. Please use one under 15 MB.');return;}
+  try{const shrunk=await shrinkPhoto(file);clearPhoto();ws.photo=shrunk;attachChip.querySelector('img').src=shrunk.preview;attachChip.hidden=false;
+    $('ws-input').placeholder='Add a note (optional), or just send';$('ws-input').focus();
+    eventLog('Photo attached','Shrunk in your browser; it is sent only when you press Send.',null);}
+  catch{chatNote('I could not open that photo. Please try another one.');}
+}
+photoButton.addEventListener('click',()=>photoInput.click());
+photoInput.addEventListener('change',()=>attachPhoto(photoInput.files[0]));
+attachChip.querySelector('button').addEventListener('click',clearPhoto);
+$('ws-input').addEventListener('paste',e=>{const file=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(file){e.preventDefault();attachPhoto(file);}});
+$('ws-form').addEventListener('dragover',e=>{if([...e.dataTransfer.items].some(i=>i.type.startsWith('image/'))){e.preventDefault();$('ws-form').classList.add('dropping');}});
+$('ws-form').addEventListener('dragleave',()=>$('ws-form').classList.remove('dropping'));
+$('ws-form').addEventListener('drop',e=>{const file=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));$('ws-form').classList.remove('dropping');if(file){e.preventDefault();attachPhoto(file);}});
 root.addEventListener('click',e=>{if(e.target.closest('#ws-cancel-selected')){archiveRecommendations('Cancelled');renderWorkspace();}});
 $('ws-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ws-form').requestSubmit();}});
 // Synchronize collapsed panel state, restoration controls and the active responsive tab.
