@@ -36,6 +36,8 @@ $env:OPENAI_MODEL = 'gpt-5.4-mini'
 
 Open `http://127.0.0.1:8001/` for the home page: enter a name and a password of at least 5 characters and press Continue (a new name creates the account; it is the same step). You land in the store at `/shop`; the Lab is at `/lab`. Without a key the storefront, cart and secure checkout still work; only the agent returns a clear "not configured" message.
 
+**Public demo for judges:** see [docs/DEPLOY.md](docs/DEPLOY.md) to put the app on a free HTTPS address on Render (`render.yaml`). Keys go only in Render's dashboard.
+
 Optional settings are listed in `.env.example` (placeholders only; it is documentation, not loaded automatically). `ACCENOVE_MANDATE_SECRET` sets the mandate signing secret; if unset, a random one is generated at each start. `ACCENOVE_DB_PATH` points a rehearsal at a separate database. Photo search in the chat uses `OPENAI_MODEL` (it must accept images; GPT-5 mini models do) unless `OPENAI_VISION_MODEL` names another model.
 
 ## Tests and evidence

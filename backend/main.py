@@ -15,7 +15,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from pydantic import ValidationError
 
-from backend.config import settings
+from backend.config import bounded_integer, settings
 from backend.catalog.guide import model_catalog_map
 from backend.agent.shopping_agent import INSTRUCTIONS, CHAT_INSTRUCTIONS, response_format, validate_intent
 from backend.services.agent_replies import precheck
@@ -97,14 +97,38 @@ class ReviewerRequest(BaseModel):
     create_account: bool = False
 
 
-def checkout_guard(request: Request):
-    """Allow only same-origin local demo requests with an explicit custom header."""
-    if request.headers.get('x-accenove-demo') != '1':
-        raise HTTPException(403, 'Local demo request required')
-    if request.url.hostname not in {'localhost', '127.0.0.1'}:
+LOCAL_HOSTS = {'localhost', '127.0.0.1'}
+
+
+def public_hosts() -> set[str]:
+    """Host names of an approved public deployment (ACCENOVE_PUBLIC_HOST, comma separated). Empty means local only."""
+    # Render sets RENDER_EXTERNAL_HOSTNAME (for example accenova.onrender.com) on its own services.
+    names = os.environ.get('ACCENOVE_PUBLIC_HOST', '') + ',' + os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
+    return {h.strip().lower() for h in names.split(',') if h.strip()}
+
+
+def host_guard(request: Request):
+    """Local requests must come from this computer. On the approved public host, the hosting platform's HTTPS
+    proxy is the client, so the host name itself is what is checked; any other host name is refused."""
+    host = (request.url.hostname or '').lower()
+    if host in public_hosts():
+        return
+    if host not in LOCAL_HOSTS:
         raise HTTPException(403, 'Local demo only')
     if not request.client or request.client.host not in {'127.0.0.1', '::1', 'testclient'}:
         raise HTTPException(403, 'Local demo only')
+
+
+def secure_cookies() -> bool:
+    """Cookies are sent over HTTPS only when the app runs on a public host."""
+    return bool(public_hosts())
+
+
+def checkout_guard(request: Request):
+    """Allow only same-origin demo requests with an explicit custom header, from this computer or the approved host."""
+    if request.headers.get('x-accenove-demo') != '1':
+        raise HTTPException(403, 'Local demo request required')
+    host_guard(request)
     origin = request.headers.get('origin')
     if origin and origin != str(request.base_url).rstrip('/'):
         raise HTTPException(403, 'Origin mismatch')
@@ -183,7 +207,7 @@ def demo_sign_in(body: ReviewerRequest, request: Request, response: Response, ac
         if accenove_demo:
             with db:
                 db.execute('DELETE FROM reviewer_sessions WHERE digest = ?', (foundation.session_digest(accenove_demo),))
-    response.set_cookie('accenove_demo', token, httponly=True, samesite='strict', max_age=28800)
+    response.set_cookie('accenove_demo', token, httponly=True, samesite='strict', max_age=28800, secure=secure_cookies())
     return {'signed_in': True}
 
 
@@ -381,11 +405,8 @@ def demo_invoice(payment_id: str, request: Request, accenove_demo: str | None = 
 
 
 def local_read_guard(request: Request):
-    """Same local-only checks as checkout_guard, for read-only pages opened by a link."""
-    if request.url.hostname not in {'localhost', '127.0.0.1'}:
-        raise HTTPException(403, 'Local demo only')
-    if not request.client or request.client.host not in {'127.0.0.1', '::1', 'testclient'}:
-        raise HTTPException(403, 'Local demo only')
+    """Same host checks as checkout_guard, for read-only pages opened by a link."""
+    host_guard(request)
 
 
 @app.get("/product/{product_id}")
@@ -517,6 +538,7 @@ async def recommend_route(body: RecommendationRequest, request: Request, respons
         customer_row = foundation.customer(db, accenove_demo)
     if customer_row is None:
         raise HTTPException(401, "Reviewer sign-in required")
+    agent_usage_guard(customer_row["id"])
     session_id = accenove_session if accenove_session in sessions else secrets.token_urlsafe(32)
     if session_id not in sessions:
         if len(sessions) >= 1000:
@@ -534,6 +556,31 @@ async def recommend_route(body: RecommendationRequest, request: Request, respons
         log_agent_turn(customer_row["id"], result, started)
         result["backend_ms"] = round((time.perf_counter() - started) * 1000)
         return result
+
+
+agent_usage = {"day": "", "today": 0, "accounts": {}}
+
+
+def agent_usage_guard(customer_id):
+    """Bound what a public deployment can spend on OpenAI: requests per account per hour and per server per day.
+
+    Limits come from AGENT_REQUESTS_PER_HOUR (per account, default 60) and AGENT_REQUESTS_PER_DAY (whole server,
+    default 2000). Counts live in memory only and start again when the server restarts.
+    """
+    hourly = bounded_integer("AGENT_REQUESTS_PER_HOUR", 60, 1, 10_000)
+    daily = bounded_integer("AGENT_REQUESTS_PER_DAY", 2000, 1, 1_000_000)
+    now = time.time()
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    if agent_usage["day"] != day:
+        agent_usage.update(day=day, today=0, accounts={})
+    recent = [t for t in agent_usage["accounts"].get(customer_id, []) if now - t < 3600]
+    if agent_usage["today"] >= daily:
+        raise HTTPException(429, "Accenove has reached today's limit for this demo. The store, cart and checkout still work.")
+    if len(recent) >= hourly:
+        raise HTTPException(429, "You've sent a lot of requests this hour. Please wait a few minutes and try again.")
+    recent.append(now)
+    agent_usage["accounts"][customer_id] = recent
+    agent_usage["today"] += 1
 
 
 def log_agent_turn(customer_id, result, started, failure=None):
@@ -567,7 +614,7 @@ def log_agent_turn(customer_id, result, started, failure=None):
 
 async def recommend_turn(body, response, session_id, session):
     """Keep model context and the resulting state update in the same session turn."""
-    response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
+    response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict", secure=secure_cookies())
     # Prices that cannot be a budget and self-contradicting brands are answered by fixed rules
     # before any model call: no tokens are spent and the model cannot reinterpret them.
     # Hidden text and Morse code are refused before anything else reads the message, even when the
@@ -802,7 +849,7 @@ async def call_model(body, response, accenove_session, intent):
         if len(sessions) >= 1000:
             raise HTTPException(503, "Local session capacity reached; restart the server.")
         sessions[session_id] = {"requests": 0, "tokens": 0, "lock": asyncio.Lock()}
-    response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
+    response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict", secure=secure_cookies())
     response.shopping_session_id = session_id
     session = sessions[session_id]
     async with session["lock"]:
@@ -897,7 +944,7 @@ async def voice_session(body: VoiceOffer, request: Request, response: Response,
             raise HTTPException(503, "Local session capacity reached; restart the server.")
         sessions[session_id] = {"requests": 0, "tokens": 0, "lock": asyncio.Lock()}
     session = sessions[session_id]
-    response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict")
+    response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict", secure=secure_cookies())
     model = os.environ.get("OPENAI_TRANSCRIBE_MODEL", "").strip() or "gpt-live-transcribe"
     async with session["lock"]:
         if session.get("voice_requests", 0) >= VOICE_SESSIONS_PER_BROWSER:

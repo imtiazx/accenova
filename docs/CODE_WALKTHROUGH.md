@@ -310,3 +310,8 @@ When no combination fits the requested limit, the recommendation service can ret
 - **frontend/js/visuals.js** `categoryArt(category, id, escape)`: the tile photo, with the drawn icon as fallback; the tilt handler now also reacts anywhere on a `.category-tile`.
 - **backend/agent/vision.py**: `broader_query` in the schema; `catalog_queries` picks the first of search_query, product_type, broader_query that the catalog stocks (full-word matches only) and collects similar products; `as_intent` builds the request for a photo sent alone, so no intent-model call is needed.
 - **backend/main.py**: `read_photo` answers PHOTO_NOT_STOCKED when nothing matches; `with_photo` says when the matches are only the closest kind and adds up to 4 similar picks as alternatives (catalog prices, in stock, within budget).
+
+## Public deployment (13 Dec 2026)
+- **render.yaml**: the Render Blueprint (see docs/DEPLOY.md for the steps and limits).
+- **backend/main.py**: `public_hosts()` reads `ACCENOVE_PUBLIC_HOST` and Render's `RENDER_EXTERNAL_HOSTNAME`; `host_guard` replaces the two copies of the local-only check (a local request must still come from this computer; on the public host the platform's proxy is the client, so the host name is checked); `secure_cookies()` adds the Secure flag there. `agent_usage_guard` caps AI requests per account per hour and per server per day, in memory.
+- Security note: the public host relies on Render terminating HTTPS and forwarding the original host and scheme (`--proxy-headers`, `FORWARDED_ALLOW_IPS=*`, safe there because only Render's proxy can reach the service).

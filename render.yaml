@@ -1,0 +1,28 @@
+# Render Blueprint for a free public demo of Accenove (https://render.com/docs/blueprint-spec).
+# Secrets are never stored here: Render asks for the values marked "sync: false" when the Blueprint is created.
+services:
+  - type: web
+    name: accenova                 # gives https://accenova.onrender.com if that name is free on Render
+    runtime: python
+    plan: free
+    region: singapore              # nearest Render region to India
+    autoDeploy: false              # deploy only when you choose to
+    buildCommand: pip install -r requirements.txt
+    # Render's HTTPS proxy is the only client, so its forwarded headers (https, real host) are trusted.
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /api/health
+    envVars:
+      - key: FORWARDED_ALLOW_IPS       # trust the forwarded headers set by Render's own proxy
+        value: "*"
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: OPENAI_API_KEY
+        sync: false                # paste in the Render dashboard; never commit it
+      - key: OPENAI_MODEL
+        sync: false                # for example gpt-5.4-mini
+      - key: ACCENOVE_MANDATE_SECRET
+        generateValue: true        # random signing secret created by Render
+      - key: AGENT_REQUESTS_PER_HOUR
+        value: "60"                # per account
+      - key: AGENT_REQUESTS_PER_DAY
+        value: "2000"              # whole server, bounds OpenAI spend

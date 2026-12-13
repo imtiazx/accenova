@@ -315,7 +315,7 @@ async function submitShopping(message,photo=null){
     renderWorkspace();
   }catch(error){
     // Customers see a friendly line; the technical detail goes to the activity log for the team.
-    notice.classList.remove('typing');notice.textContent=error.status===502?error.message:error.status===503?'My AI connection is not set up on this server yet, so I can only answer simple questions. Ask the team to restart the server with the OpenAI key and model set.':error.status===429?'You are sending requests faster than I can shop. Give me a few seconds and try again.':'I\'m having trouble reaching the shopping service right now. Please try again in a moment.';
+    notice.classList.remove('typing');notice.textContent=error.status===502?error.message:error.status===503?'My AI connection is not set up on this server yet, so I can only answer simple questions. Ask the team to restart the server with the OpenAI key and model set.':error.status===429?(error.message||'You are sending requests faster than I can shop. Give me a few seconds and try again.'):'I\'m having trouble reaching the shopping service right now. Please try again in a moment.';
     eventLog('Request failed',error.message,'request_failed','agent');}
 }
 // "Add it to my cart", typed or spoken, acts on the picks on screen instead of starting a new search.
