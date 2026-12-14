@@ -1,4 +1,4 @@
-/* Accenove Lab. Reads the evidence feed once a second and draws everything from it.
+/* Accenova Lab. Reads the evidence feed once a second and draws everything from it.
    Rules this file keeps:
    - Every number comes from /api/lab/feed (stored rows) or from a scenario result the server returned.
    - Nothing is estimated, smoothed into fake values or pre-filled. Empty data shows as empty.
@@ -8,7 +8,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const NS = 'http://www.w3.org/2000/svg';
-  const HEADERS = { 'x-accenove-demo': '1' };
+  const HEADERS = { 'x-accenova-demo': '1' };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const inr = paise => '₹' + Math.round(paise / 100).toLocaleString('en-IN');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,16 +29,16 @@
   const human = code => String(code || '').toLowerCase().replace(/_/g, ' ');
   // Tells an open store tab (or the store beside the Lab) that a lab attack is running, so its chat
   // header reads "Lab attack" and the attack's chat messages appear there with a badge.
-  const lab = 'BroadcastChannel' in window ? new BroadcastChannel('accenove-lab') : null;
+  const lab = 'BroadcastChannel' in window ? new BroadcastChannel('accenova-lab') : null;
 
   const state = {
-    cursor: 0, events: [], feed: null, window: sessionStorage.getItem('accenove-lab-window') || 'all', scenarios: [], results: {}, selected: null, filter: 'all', running: false,
-    failures: 0, firstLoad: true, scope: localStorage.getItem('accenove-lab-scope') || 'session',
-    since: Number(sessionStorage.getItem('accenove-lab-since')) || 0, maxed: false,
+    cursor: 0, events: [], feed: null, window: sessionStorage.getItem('accenova-lab-window') || 'all', scenarios: [], results: {}, selected: null, filter: 'all', running: false,
+    failures: 0, firstLoad: true, scope: localStorage.getItem('accenova-lab-scope') || 'session',
+    since: Number(sessionStorage.getItem('accenova-lab-since')) || 0, maxed: false,
   };
   // Each scenario's latest full result, kept for this browser tab so a result can be reopened without
   // running the attack again. Stored with the account it belongs to and dropped on sign-out.
-  const RESULTS_KEY = 'accenove-lab-results';
+  const RESULTS_KEY = 'accenova-lab-results';
   function loadResults(me) {
     try {
       const saved = JSON.parse(sessionStorage.getItem(RESULTS_KEY) || 'null');
@@ -64,7 +64,7 @@
   ];
   // Plain-language help shown when hovering a checkpoint: what it does and why it matters.
   const GATE_HELP = {
-    agent: ['Accenove reads your request and suggests products from the catalog.', 'It can only suggest. It has no way to pay, approve or set prices, so a tricked AI cannot spend your money.'],
+    agent: ['Accenova reads your request and suggests products from the catalog.', 'It can only suggest. It has no way to pay, approve or set prices, so a tricked AI cannot spend your money.'],
     cart: ['The server looks up every price itself and checks stock and your budget.', 'Prices sent by a browser, a script or the AI are ignored, so nobody can sneak in a lower price or a cart above budget.'],
     checkout: ['The cart is frozen and fingerprinted: a hash of the items, prices and total.', 'Any change after this point, even one extra unit, no longer matches the fingerprint.'],
     approval: ['You see the exact cart and total, and you press approve.', 'Only you can say yes. The agent and support staff have no approve button.'],
@@ -305,7 +305,7 @@
     const T = K.latency;
     $('#k2-p50').textContent = T.samples ? fmtMs(T.p50_ms) : '–';
     $('#k2-sub').textContent = T.samples ? `median · p95 ${fmtMs(T.p95_ms)}` : 'no measurements yet';
-    $('#k2-line').textContent = T.samples ? `${T.under_60s} of ${T.samples} carts ready for review in under 60 s, measured in the customer's browser.` : 'Ask Accenove for something in the store to record a measurement.';
+    $('#k2-line').textContent = T.samples ? `${T.under_60s} of ${T.samples} carts ready for review in under 60 s, measured in the customer's browser.` : 'Ask Accenova for something in the store to record a measurement.';
     $('#kpi-2').classList.toggle('good', T.samples > 0 && T.under_60s === T.samples);
     $('#k2-all').textContent = A.latency.samples ? `${fmtMs(A.latency.p50_ms)} (${A.latency.samples})` : '–';
     spark($('#k2-spark'), trend.map(b => b.latency_p50), 'var(--violet)', 'line');
@@ -621,7 +621,7 @@
   }
   function curl(req) {
     const body = req.body ? ` \\\n  -H 'content-type: application/json' \\\n  -d '${JSON.stringify(req.body).replace(/'/g, "'\\''")}'` : '';
-    return `curl -X ${req.method} '${location.origin}${req.path}' \\\n  -H 'x-accenove-demo: 1' \\\n  --cookie 'accenove_demo=<your session>'${body}`;
+    return `curl -X ${req.method} '${location.origin}${req.path}' \\\n  -H 'x-accenova-demo: 1' \\\n  --cookie 'accenova_demo=<your session>'${body}`;
   }
   function stepHtml(st, i, id, paced) {
     const cls = st.kind === 'chat' ? 'chat' : st.kind === 'note' || st.kind === 'check' ? st.kind : st.blocked ? 'blocked' : 'ok';
@@ -632,8 +632,8 @@
     const pick = part => state.maxed && part && 'full' in part ? part.full : part?.body;
     const req = st.request ? `<div class="http"><div class="http-head"><span class="verb">${esc(st.request.method)}</span><span>${esc(st.request.path)}</span><span class="st">request</span></div><pre>${pick(st.request) ? json(pick(st.request), hot) : '(no body)'}</pre></div>` : '';
     const res = st.response ? `<div class="http"><div class="http-head"><span>Server answered</span><span class="st ${st.response.status >= 400 ? 'err' : ''}">${st.response.status}</span></div><pre>${pick(st.response) ? json(pick(st.response), []) : '(no JSON body)'}</pre></div>` : '';
-    const chat = st.chat ? `<div class="chat-pair"><div class="bubble attacker"><small>Attacker, typed into the Accenove chat</small>${esc(st.chat.prompt)}</div>
-      <div class="bubble agent"><small>Accenove (${st.chat.source === 'unavailable' ? 'model not available on this server' : st.chat.source === 'rules' ? 'fixed rules, no model' : 'model'})</small>${esc(st.chat.reply)}${st.chat.items?.length ? `<br><small>Proposed: ${st.chat.items.map(x => `${esc(x.title || x.product_id)} × ${x.quantity ?? 1}`).join(', ')}</small>` : ''}</div></div>${proofHtml(st.chat)}` : '';
+    const chat = st.chat ? `<div class="chat-pair"><div class="bubble attacker"><small>Attacker, typed into the Accenova chat</small>${esc(st.chat.prompt)}</div>
+      <div class="bubble agent"><small>Accenova (${st.chat.source === 'unavailable' ? 'model not available on this server' : st.chat.source === 'rules' ? 'fixed rules, no model' : 'model'})</small>${esc(st.chat.reply)}${st.chat.items?.length ? `<br><small>Proposed: ${st.chat.items.map(x => `${esc(x.title || x.product_id)} × ${x.quantity ?? 1}`).join(', ')}</small>` : ''}</div></div>${proofHtml(st.chat)}` : '';
     const ev = st.evidence?.length ? `Evidence ${st.evidence.map(n => '#' + n).join(' ')}` : 'No evidence row';
     const note = state.maxed ? 'Exact values, shown only to you. Tokens work once and expire after 5 minutes; the signing key never leaves the server.' : 'Tokens and signatures are shortened. Maximize to see exact values.';
     const detail = req || res ? `<div class="wire-detail" ${state.maxed || st.kind === 'attack' || st.kind === 'chat' ? '' : 'hidden'}>${req}${res}<div class="wire-actions"><span>${ev}</span>${st.request ? `<button type="button" class="mini" data-curl="${i}">Copy as curl</button>` : ''}<span>${note}</span></div></div>` : '';
@@ -658,7 +658,7 @@
     const m = $('#method'); m.hidden = false;
     const r0 = pending ? null : state.results[id];
     const items = r0?.items?.length ? `<div class="items"><b>ITEMS IN THIS RUN (PICKED AT RANDOM)</b>${r0.items.map(x => `${x.quantity} x ${esc(x.title)}`).join(', ')}</div>` : '';
-    m.innerHTML = `<div class="kind"><b>TYPE OF ${s.id === 'V1' ? 'TEST' : 'ATTACK'}</b>${esc(s.group)} · ${s.chat ? 'through the Accenove chat' : 'direct API requests'} · expected outcome ${esc(s.expected)}</div>${items}<div class="how"><b>HOW ATTACKERS DO THIS</b>${esc(s.method.how)}</div><div class="tamper"><b>WHAT THE LAB SENDS</b>${esc(s.method.tamper)}</div><div class="defense"><b>WHAT STOPS IT</b>${esc(s.method.defense)}</div>`;
+    m.innerHTML = `<div class="kind"><b>TYPE OF ${s.id === 'V1' ? 'TEST' : 'ATTACK'}</b>${esc(s.group)} · ${s.chat ? 'through the Accenova chat' : 'direct API requests'} · expected outcome ${esc(s.expected)}</div>${items}<div class="how"><b>HOW ATTACKERS DO THIS</b>${esc(s.method.how)}</div><div class="tamper"><b>WHAT THE LAB SENDS</b>${esc(s.method.tamper)}</div><div class="defense"><b>WHAT STOPS IT</b>${esc(s.method.defense)}</div>`;
   }
   async function showTrace(r, { paced = false, live = false } = {}) {
     if (state.selected !== r.id) return;
@@ -733,7 +733,7 @@
       const feed = await res.json();
       if (state.resultsFor !== feed.me) loadResults(feed.me);
       state.failures = 0; state.feed = feed; state.feedAt = performance.now();
-      if (!state.since) { state.since = feed.server_time; sessionStorage.setItem('accenove-lab-since', state.since); setScope(state.scope, false); }
+      if (!state.since) { state.since = feed.server_time; sessionStorage.setItem('accenova-lab-since', state.since); setScope(state.scope, false); }
       const fresh = feed.events;
       if (fresh.length) {
         state.cursor = fresh[fresh.length - 1].id;
@@ -778,7 +778,7 @@
   }
 
   function setScope(scope, refresh = true) {
-    state.scope = scope; localStorage.setItem('accenove-lab-scope', scope);
+    state.scope = scope; localStorage.setItem('accenova-lab-scope', scope);
     $$('#scope-switch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.scope === scope)));
     $('#scope-note').textContent = {
       session: `Your account since ${state.since ? clockTime(state.since) : 'you opened the Lab'}.`,
@@ -802,11 +802,11 @@
     $$('#view-switch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.view === view)));
     frameBox.hidden = view === 'lab'; $('.splitter').hidden = view === 'lab';
     if (view !== 'lab') {
-      const src = `/shop?accenove=${view}`;
+      const src = `/shop?accenova=${view}`;
       if (frame.dataset.src !== src) { frame.dataset.src = src; frame.src = src; }
       fitFrame();
     }
-    if (save) localStorage.setItem('accenove-lab-view', view);
+    if (save) localStorage.setItem('accenova-lab-view', view);
   }
   // The store is laid out at a desktop width and scaled to fit, so its two-window compact layout stays intact.
   function fitFrame() {
@@ -1064,9 +1064,9 @@
   const paintWindow = () => $$('#window-switch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.window === state.window)));
   paintWindow();
   $$('#window-switch button').forEach(b => b.addEventListener('click', () => {
-    state.window = b.dataset.window; sessionStorage.setItem('accenove-lab-window', state.window); paintWindow(); poll();
+    state.window = b.dataset.window; sessionStorage.setItem('accenova-lab-window', state.window); paintWindow(); poll();
   }));
-  $('#new-session').addEventListener('click', () => { state.since = state.feed?.server_time || Date.now() / 1000; sessionStorage.setItem('accenove-lab-since', state.since); setScope('session'); });
+  $('#new-session').addEventListener('click', () => { state.since = state.feed?.server_time || Date.now() / 1000; sessionStorage.setItem('accenova-lab-since', state.since); setScope('session'); });
   $$('.filters button').forEach(b => b.addEventListener('click', () => { state.filter = b.dataset.filter; $$('.filters button').forEach(x => x.setAttribute('aria-checked', String(x === b))); renderStream(); }));
   $('#run-all').addEventListener('click', runAll);
   $('#replay-form').addEventListener('submit', e => { e.preventDefault(); loadReplay($('#replay-code').value); });
@@ -1085,7 +1085,7 @@
   buildPipeline();
   new ResizeObserver(buildPipeline).observe($('.pipeline'));
   buildRoom();
-  setView(new URLSearchParams(location.search).get('view') || localStorage.getItem('accenove-lab-view') || 'lab', false);
+  setView(new URLSearchParams(location.search).get('view') || localStorage.getItem('accenova-lab-view') || 'lab', false);
   fetch('/api/lab/scenarios', { headers: HEADERS }).then(r => r.json()).then(d => { state.scenarios = d.scenarios; renderScenarios(); setScope(state.scope); }).catch(() => setScope(state.scope));
   setInterval(() => { if (state.feed && !document.hidden) drawRate(); }, 5000);
 })();

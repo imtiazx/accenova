@@ -27,7 +27,7 @@ def main():
     raw.unlink(missing_ok=True)
     started = time.perf_counter()
     run = subprocess.run([sys.executable, '-m', 'pytest', 'tests/test_attacks.py', '-q'], cwd=ROOT,
-                         env={**__import__('os').environ, 'ACCENOVE_EVIDENCE': str(raw)},
+                         env={**__import__('os').environ, 'ACCENOVA_EVIDENCE': str(raw)},
                          capture_output=True, text=True)
     seconds = time.perf_counter() - started
     rows = [json.loads(line) for line in raw.read_text(encoding='utf-8').splitlines()] if raw.exists() else []

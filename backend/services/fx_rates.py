@@ -3,7 +3,7 @@
 Rates come from the Frankfurter service (European Central Bank reference rates, no API key).
 Only the currency pair is sent; no customer data. A rate is cached for an hour, the request is
 bounded by a short timeout, and any failure returns None so the agent simply asks for a rupee
-budget. Set ACCENOVE_FX_LIVE=0 to turn the lookup off (for example, offline demos).
+budget. Set ACCENOVA_FX_LIVE=0 to turn the lookup off (for example, offline demos).
 
 A converted amount is only ever offered as a suggestion: the customer must press the button
 (or type the rupee amount) before it is used as a limit.
@@ -21,7 +21,7 @@ _cache = {}
 
 def inr_rate(currency):
     """Return (rupees per unit, rate date) for USD or EUR, or None when unavailable."""
-    if currency not in {"USD", "EUR"} or os.getenv("ACCENOVE_FX_LIVE", "1") == "0":
+    if currency not in {"USD", "EUR"} or os.getenv("ACCENOVA_FX_LIVE", "1") == "0":
         return None
     cached = _cache.get(currency)
     if cached and time.monotonic() - cached[2] < CACHE_SECONDS:

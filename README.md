@@ -1,8 +1,8 @@
-# Accenove: secure agentic checkout for GHI Retail
+# Accenova: secure agentic checkout for GHI Retail
 
 Accenture x OpenAI Hackathon, Challenge 1: **Secure Agentic Checkout (Retail)**.
 
-Accenove is a shopping agent inside a GHI Retail storefront. A customer describes what they want; OpenAI turns the request into structured intent; deterministic backend code searches a 250-product synthetic catalog, builds a cart within budget and asks the customer to approve the exact amount. Payment happens only after that approval, through a signed mandate and a scoped, single-use payment token. **The model proposes; the backend authorizes.**
+Accenova is a shopping agent inside a GHI Retail storefront. A customer describes what they want; OpenAI turns the request into structured intent; deterministic backend code searches a 250-product synthetic catalog, builds a cart within budget and asks the customer to approve the exact amount. Payment happens only after that approval, through a signed mandate and a scoped, single-use payment token. **The model proposes; the backend authorizes.**
 
 All prices, ratings, stock and payments are synthetic. Money is simulated INR. Brand names are illustrative; no affiliation is implied.
 
@@ -10,11 +10,11 @@ All prices, ratings, stock and payments are synthetic. Money is simulated INR. B
 
 | View | URL | Who it is for |
 |---|---|---|
-| Customer storefront + Accenove agent | `http://127.0.0.1:8001/` | Shopper: browse, ask the agent, approve or reject payment |
-| Accenove Lab | `http://127.0.0.1:8001/lab` | Judges and the team: run 21 real attacks on your own account (15 on the checkout, 5 through the Accenove chat) plus the valid path, see each actual request and the server's answer, KPIs for this session, your account or all users, replay any order by its code. `/ops` now redirects here |
+| Customer storefront + Accenova agent | `http://127.0.0.1:8001/` | Shopper: browse, ask the agent, approve or reject payment |
+| Accenova Lab | `http://127.0.0.1:8001/lab` | Judges and the team: run 21 real attacks on your own account (15 on the checkout, 5 through the Accenova chat) plus the valid path, see each actual request and the server's answer, KPIs for this session, your account or all users, replay any order by its code. `/ops` now redirects here |
 | Evidence | `evidence/ATTACK_RESULTS.md`, `evidence/LATENCY_RESULTS.md` | Reviewers: expected versus actual results from real runs |
 
-In `/lab`, pick **Lab + store, compact** or **expanded** to see the store and the Lab in one window. While an attack runs, the Accenove chat in the store shows "Lab attack" and the attack's real messages with a badge. Lab payments are saved as test orders: see them under Orders, Test orders, and press Reimburse to refund them to the wallet.
+In `/lab`, pick **Lab + store, compact** or **expanded** to see the store and the Lab in one window. While an attack runs, the Accenova chat in the store shows "Lab attack" and the attack's real messages with a badge. Lab payments are saved as test orders: see them under Orders, Test orders, and press Reimburse to refund them to the wallet.
 
 ## Run it on Windows
 
@@ -38,7 +38,7 @@ Open `http://127.0.0.1:8001/` for the home page: enter a name and a password of 
 
 **Public demo for judges:** see [docs/DEPLOY.md](docs/DEPLOY.md) to put the app on a free HTTPS address on Render (`render.yaml`). Keys go only in Render's dashboard.
 
-Optional settings are listed in `.env.example` (placeholders only; it is documentation, not loaded automatically). `ACCENOVE_MANDATE_SECRET` sets the mandate signing secret; if unset, a random one is generated at each start. `ACCENOVE_DB_PATH` points a rehearsal at a separate database. Photo search in the chat uses `OPENAI_MODEL` (it must accept images; GPT-5 mini models do) unless `OPENAI_VISION_MODEL` names another model.
+Optional settings are listed in `.env.example` (placeholders only; it is documentation, not loaded automatically). `ACCENOVA_MANDATE_SECRET` sets the mandate signing secret; if unset, a random one is generated at each start. `ACCENOVA_DB_PATH` points a rehearsal at a separate database. Photo search in the chat uses `OPENAI_MODEL` (it must accept images; GPT-5 mini models do) unless `OPENAI_VISION_MODEL` names another model.
 
 ## Tests and evidence
 
@@ -52,7 +52,7 @@ Optional settings are listed in `.env.example` (placeholders only; it is documen
 - `scripts/pad_product_photos.ps1`: pads new product screenshots to square catalog photos (`images/GHI-xx-xxx.jpg`).
 - `frontend/js/showcase.js`: product page drag-to-turn and Spin for products with a photo.
 - `backend/agent/vision.py`: photo search: checks an attached photo, asks the vision model what product it shows, and turns that into a normal catalog request.
-- `images/test_images/`: 10 real photos (laptop, steel bottle, split AC, TV, analog watch, neckband earphones, perfume, gaming mouse, steam iron, moisturizer) for trying photo search: open Accenove in the store, press the camera button and pick one. They are kept in the repository on purpose so anyone with the code can test. The TV is not sold in the catalog, so the expected answer is that we don't stock it; the neckband earphones get the closest kind we sell (wireless earbuds).
+- `images/test_images/`: 10 real photos (laptop, steel bottle, split AC, TV, analog watch, neckband earphones, perfume, gaming mouse, steam iron, moisturizer) for trying photo search: open Accenova in the store, press the camera button and pick one. They are kept in the repository on purpose so anyone with the code can test. The TV is not sold in the catalog, so the expected answer is that we don't stock it; the neckband earphones get the closest kind we sell (wireless earbuds).
 - `images/categories/`: the 10 category images (C01 to C10, in catalog category order). The store shows the web-sized copies in `images/categories/web/`, made by `scripts/make_category_images.ps1` (padded to the tile shape, scaled down evenly, originals untouched). Run it again after replacing an image.
 ```
 
@@ -61,7 +61,7 @@ The latency script needs the server running with a key. Reports are generated fr
 ## How a purchase is protected
 
 1. **Agent proposes.** `POST /api/agent/recommend` sends the message to the OpenAI Responses API with a strict JSON schema. The model returns intent only (items, quantity, brand, budget, preference). It never sees prices, stock or payment tools.
-2. **Backend builds the cart.** Catalog search, ranking, stock and budget checks run in Python against `data/Accenove_products_v3.json`. Prices come only from the catalog, in integer paise.
+2. **Backend builds the cart.** Catalog search, ranking, stock and budget checks run in Python against `data/Accenova_products_v3.json`. Prices come only from the catalog, in integer paise.
 3. **Checkout is frozen.** `POST /api/checkout/request` re-prices the server cart, hashes it (SHA-256 over canonical JSON) and stores a pending checkout bound to the customer, merchant, amount, currency and budget, valid 10 minutes.
 4. **Customer approves.** `POST /api/checkout/{id}/approve` must carry the exact cart hash and amount the customer saw. The server re-checks the live cart and budget, then issues an **HMAC-SHA256 mandate** and a **single-use payment token** (only its hash is stored; valid 5 minutes). Rejection (`/reject`) is final.
 5. **Settlement.** `POST /api/checkout/pay` runs in one SQLite write transaction: verify signature, mandate, identity, token (unused, unexpired, scoped to this merchant and amount), approval status, current cart hash, the per-order budget and balance; then consume the token, debit the wallet, record the receipt. Any failure rolls back and is logged with a reason code.
@@ -76,16 +76,16 @@ backend/
   agent/                        OpenAI intent schema and instructions (model output is untrusted)
   catalog/                      catalog loading, keyword search, ranking heuristics, model catalog map (guide.py)
   services/                     recommendations, shopping context, wallet and server cart
-  services/attack_lab.py        Accenove Lab: live attack scenarios and the Lab's evidence feed
+  services/attack_lab.py        Accenova Lab: live attack scenarios and the Lab's evidence feed
   security/checkout_security.py approvals, mandates, tokens, settlement, audit events, KPI queries
   security/prompt_guard.py      refuses Morse code and hidden text in chat before any model call
 frontend/
   index.html, js/app.js         storefront, cart, reviewer sign-in
-  js/workspace.js               Accenove agent workspace
+  js/workspace.js               Accenova agent workspace
   js/checkout.js                secure checkout panel (approve / reject / receipt), latency reporting
-  lab.html, js/lab.js           Accenove Lab: scoped KPIs, eight checkpoints, attacker console, replay room, split view with the store
+  lab.html, js/lab.js           Accenova Lab: scoped KPIs, eight checkpoints, attacker console, replay room, split view with the store
   js/theme.js                   shared light / dark / device theme control
-data/Accenove_products_v3.json  synthetic catalog (250 products, 10 categories)
+data/Accenova_products_v3.json  synthetic catalog (250 products, 10 categories)
 scripts/                        attack suite, latency measurement, catalog audit and catalog guides
 docs/catalog/                   one generated reference page per catalog category
 tests/                          offline pytest suite (attacks, checkout, agent, catalog)

@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '..');
-const allowed = new Set(['/frontend/js/app.js', '/frontend/js/workspace.js', '/frontend/css/styles.css', '/frontend/css/workspace.css', '/data/Accenove_products_v3.json']);
+const allowed = new Set(['/frontend/js/app.js', '/frontend/js/workspace.js', '/frontend/css/styles.css', '/frontend/css/workspace.css', '/data/Accenova_products_v3.json']);
 const probe = `<script>
 window.addEventListener('error', event => fetch('/result?value=ERROR&detail=' + encodeURIComponent(event.message)));
 window.addEventListener('unhandledrejection', event => fetch('/result?value=ERROR&detail=' + encodeURIComponent(String(event.reason))));
@@ -31,7 +31,7 @@ window.addEventListener('load', () => setTimeout(() => {
 http.createServer((req, res) => {
   if (req.url.startsWith('/result?')) { process.stdout.write(req.url + '\n'); res.writeHead(200); return res.end('ok'); }
   if (req.url === '/api/agent/recommend' && req.method === 'POST') {
-    const products = JSON.parse(fs.readFileSync(path.join(root, 'data/Accenove_products_v3.json'), 'utf8')).products;
+    const products = JSON.parse(fs.readFileSync(path.join(root, 'data/Accenova_products_v3.json'), 'utf8')).products;
     const first = products.find(p => p.stock_quantity > 0 && p.sale_price_inr < 1000 && /earbuds/i.test(p.title + ' ' + p.features + ' ' + p.keywords));
     const second = products.find(p => p.stock_quantity > 0 && p.sale_price_inr < 3000 && /smartwatch/i.test(p.title + ' ' + p.features + ' ' + p.keywords));
     if (!first || !second) { res.writeHead(500); return res.end('fixture unavailable'); }

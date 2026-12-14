@@ -229,7 +229,7 @@ def test_route_answers_impossible_prices_without_calling_the_model(tmp_path, mon
     monkeypatch.setattr(main, "CHECKOUT_DB", tmp_path / "route.sqlite3")
     monkeypatch.setattr(main, "AsyncOpenAI", NoModel)
     client = TestClient(main.app, base_url="http://localhost")
-    headers = {"x-accenove-demo": "1"}
+    headers = {"x-accenova-demo": "1"}
     assert client.post("/api/demo/sign-in", headers=headers, json={
         "username": "rules_shopper", "password": "synthetic-test-password", "create_account": True}).status_code == 200
     for message in ("phone under -500", "phone under 0", "phone under 1e309", "Nike shoes but no Nike",
@@ -255,7 +255,7 @@ def test_route_enforces_the_per_order_budget(tmp_path, monkeypatch):
     path = tmp_path / "per_order.sqlite3"
     monkeypatch.setattr(main, "CHECKOUT_DB", path)
     client = TestClient(main.app, base_url="http://localhost")
-    headers = {"x-accenove-demo": "1"}
+    headers = {"x-accenova-demo": "1"}
     client.post("/api/demo/sign-in", headers=headers, json={"username": "order_shopper", "password": "synthetic-test-password", "create_account": True})
     session = client.post("/api/demo/session", headers=headers).json()
     assert session["budget_paise"] == 2_500_000 and session["auto_add"] is True   # new accounts: ₹25,000, auto-add on
@@ -274,7 +274,7 @@ def test_auto_add_choice_is_remembered_per_account(tmp_path, monkeypatch):
     from backend import main
 
     monkeypatch.setattr(main, "CHECKOUT_DB", tmp_path / "prefs.sqlite3")
-    headers = {"x-accenove-demo": "1"}
+    headers = {"x-accenova-demo": "1"}
     first = TestClient(main.app, base_url="http://localhost")
     login = {"username": "prefs_shopper", "password": "synthetic-test-password"}
     first.post("/api/demo/sign-in", headers=headers, json={**login, "create_account": True})

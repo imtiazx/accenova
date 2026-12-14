@@ -54,6 +54,6 @@
   });
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){panel.hidden=true;buttons.forEach(b=>b.setAttribute('aria-expanded','false'));}});
   // Refresh the name once signed in, and the order list after each settled payment.
-  document.addEventListener('accenove:paid',()=>{if(!panel.hidden)load();});
+  document.addEventListener('accenova:paid',()=>{if(!panel.hidden)load();});
   setTimeout(()=>fetch('/api/demo/orders',{headers:demoHeaders}).then(r=>r.ok?r.json():null).then(data=>{if(!data)return;const name=data.username||'Reviewer';buttons.forEach(b=>{b.querySelector('.profile-avatar').textContent=name.slice(0,1).toUpperCase();b.querySelector('.profile-name').textContent=name;});}).catch(()=>{}),800);
 })();

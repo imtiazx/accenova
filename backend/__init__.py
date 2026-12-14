@@ -1,1 +1,1 @@
-"""Accenove's local development backend."""
+"""Accenova's local development backend."""

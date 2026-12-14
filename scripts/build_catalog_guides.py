@@ -29,7 +29,7 @@ def page(category, products, notes):
     prices = [p["sale_price_inr"] for p in products]
     brands = sorted({p["brand"] for p in products})
     lines = [f"# {category}", "",
-             f"Generated from `data/Accenove_products_v3.json` by `scripts/build_catalog_guides.py`. "
+             f"Generated from `data/Accenova_products_v3.json` by `scripts/build_catalog_guides.py`. "
              "Prices, ratings, stock and tiers are synthetic demo data.", "",
              f"- Products: {len(products)} ({sum(p['stock_quantity'] > 0 for p in products)} in stock)",
              f"- Price range: {money(min(prices))} to {money(max(prices))}",

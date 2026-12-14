@@ -1,6 +1,6 @@
 # Fashion & footwear
 
-Generated from `data/Accenove_products_v3.json` by `scripts/build_catalog_guides.py`. Prices, ratings, stock and tiers are synthetic demo data.
+Generated from `data/Accenova_products_v3.json` by `scripts/build_catalog_guides.py`. Prices, ratings, stock and tiers are synthetic demo data.
 
 - Products: 25 (24 in stock)
 - Price range: ₹499 to ₹9,999

@@ -6,7 +6,7 @@ const money = n => new Intl.NumberFormat('en-IN', {style:'currency', currency:'I
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const productId = decodeURIComponent(location.pathname.split('/').pop());
 
-const headers = {'X-Accenove-Demo': '1', 'Content-Type': 'application/json'};
+const headers = {'X-Accenova-Demo': '1', 'Content-Type': 'application/json'};
 const art = p => window.GHIVisuals ? GHIVisuals.productArt(p, escapeHTML) : '';
 
 
@@ -64,7 +64,7 @@ function render(product, siblings){
   $('category-list').innerHTML = siblings.map(p => tile(p, p.product_id === product.product_id)).join('');
 }
 
-fetch('/data/Accenove_products_v3.json').then(r => {if (!r.ok) throw new Error(`HTTP ${r.status}`);return r.json();}).then(data => {
+fetch('/data/Accenova_products_v3.json').then(r => {if (!r.ok) throw new Error(`HTTP ${r.status}`);return r.json();}).then(data => {
   const product = data.products.find(p => p.product_id === productId);
   if (!product) {$('product').innerHTML = '<p>This product is not in the catalog.</p>';return;}
   const siblings = data.products.filter(p => p.category === product.category).sort((a, b) => a.sale_price_inr - b.sale_price_inr);

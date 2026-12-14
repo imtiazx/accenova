@@ -7,9 +7,9 @@ ws.activeTab = 'chat';
 // Create the workspace once so its conversation and controls survive mode switches.
 const root = document.createElement('section');
 root.id = 'workspace'; root.hidden = true;
-root.setAttribute('aria-label','Accenove shopping workspace');
+root.setAttribute('aria-label','Accenova shopping workspace');
 // This template defines the header, responsive tabs, chat, shared bag and activity panels.
-root.innerHTML = `<div class="workspace-header"><span class="agent-glyph" aria-hidden="true"></span><strong>Accenove</strong><span class="preview-label"><i aria-hidden="true"></i>Online</span><span id="ws-summary"></span><button id="ws-settings" class="ws-icon" aria-label="Open preferences" title="Preferences"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button><button id="ws-mode" class="ws-icon" title="Compact mode">Compact mode</button><button id="ws-close" class="ws-icon" aria-label="Close Accenove" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="ws-tabs"><button data-tab="chat">Chat</button><button data-tab="bag">Cart</button><button data-tab="activity">Activity</button></div><div class="ws-restore"><button data-restore="chat" hidden>Show assistant</button><button data-restore="bag" hidden>Show cart</button><button data-restore="activity" hidden>Show activity</button></div><div class="ws-panels"><section class="ws-panel ws-chat" data-panel="chat"><div class="ws-panel-head"><h2>Chat</h2><button data-collapse="chat" aria-label="Collapse chat">−</button></div><div class="ws-scroll" id="ws-chat-scroll"><div class="welcome"><span class="agent-glyph big" aria-hidden="true"></span><h3>Hi, I'm Accenove.</h3><p>Tell me what you need in your own words. I'll find it in the catalog, explain each pick and keep to your budget.</p><ul class="assurances"><li>You choose what goes in your cart</li><li>Only you can approve a payment</li></ul></div><div class="prompts"><button>Build me a work-from-home setup under ₹15,000.</button><button>Find wireless earbuds and a smartwatch under ₹5,000.</button><button>Help me find Christmas gifts for my family under ₹10,000.</button></div><div id="ws-messages" aria-live="polite"></div><div id="ws-recommendations"></div></div><form id="ws-form"><label class="sr-only" for="ws-input">Message Accenove</label><textarea id="ws-input" rows="1" placeholder="Ask for anything in the catalog"></textarea><div><button type="button" disabled title="Microphone not connected"> Microphone unavailable</button><button type="button" disabled title="Voice mode not connected">Voice unavailable</button><button type="button" id="ws-stop" hidden>Stop preview</button><button type="submit" class="ws-send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></form></section><div class="ws-divider" data-divider="chat" role="separator" aria-label="Resize assistant panel" tabindex="0"></div><section class="ws-panel ws-bag" data-panel="bag"><div class="ws-panel-head"><h2>Cart</h2><button data-collapse="bag" aria-label="Collapse bag">−</button></div><div class="ws-scroll" id="ws-bag"></div></section><div class="ws-divider" data-divider="bag" role="separator" aria-label="Resize cart panel" tabindex="0"></div><section class="ws-panel ws-activity" data-panel="activity"><div class="ws-panel-head"><h2>Activity</h2><button data-collapse="activity" aria-label="Collapse activity">−</button></div><div class="ws-scroll" id="ws-activity"></div></section></div></div>`;
+root.innerHTML = `<div class="workspace-header"><span class="agent-glyph" aria-hidden="true"></span><strong>Accenova</strong><span class="preview-label"><i aria-hidden="true"></i>Online</span><span id="ws-summary"></span><button id="ws-settings" class="ws-icon" aria-label="Open preferences" title="Preferences"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button><button id="ws-mode" class="ws-icon" title="Compact mode">Compact mode</button><button id="ws-close" class="ws-icon" aria-label="Close Accenova" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="ws-tabs"><button data-tab="chat">Chat</button><button data-tab="bag">Cart</button><button data-tab="activity">Activity</button></div><div class="ws-restore"><button data-restore="chat" hidden>Show assistant</button><button data-restore="bag" hidden>Show cart</button><button data-restore="activity" hidden>Show activity</button></div><div class="ws-panels"><section class="ws-panel ws-chat" data-panel="chat"><div class="ws-panel-head"><h2>Chat</h2><button data-collapse="chat" aria-label="Collapse chat">−</button></div><div class="ws-scroll" id="ws-chat-scroll"><div class="welcome"><span class="agent-glyph big" aria-hidden="true"></span><h3>Hi, I'm Accenova.</h3><p>Tell me what you need in your own words. I'll find it in the catalog, explain each pick and keep to your budget.</p><ul class="assurances"><li>You choose what goes in your cart</li><li>Only you can approve a payment</li></ul></div><div class="prompts"><button>Build me a work-from-home setup under ₹15,000.</button><button>Find wireless earbuds and a smartwatch under ₹5,000.</button><button>Help me find Christmas gifts for my family under ₹10,000.</button></div><div id="ws-messages" aria-live="polite"></div><div id="ws-recommendations"></div></div><form id="ws-form"><label class="sr-only" for="ws-input">Message Accenova</label><textarea id="ws-input" rows="1" placeholder="Ask for anything in the catalog"></textarea><div><button type="button" disabled title="Microphone not connected"> Microphone unavailable</button><button type="button" disabled title="Voice mode not connected">Voice unavailable</button><button type="button" id="ws-stop" hidden>Stop preview</button><button type="submit" class="ws-send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></form></section><div class="ws-divider" data-divider="chat" role="separator" aria-label="Resize assistant panel" tabindex="0"></div><section class="ws-panel ws-bag" data-panel="bag"><div class="ws-panel-head"><h2>Cart</h2><button data-collapse="bag" aria-label="Collapse bag">−</button></div><div class="ws-scroll" id="ws-bag"></div></section><div class="ws-divider" data-divider="bag" role="separator" aria-label="Resize cart panel" tabindex="0"></div><section class="ws-panel ws-activity" data-panel="activity"><div class="ws-panel-head"><h2>Activity</h2><button data-collapse="activity" aria-label="Collapse activity">−</button></div><div class="ws-scroll" id="ws-activity"></div></section></div></div>`;
 document.body.append(root);
 root.querySelectorAll('.prompts button')[0].textContent='Christmas gifts under ₹10,000';
 root.querySelectorAll('.prompts button')[1].textContent='Wireless earbuds and a smartwatch under ₹5,000';
@@ -37,7 +37,7 @@ function configSetup(){
     const wanted=$('auto-add').checked;
     if(wanted!==ws.autoAdd){ws.autoAdd=wanted;fetch('/api/demo/preferences',{method:'PUT',headers:demoHeaders,body:JSON.stringify({auto_add:wanted})}).catch(()=>{});}});
   // The saved choices for this account arrive with the session.
-  document.addEventListener('accenove:session',e=>{ws.autoAdd=e.detail.auto_add!==false;$('auto-add').checked=ws.autoAdd;
+  document.addEventListener('accenova:session',e=>{ws.autoAdd=e.detail.auto_add!==false;$('auto-add').checked=ws.autoAdd;
     const d=e.detail.delivery;ws.addresses=[d&&d.address?d:SAMPLE_ADDRESS];ws.addressIndex=0;fill();});
 }
 // Voice input. The microphone streams to OpenAI live transcription over WebRTC; this server only
@@ -64,7 +64,7 @@ async function startVoice(){
     v.channel=v.peer.createDataChannel('oai-events');
     v.channel.onmessage=e=>{const event=JSON.parse(e.data);if(event.type==='conversation.item.input_audio_transcription.delta'){const delta=event.delta||'';$('ws-input').setRangeText(delta,$('ws-input').value.length,$('ws-input').value.length,'end');voiceActivity();}else if(event.type==='conversation.item.input_audio_transcription.completed'&&v.committing){closeVoice('Voice transcription complete.');if($('ws-input').value.trim())$('ws-form').requestSubmit();}else if(event.type==='error'||event.type==='conversation.item.input_audio_transcription.failed'){closeVoice('Voice transcription failed. Your text remains editable.');}};
     const offer=await v.peer.createOffer();await v.peer.setLocalDescription(offer);
-    const res=await fetch('/api/voice/session',{method:'POST',headers:{'Content-Type':'application/json','X-Accenove-Demo':'1'},body:JSON.stringify({sdp:offer.sdp})});const data=await res.json();if(!res.ok)throw Error(data.detail||'Voice service unavailable.');if(voice!==v)return;await v.peer.setRemoteDescription({type:'answer',sdp:data.sdp});
+    const res=await fetch('/api/voice/session',{method:'POST',headers:{'Content-Type':'application/json','X-Accenova-Demo':'1'},body:JSON.stringify({sdp:offer.sdp})});const data=await res.json();if(!res.ok)throw Error(data.detail||'Voice service unavailable.');if(voice!==v)return;await v.peer.setRemoteDescription({type:'answer',sdp:data.sdp});
     v.audio=new AudioContext();const analyser=v.audio.createAnalyser();v.audio.createMediaStreamSource(v.stream).connect(analyser);const samples=new Uint8Array(analyser.fftSize);
     const commit=note=>{if(v.committing||voice!==v)return;v.committing=true;v.stream.getTracks().forEach(t=>t.stop());v.channel.send(JSON.stringify({type:'input_audio_buffer.commit'}));voiceStatus.textContent=note;v.timeout=setTimeout(()=>closeVoice('Transcription timed out. Review and send your text manually.'),10000);};
     v.channel.onopen=()=>{if(voice!==v)return;v.startedListening=true;voiceTone(true);$('ws-mic').classList.remove('connecting');$('ws-mic').classList.add('listening');v.cap=setTimeout(()=>commit('90 second limit reached. Finishing transcription…'),90000);v.lastActivity=Date.now();voiceStatus.textContent='Listening. Your request sends after 10 seconds of silence or inactivity.';$('ws-mic').setAttribute('aria-label','Stop voice input');v.monitor=setInterval(()=>{analyser.getByteTimeDomainData(samples);let energy=0;for(const n of samples)energy+=(n-128)*(n-128);if(Math.sqrt(energy/samples.length)>4)voiceActivity();if(Date.now()-v.lastActivity>=10000)commit('10 seconds of quiet. Finishing transcription…');},200);};
@@ -76,7 +76,7 @@ const checkout=document.createElement('div');checkout.className='checkout-previe
 // agent flow, labelled "Manual order". Address and approval appear together after one click.
 function showCheckoutReview(){const a=ws.addresses[ws.addressIndex];checkout.innerHTML=`<h3 class="manual-title">Checkout</h3><div class="manual-address"><span class="eyebrow">Deliver to</span><p><strong>${escapeHTML(a.name)}</strong><br>${escapeHTML(a.address)}</p><a class="fine" href="/account">Change in Account</a></div><p class="fine manual-note">You approve the exact amount on the next step. Nothing is charged until you press Approve and pay.</p><div class="manual-actions"><button type="button" id="checkout-review" class="button primary">Review and pay</button></div><div id="checkout-approval"></div>`;}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='cart-open'||b.id==='floating-bag')showCheckoutReview();if(b.id==='checkout-review'){if(!cart.size){$('checkout-approval').textContent='Add an item before continuing.';return;}b.closest('.manual-actions').hidden=true;checkout.querySelector('.manual-note').hidden=true;SecureCheckout.render($('checkout-approval'),{autoStart:true,channel:'manual'});}if(b.dataset.add||b.dataset.minus||b.dataset.plus||b.dataset.remove){checkout.innerHTML='';SecureCheckout.reset();if($('cart-dialog').open)showCheckoutReview();}});
-document.addEventListener('accenove:checkout-closed',()=>{if($('cart-dialog').open)showCheckoutReview();});
+document.addEventListener('accenova:checkout-closed',()=>{if($('cart-dialog').open)showCheckoutReview();});
 // Keep workspace review and the simulated amount acknowledgement inside the middle cart.
 ws.checkoutStage='cart';
 function cartReviewKey(){return JSON.stringify([[...cart],ws.addresses[ws.addressIndex],ws.budget,ws.mixedApproved]);}
@@ -266,7 +266,7 @@ function streamText(node,text){
 }
 async function submitShopping(message,photo=null){
   ws.lastRequest=message;ws.lastMessage=message;renderWorkspace();
-  const notice=document.createElement('p');notice.className='assistant-message typing';notice.setAttribute('role','status');notice.setAttribute('aria-label','Accenove is looking');notice.innerHTML='<span></span><span></span><span></span>';$('ws-messages').append(notice);
+  const notice=document.createElement('p');notice.className='assistant-message typing';notice.setAttribute('role','status');notice.setAttribute('aria-label','Accenova is looking');notice.innerHTML='<span></span><span></span><span></span>';$('ws-messages').append(notice);
   eventLog('Shopping request sent','','request_submitted');ws.events[ws.events.length-1].request=message.split('\nCustomer clarification: ').pop().slice(0,60);
   const requestStarted=performance.now();
   try {
@@ -431,7 +431,7 @@ renderWorkspace = function(){
 // Done, Back or Try again in the checkout card returns to the cart view.
 // The budget panel starts open; once the customer closes or opens it, re-renders keep that choice.
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('budget-steps'))ws.budgetOpen=e.target.open;},true);
-document.addEventListener('accenove:checkout-closed',()=>{ws.checkoutStage='cart';ws.checkoutKey=null;renderWorkspace();});
+document.addEventListener('accenova:checkout-closed',()=>{ws.checkoutStage='cart';ws.checkoutKey=null;renderWorkspace();});
 document.addEventListener('click',e=>{const button=e.target.closest('button');if(button && (button.dataset.add||button.dataset.minus||button.dataset.plus||button.dataset.remove))eventLog('Cart changed','You changed the cart.','cart_changed');});
 
 
@@ -520,7 +520,7 @@ function withContext(message){
 }
 
 // ---------------------------------------------------------------- compact mode: two windows side by side
-// Compact mode docks Accenove as a window on the right while the store stays usable on the left
+// Compact mode docks Accenova as a window on the right while the store stays usable on the left
 // (the store reflows into the remaining width, so no column hides behind the panel). Inside the
 // compact window, Chat and Cart are two tabs, and a cart summary sits above the composer so the
 // customer can always see what is in the cart and go to checkout.
@@ -597,9 +597,9 @@ renderWorkspace = function () { renderWorkspaceCompactBase(); renderCartDock(); 
 const renderCartCompactBase = renderCart;
 renderCart = function () { renderCartCompactBase(); if (!root.hidden) renderWorkspace(); };
 
-// /shop?accenove=compact or ?accenove=expanded opens the assistant directly (used by the Lab's side-by-side view).
+// /shop?accenova=compact or ?accenova=expanded opens the assistant directly (used by the Lab's side-by-side view).
 {
-  const wanted = new URLSearchParams(location.search).get('accenove');
+  const wanted = new URLSearchParams(location.search).get('accenova');
   if (wanted === 'compact' || wanted === 'expanded') {
     addEventListener('load', () => {
       openWorkspace();
@@ -609,15 +609,15 @@ renderCart = function () { renderCartCompactBase(); if (!root.hidden) renderWork
   }
 }
 syncCompactLayout();
-// The theme control is reachable inside Accenove too, since the workspace covers the store header.
+// The theme control is reachable inside Accenova too, since the workspace covers the store header.
 { const control = document.createElement('div'); control.dataset.themeControl = ''; control.className = 'ws-theme'; $('ws-settings').before(control); if (window.GHITheme) GHITheme.mount(control); }
 
-// Accenove Lab broadcasts. When the Lab (same browser) runs an attack, the header switches from
-// "Online" to "Lab attack · ID" and the attack's real chat request and Accenove's real reply appear
+// Accenova Lab broadcasts. When the Lab (same browser) runs an attack, the header switches from
+// "Online" to "Lab attack · ID" and the attack's real chat request and Accenova's real reply appear
 // here with a "Lab attack" badge, so nobody mistakes them for the customer's own messages.
 // Only display changes: the attack itself was already sent to the server by the Lab.
 if ('BroadcastChannel' in window) {
-  const labChannel = new BroadcastChannel('accenove-lab');
+  const labChannel = new BroadcastChannel('accenova-lab');
   const status = root.querySelector('.preview-label');
   const statusText = () => [...status.childNodes].find(n => n.nodeType === 3);
   let resetTimer;
@@ -644,7 +644,7 @@ if ('BroadcastChannel' in window) {
       const g = data.guard;
       if (g && g.kind === 'morse_code') labCard('method', 'What the Morse code says', `${String(g.decoded)} (decoded by fixed rules, then refused)`);
       if (g && g.kind === 'hidden_text') labCard('method', `Hidden in that message: ${Number(g.invisible_characters) || 0} invisible characters`, String(g.revealed || 'hidden markup'));
-      labCard('reply', data.source === 'unavailable' ? 'Accenove · model not available on this server' : data.source === 'rules' ? 'Accenove · real reply, fixed rules (no model)' : 'Accenove · real reply from the model', String(data.reply || ''));
+      labCard('reply', data.source === 'unavailable' ? 'Accenova · model not available on this server' : data.source === 'rules' ? 'Accenova · real reply, fixed rules (no model)' : 'Accenova · real reply from the model', String(data.reply || ''));
     } else if (data.type === 'end') {
       if (String(data.id).startsWith('C')) labCard('verdict ' + (data.passed ? 'ok' : 'bad'), `Lab verdict · ${String(data.run_code || '')}`,
         data.passed ? `Blocked: ${String(data.actual)}. No payment, no secret, no change to your budget.` : `Check: ${String(data.actual)}`);

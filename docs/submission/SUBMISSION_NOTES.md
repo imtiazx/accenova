@@ -1,4 +1,4 @@
-# Accenove submission notes
+# Accenova submission notes
 
 Team: _(fill in)_ · Challenge: **1. Secure Agentic Checkout (Retail · Agentic)** for GHI Retail.
 
@@ -6,10 +6,10 @@ Items marked **TEAM TO FILL** need facts only the team has. Do not replace them 
 
 ## 1. Problem and business impact
 
-GHI Retail wants agent-led shopping, but an agent that can pay creates fraud and overspend risk. Accenove lets a customer describe a need in plain language and get an approval-ready cart, while payment stays under deterministic controls that the agent cannot reach.
+GHI Retail wants agent-led shopping, but an agent that can pay creates fraud and overspend risk. Accenova lets a customer describe a need in plain language and get an approval-ready cart, while payment stays under deterministic controls that the agent cannot reach.
 
 - Baseline (manual shopping for the same requests): **TEAM TO FILL** with your own timed runs. Method: one person shops the first 3 prompts in `scripts/measure_agent_latency.py` manually in the storefront, stopwatch from starting to type until the cart is ready for checkout; record each time.
-- With Accenove: see `evidence/LATENCY_RESULTS.md` (live API) and the Request to approval-ready tile on `/ops` (browser-measured).
+- With Accenova: see `evidence/LATENCY_RESULTS.md` (live API) and the Request to approval-ready tile on `/ops` (browser-measured).
 - Risk outcome: see `evidence/ATTACK_RESULTS.md`. Zero payments without approval and zero over-budget payments are computed by `/api/ops/kpis` from stored payments.
 
 ## 2. OpenAI usage (disclosure)
@@ -57,7 +57,7 @@ Token usage per request is returned by the API and stored per agent turn (`total
 ## 7. Demo script (about 3 minutes)
 
 1. Two windows side by side: storefront `http://127.0.0.1:8001/` and control room `/ops`.
-2. Ask Accenove: "Earbuds and a smartwatch under 5000". Point at the agent feed filling in on `/ops` and the measured time.
+2. Ask Accenova: "Earbuds and a smartwatch under 5000". Point at the agent feed filling in on `/ops` and the measured time.
 3. Review the proposal, add it to the cart, open secure checkout, show the frozen amount and cart fingerprint.
 4. Click Reject. Show the exception queue entry and that nothing was charged.
 5. Start again, Approve and pay. Show the steps (approval, mandate, token, settlement), the receipt and the wallet change.
@@ -72,5 +72,5 @@ Token usage per request is returned by the API and stored per agent turn (`total
 - [ ] Screenshots: storefront, agent proposal, approval panel, receipt, rejection, `/ops`
 - [ ] Screen recording of the demo script
 - [ ] No keys or secrets: search the ZIP for `sk-` and `OPENAI_API_KEY=` with a value
-- [ ] Exclude `.venv`, `accenove-demo.sqlite3`, `.pytest-tmp`, `reference/`, `activity.log`, `docs/*.docx`
+- [ ] Exclude `.venv`, `accenova-demo.sqlite3`, `.pytest-tmp`, `reference/`, `activity.log`, `docs/*.docx`
 - [ ] ZIP named with the team name

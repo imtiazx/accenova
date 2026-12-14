@@ -18,7 +18,7 @@
   const isDark = choice => choice === 'dark' || (choice === 'system' && systemDark.matches);
 
   // Many store surfaces animate their colours. During a theme change those transitions are switched off
-  // for two frames, so every page, the Accenove chat and the Lab's store frame change at the same instant.
+  // for two frames, so every page, the Accenova chat and the Lab's store frame change at the same instant.
   const instant = document.createElement('style');
   instant.textContent = 'html.theme-instant *,html.theme-instant *::before,html.theme-instant *::after{transition:none!important}';
   document.head.appendChild(instant);

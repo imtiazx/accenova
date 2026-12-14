@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 const money = n => new Intl.NumberFormat('en-IN', {style: 'currency', currency: 'INR', minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2}).format(n);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const headers = {'X-Accenove-Demo': '1', 'Content-Type': 'application/json'};
+const headers = {'X-Accenova-Demo': '1', 'Content-Type': 'application/json'};
 const page = document.body.dataset.page;
 let catalog = new Map();
 
@@ -24,7 +24,7 @@ function revealCards() {
 }
 
 // ---------------------------------------------------------------- orders
-const CHANNEL_LABEL = {manual: 'Manual order', agent: 'Accenove agent order', lab: 'Accenove Lab test order'};
+const CHANNEL_LABEL = {manual: 'Manual order', agent: 'Accenova agent order', lab: 'Accenova Lab test order'};
 function orderCard(order) {
   const items = order.items.map(line => {
     const p = catalog.get(line.product_id) || {title: line.product_id, category: '', brand: ''};
@@ -45,7 +45,7 @@ function orderCard(order) {
       ${action}</footer></article>`;
 }
 
-// Real orders and Accenove Lab test orders are listed apart. Test orders can be refunded to the wallet,
+// Real orders and Accenova Lab test orders are listed apart. Test orders can be refunded to the wallet,
 // so the Lab can be used as often as needed. Only orders the server's lab runner created count as tests.
 let ordersTab = new URLSearchParams(location.search).get('tab') === 'test' ? 'test' : 'real';
 async function loadOrders() {
@@ -62,11 +62,11 @@ async function loadOrders() {
       <button role="tab" type="button" data-tab="real" aria-selected="${ordersTab === 'real'}">Real orders <span>${real.length}</span></button>
       <button role="tab" type="button" data-tab="test" aria-selected="${ordersTab === 'test'}">Test orders <span>${tests.length}</span></button></div>`;
   const reimburse = ordersTab === 'test' ? `<div class="reimburse-bar"><div><b>${due ? money(due / 100) + ' spent on test orders' : 'Nothing to reimburse'}</b>
-      <p class="fine">Payments made by Accenove Lab scenarios. They are reimbursable, so no invoice is issued. Reimbursing puts the money back in your simulated wallet; the orders stay listed as evidence with a Reimbursed tag.</p></div>
+      <p class="fine">Payments made by Accenova Lab scenarios. They are reimbursable, so no invoice is issued. Reimbursing puts the money back in your simulated wallet; the orders stay listed as evidence with a Reimbursed tag.</p></div>
       <button class="button primary" type="button" id="reimburse" ${due ? '' : 'disabled'}>Reimburse ${due ? money(due / 100) : ''}</button></div>
       <p id="reimburse-note" class="fine" role="status"></p>` : '';
   const empty = ordersTab === 'test'
-    ? `<div class="empty-state big"><h2>No test orders yet</h2><p class="muted">Run the valid checkout in Accenove Lab and its payment appears here.</p><a class="button primary" href="/lab">Open Accenove Lab</a></div>`
+    ? `<div class="empty-state big"><h2>No test orders yet</h2><p class="muted">Run the valid checkout in Accenova Lab and its payment appears here.</p><a class="button primary" href="/lab">Open Accenova Lab</a></div>`
     : `<div class="empty-state big"><h2>No orders yet</h2><p class="muted">Orders appear here after you approve a payment in secure checkout.</p><a class="button primary" href="/shop">Start shopping</a></div>`;
   $('content').innerHTML = tabs + reimburse + (shown.length ? shown.map(orderCard).join('') : empty);
   revealCards();
@@ -108,7 +108,7 @@ async function loadAccount() {
       <form id="delivery-form" class="stack-form"><label>Full name <input id="delivery-name" maxlength="60" autocomplete="name" value="${escapeHTML(session.delivery?.name || '')}" required></label>
       <label>Address <textarea id="delivery-address" maxlength="200" rows="2" autocomplete="street-address" required placeholder="House, street, city and PIN code">${escapeHTML(session.delivery?.address || '')}</textarea></label>
       <button class="button primary" type="submit">Save address</button></form><p id="delivery-note" class="fine" role="status"></p></section>
-    <section class="account-card reveal"><h3>Shopping with Accenove</h3>
+    <section class="account-card reveal"><h3>Shopping with Accenova</h3>
       <label class="switch"><input id="auto-add" type="checkbox" role="switch" ${session.auto_add !== false ? 'checked' : ''}><span aria-hidden="true"></span> Add my exact requests straight to the cart</label>
       <p class="fine">When you name a brand or model. Broader requests always show picks to choose from. Checkout still needs your approval.</p><p id="auto-note" class="fine" role="status"></p></section>`;
   document.querySelectorAll('[data-budget]').forEach(b => b.addEventListener('click', () => { $('budget-input').value = b.dataset.budget; $('budget-form').requestSubmit(); }));
@@ -133,7 +133,7 @@ async function loadAccount() {
   $('sign-out').addEventListener('click', async () => { await fetch('/api/demo/sign-out', {method: 'POST', headers}); location.href = '/'; });
 }
 
-fetch('/data/Accenove_products_v3.json').then(r => r.ok ? r.json() : {products: []}).catch(() => ({products: []})).then(data => {
+fetch('/data/Accenova_products_v3.json').then(r => r.ok ? r.json() : {products: []}).catch(() => ({products: []})).then(data => {
   catalog = new Map((data.products || []).map(p => [p.product_id, p]));
   return page === 'orders' ? loadOrders() : loadAccount();
 }).then(revealCards).catch(() => { $('content').innerHTML = '<div class="empty-state big"><h2>Something went wrong</h2><p class="muted">Check that the local server is running, then refresh.</p></div>'; });

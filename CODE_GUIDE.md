@@ -1,4 +1,4 @@
-# Guide to the Accenove demo code
+# Guide to the Accenova demo code
 
 This guide explains the application's current local implementation. The code is a prototype: its comments and documentation do not make its browser-side cart or budget a secure payment system.
 
@@ -8,7 +8,7 @@ This guide explains the application's current local implementation. The code is 
 2. `styles.css` defines the storefront appearance, theme variables, responsive layouts and floating shortcuts. `workspace.css` applies the same theme variables to the workspace panels.
 3. `app.js` loads the catalog, renders products, handles the shared bag and manages the budget controls. It loads before `workspace.js` because the workspace uses its state and functions.
 4. `workspace.js` creates the assistant preview, renders the workspace and listens for customer actions. Its recommendations are fixed catalog examples, not AI output.
-5. `data/Accenove_products_v3.json` is the catalog source. Product IDs, prices and inventory come from this file; the UI does not change it.
+5. `data/Accenova_products_v3.json` is the catalog source. Product IDs, prices and inventory come from this file; the UI does not change it.
 
 ## Storefront and shared bag
 

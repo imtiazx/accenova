@@ -57,7 +57,7 @@ def main():
     parser.add_argument('--base', default='http://127.0.0.1:8001')
     parser.add_argument('--runs', type=int, default=20)
     args = parser.parse_args()
-    headers = {'x-accenove-demo': '1'}
+    headers = {'x-accenova-demo': '1'}
     out_dir = ROOT / 'evidence'
     out_dir.mkdir(exist_ok=True)
     raw = out_dir / 'latency_results.jsonl'
@@ -71,7 +71,7 @@ def main():
         rows = []
         for index in range(args.runs):
             prompt = PROMPTS[index % len(PROMPTS)]
-            client.cookies.delete('accenove_session')          # fresh agent context for each run
+            client.cookies.delete('accenova_session')          # fresh agent context for each run
             started = time.perf_counter()
             response = client.post('/api/agent/recommend', headers=headers, json={
                 'message': prompt, 'budget_inr': 10000, 'preference': 'best_value', 'categories': [], 'cart': []})

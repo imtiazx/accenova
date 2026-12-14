@@ -71,9 +71,9 @@ def signed_in_client(monkeypatch, tmp_path):
     from backend.main import app
     monkeypatch.setattr("backend.main.CHECKOUT_DB", tmp_path / "agent.sqlite3")
     client = TestClient(app, base_url="http://localhost")
-    assert client.post("/api/demo/sign-in", headers={"x-accenove-demo": "1"}, json={
+    assert client.post("/api/demo/sign-in", headers={"x-accenova-demo": "1"}, json={
         "username": "agent_tester", "password": "synthetic-test-password", "create_account": True}).status_code == 200
-    client.headers["x-accenove-demo"] = "1"
+    client.headers["x-accenova-demo"] = "1"
     return client
 
 

@@ -1,4 +1,4 @@
-"""Accenove Lab: every live scenario runs through the real API as the signed-in customer, is blocked
+"""Accenova Lab: every live scenario runs through the real API as the signed-in customer, is blocked
 (or settles, for V1) as expected, leaves evidence rows, puts the customer's cart back, and labels
 settled payments as refundable test orders that a customer cannot fake."""
 import pytest
@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 import backend.main as main
 from backend.services import attack_lab
 
-HEADERS = {'x-accenove-demo': '1'}
+HEADERS = {'x-accenova-demo': '1'}
 LIVE = [s[0] for s in attack_lab.SCENARIOS if s[0] != 'A10']
 
 
@@ -87,7 +87,7 @@ def test_customers_cannot_label_real_orders_as_tests(client):
     version = client.post('/api/demo/session', headers=HEADERS).json()['cart_version']
     client.put('/api/demo/cart', headers=HEADERS, json={'version': version, 'items': [{'product_id': 'GHI-01-005', 'quantity': 1}]})
     assert client.post('/api/checkout/request', headers=HEADERS, json={'channel': 'lab'}).status_code == 422
-    forged = client.post('/api/checkout/request', headers={**HEADERS, 'x-accenove-lab-key': 'guess'}).json()
+    forged = client.post('/api/checkout/request', headers={**HEADERS, 'x-accenova-lab-key': 'guess'}).json()
     assert forged['channel'] == 'agent'
 
 
@@ -173,3 +173,10 @@ def test_runs_use_random_items_and_return_exact_values_only_to_the_runner(client
     assert first['passed'] and first['actual'] == 'CART_HASH_MISMATCH'
     raised = next(s for s in first['steps'] if s['label'].startswith('Attacker raises'))
     assert raised['request']['full']['items'][0] == {'product_id': first['items'][0]['product_id'], 'quantity': 3}
+
+
+def test_a10_still_blocks_when_the_server_runs_on_a_public_host(client, monkeypatch):
+    """On Render the server has RENDER_EXTERNAL_HOSTNAME set; A10's isolated test must not inherit it."""
+    monkeypatch.setenv('RENDER_EXTERNAL_HOSTNAME', 'localhost')  # keeps this client's own sign-in valid
+    result = client.post('/api/lab/run/A10', headers=HEADERS).json()
+    assert result['actual'] == 'EXCEEDS_BUDGET' and result['passed'], result

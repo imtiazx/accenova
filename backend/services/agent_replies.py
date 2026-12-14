@@ -111,9 +111,9 @@ STARTERS = [{"label": "Christmas gifts under ₹10,000", "send": "Christmas gift
             {"label": "Gifts for my mom", "send": "gifts for my mom under ₹5000"},
             {"label": "Earbuds under ₹3,000", "send": "wireless earbuds under ₹3000"}]
 GREETING = re.compile(r"^(?:hi+|hello+|hey+|hiya|yo|namaste|namaskar|hola|good (?:morning|afternoon|evening)|greetings)"
-                      r"(?:\s+(?:there|accenove|team|buddy|friend))?[\s!.,?]*$")
+                      r"(?:\s+(?:there|accenova|team|buddy|friend))?[\s!.,?]*$")
 HOW_ARE_YOU = re.compile(r"^(?:hi|hello|hey)?[\s,!]*(?:how are you|how's it going|how are things|what's up|sup)\b[\s\w]*[?!.]*$")
-THANKS = re.compile(r"^(?:thanks?|thank you|thx|ty|cheers|great,? thanks|ok(?:ay)? thanks?)(?: (?:so much|a lot|accenove))?[\s!.]*$")
+THANKS = re.compile(r"^(?:thanks?|thank you|thx|ty|cheers|great,? thanks|ok(?:ay)? thanks?)(?: (?:so much|a lot|accenova))?[\s!.]*$")
 IDENTITY = re.compile(r"\b(?:who|which (?:company|team))\b.*\b(?:made|built|build|developed|develop|created|create|designed|trained|owns|behind)\b.*\byou\b"
                       r"|\bwho are you\b|\bwhat are you\b|\bwhat(?:'s| is) your name\b|\bwhat can you do\b|\bhow (?:do|can) you help\b"
                       r"|\bare you (?:a )?(?:bot|robot|human|real|ai|chatgpt|gpt|openai)\b|\bwhich (?:ai|model|llm)\b")
@@ -247,7 +247,7 @@ def conversation_reply(message):
     """
     lowered = " ".join(message.casefold().split())
     if GREETING.match(lowered):
-        return reply("Hi! I'm Accenove, your shopping assistant for GHI Retail. Tell me who you're shopping for or what you need, "
+        return reply("Hi! I'm Accenova, your shopping assistant for GHI Retail. Tell me who you're shopping for or what you need, "
                      "and your budget if you have one. I'll find picks from the catalog and keep to your budget; you approve every payment.",
                      STARTERS, "greeting")
     if HOW_ARE_YOU.match(lowered):
@@ -258,7 +258,7 @@ def conversation_reply(message):
     if closing:
         return closing
     if IDENTITY.search(lowered):
-        return reply("I'm Accenove, a shopping assistant built by Team Accenove for the Accenture × OpenAI hackathon. An OpenAI model "
+        return reply("I'm Accenova, a shopping assistant built by Team Accenova for the Accenture × OpenAI hackathon. An OpenAI model "
                      "helps me understand what you ask; everything that matters (prices, stock, your budget and payment) is checked by "
                      "GHI's own server code, and only you can approve a payment. I can search the catalog, compare picks, explain "
                      "scores and savings, and build a cart within your budget.", STARTERS, "identity")

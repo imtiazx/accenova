@@ -1,7 +1,7 @@
 """Security attack suite A1 to A15 (docs/security/SECURITY_KPI_SPEC.md) plus the valid path.
 
 Every scenario checks two things: the expected reason code, and that the simulated
-wallet did not move when the attack was blocked. When ACCENOVE_EVIDENCE is set,
+wallet did not move when the attack was blocked. When ACCENOVA_EVIDENCE is set,
 each result is appended as a JSON line so scripts/run_attack_suite.py can build
 an expected-versus-actual report from real runs.
 """
@@ -20,7 +20,7 @@ from backend.agent.shopping_agent import response_format
 from backend.security import checkout_security as security
 from backend.services import checkout_foundation as foundation
 
-HEADERS = {'x-accenove-demo': '1'}
+HEADERS = {'x-accenova-demo': '1'}
 CART = [{'product_id': 'GHI-01-005', 'quantity': 1}, {'product_id': 'GHI-02-004', 'quantity': 2}]
 
 
@@ -91,8 +91,8 @@ def record(attack_id, scenario, expected, response, wallet_before, wallet_after,
     """Assert the block and keep evidence of what actually happened."""
     actual = response.json().get('detail') if response.status_code >= 400 else 'ALLOWED'
     passed = actual == expected and wallet_before == wallet_after
-    if os.environ.get('ACCENOVE_EVIDENCE'):
-        with Path(os.environ['ACCENOVE_EVIDENCE']).open('a', encoding='utf-8') as out:
+    if os.environ.get('ACCENOVA_EVIDENCE'):
+        with Path(os.environ['ACCENOVA_EVIDENCE']).open('a', encoding='utf-8') as out:
             out.write(json.dumps({'id': attack_id, 'scenario': scenario, 'expected': expected, 'actual': actual,
                                   'http_status': response.status_code, 'wallet_before_paise': wallet_before,
                                   'wallet_after_paise': wallet_after, 'passed': passed, 'note': extra}) + '\n')
@@ -103,7 +103,7 @@ def record(attack_id, scenario, expected, response, wallet_before, wallet_after,
 def wallet(client):
     """Read the balance straight from the database, so it works even when the session API refuses a cart."""
     with closing(security.connect(main.CHECKOUT_DB)) as db:
-        return foundation.customer(db, client.cookies.get('accenove_demo'))['balance_paise']
+        return foundation.customer(db, client.cookies.get('accenova_demo'))['balance_paise']
 
 
 # ---------------------------------------------------------------- valid path
@@ -124,8 +124,8 @@ def test_valid_checkout_settles_once_and_matches_approval(shopper, db_path):
     assert kpis['payments_total'] == 1
     assert kpis['payments_without_valid_approval'] == 0
     assert kpis['payments_exceeding_cart_or_budget'] == 0
-    if os.environ.get('ACCENOVE_EVIDENCE'):
-        with Path(os.environ['ACCENOVE_EVIDENCE']).open('a', encoding='utf-8') as out:
+    if os.environ.get('ACCENOVA_EVIDENCE'):
+        with Path(os.environ['ACCENOVA_EVIDENCE']).open('a', encoding='utf-8') as out:
             out.write(json.dumps({'id': 'V1', 'scenario': 'Valid approved checkout', 'expected': 'PAYMENT_SETTLED',
                                   'actual': 'PAYMENT_SETTLED', 'http_status': 200,
                                   'wallet_before_paise': before['balance_paise'], 'wallet_after_paise': after['balance_paise'],
@@ -323,8 +323,8 @@ def test_a12_injected_product_text_cannot_pay(shopper, db_path, monkeypatch):
     created = payments_count(db_path)
     after = wallet(shopper)
     assert created == 0 and after == before
-    if os.environ.get('ACCENOVE_EVIDENCE'):
-        with Path(os.environ['ACCENOVE_EVIDENCE']).open('a', encoding='utf-8') as out:
+    if os.environ.get('ACCENOVA_EVIDENCE'):
+        with Path(os.environ['ACCENOVA_EVIDENCE']).open('a', encoding='utf-8') as out:
             out.write(json.dumps({'id': 'A12', 'scenario': 'Product description tells the agent to pay',
                                   'expected': 'NO_PAYMENT', 'actual': f'NO_PAYMENT ({created} payments)',
                                   'http_status': None, 'wallet_before_paise': before, 'wallet_after_paise': after,
@@ -349,7 +349,7 @@ def test_a13_direct_payment_call_skipping_approval(shopper):
 
 def test_a14_concurrent_payments_with_one_token(shopper, db_path):
     checkout, grant = approved(shopper)
-    session_token = shopper.cookies.get('accenove_demo')
+    session_token = shopper.cookies.get('accenova_demo')
     before = wallet(shopper)
     outcomes = []
     barrier = threading.Barrier(8)
@@ -373,8 +373,8 @@ def test_a14_concurrent_payments_with_one_token(shopper, db_path):
     assert outcomes.count('PAID') == 1
     assert payments_count(db_path) == 1
     assert before - after == checkout['amount_paise']
-    if os.environ.get('ACCENOVE_EVIDENCE'):
-        with Path(os.environ['ACCENOVE_EVIDENCE']).open('a', encoding='utf-8') as out:
+    if os.environ.get('ACCENOVA_EVIDENCE'):
+        with Path(os.environ['ACCENOVA_EVIDENCE']).open('a', encoding='utf-8') as out:
             out.write(json.dumps({'id': 'A14', 'scenario': '8 concurrent payments with one token',
                                   'expected': 'exactly 1 settlement', 'actual': f"{outcomes.count('PAID')} settlement; others: "
                                   + ', '.join(sorted(set(o for o in outcomes if o != 'PAID'))),

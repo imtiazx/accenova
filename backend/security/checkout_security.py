@@ -36,7 +36,7 @@ clock = time.time
 # The signing secret stays on the server. If none is configured, a random one is
 # generated per process, which means unpaid mandates stop verifying after a restart.
 # That is the safe failure direction for a demo.
-_SECRET = os.environ.get('ACCENOVE_MANDATE_SECRET', '').encode('utf-8') or secrets.token_bytes(32)
+_SECRET = os.environ.get('ACCENOVA_MANDATE_SECRET', '').encode('utf-8') or secrets.token_bytes(32)
 
 
 class CheckoutBlocked(Exception):
@@ -111,12 +111,12 @@ def ensure_schema(db):
 def connect(path):
     db = foundation.connect(path)
     ensure_schema(db)
-    # Where the checkout started: 'agent' (Accenove workspace) or 'manual' (store cart drawer).
+    # Where the checkout started: 'agent' (Accenova workspace) or 'manual' (store cart drawer).
     # A display label for orders and invoices only; it never changes any security check.
     if 'channel' not in {c['name'] for c in db.execute('PRAGMA table_info(checkout_requests)')}:
         db.execute("ALTER TABLE checkout_requests ADD COLUMN channel TEXT NOT NULL DEFAULT 'agent'")
         db.commit()
-    # When an Accenove Lab test order was refunded to the wallet (NULL for real orders and unrefunded tests).
+    # When an Accenova Lab test order was refunded to the wallet (NULL for real orders and unrefunded tests).
     if 'reimbursed_at' not in {c['name'] for c in db.execute('PRAGMA table_info(payments)')}:
         db.execute('ALTER TABLE payments ADD COLUMN reimbursed_at REAL')
         db.commit()
@@ -175,7 +175,7 @@ def _priced_current_cart(db, row, stage, checkout_id=None):
 
 # ---------------------------------------------------------------- 1. checkout request
 
-# 'lab' marks an Accenove Lab test order. Only the server's lab runner can set it (see main.checkout_request).
+# 'lab' marks an Accenova Lab test order. Only the server's lab runner can set it (see main.checkout_request).
 CHANNELS = {'agent', 'manual', 'lab'}
 
 
@@ -381,7 +381,7 @@ def recent_orders(db, session_token, limit=50):
 
 
 def reimburse_test_orders(db, session_token):
-    """Refund every unrefunded Accenove Lab test order of the signed-in customer to their simulated wallet.
+    """Refund every unrefunded Accenova Lab test order of the signed-in customer to their simulated wallet.
 
     Only orders created by the server's lab runner (channel 'lab') qualify; a customer cannot label a real
     order as a test. The refund is atomic and each order can be refunded once."""

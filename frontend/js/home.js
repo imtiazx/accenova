@@ -2,7 +2,7 @@
 // Home page behaviour: theme choice, the single sign-in step, the typing demo, scroll reveal
 // and card light. Sign-in uses the same server endpoint as the store; no new account logic.
 const $ = id => document.getElementById(id);
-const headers = {'X-Accenove-Demo': '1', 'Content-Type': 'application/json'};
+const headers = {'X-Accenova-Demo': '1', 'Content-Type': 'application/json'};
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 
@@ -89,7 +89,7 @@ $('switch-account').addEventListener('click', async () => {
 });
 
 // ---------------------------------------------------------------- catalog facts, counted from the catalog file
-fetch('/data/Accenove_products_v3.json').then(r => r.ok ? r.json() : null).then(data => {
+fetch('/data/Accenova_products_v3.json').then(r => r.ok ? r.json() : null).then(data => {
   if (!data || !Array.isArray(data.products)) return;
   const set = (key, value) => { const el = document.querySelector(`[data-fact="${key}"]`); if (el) countUp(el, value); };
   set('products', data.products.length);

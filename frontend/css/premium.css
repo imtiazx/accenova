@@ -1,4 +1,4 @@
-/* GHI premium layer: one visual language for the store, Accenove, product, orders and account pages.
+/* GHI premium layer: one visual language for the store, Accenova, product, orders and account pages.
    Loaded after styles.css and workspace.css, so it only restyles; every id and behaviour stays the same. */
 
 /* ------------------------------------------------------------------ tokens */
@@ -282,7 +282,7 @@ body.store #reviewer-error{color:#c0164e;font-size:13px;min-height:18px}
 #profile-sign-out{width:100%;text-align:center}
 .toast-notice{position:fixed;left:50%;bottom:90px;z-index:50;transform:translateX(-50%);max-width:min(560px,92vw);padding:14px 18px;border-radius:16px;background:var(--text);color:var(--bg);font-size:14px;box-shadow:var(--shadow-lift);animation:sheet-in .35s var(--ease)}
 
-/* ------------------------------------------------------------------ Accenove workspace */
+/* ------------------------------------------------------------------ Accenova workspace */
 body.store #workspace{background:var(--bg);font-size:14px}
 body.store #workspace button{font-family:inherit}
 body.store .workspace-header{height:60px;min-height:60px;gap:10px;padding:0 18px;background:var(--glass);backdrop-filter:blur(20px);border-bottom:1px solid var(--line)}
@@ -536,7 +536,7 @@ body.product-body footer strong{display:block;color:var(--text);font-size:12px;l
   body.store .product-card{transform:none}
 }
 
-/* While Accenove is open it owns the screen: the store bar, floating buttons and snow step back. */
+/* While Accenova is open it owns the screen: the store bar, floating buttons and snow step back. */
 body.store #workspace{z-index:35}
 body.store:has(#workspace:not([hidden])) .snowfall,
 body.store:has(#workspace:not([hidden])) .floating-bag,
@@ -544,7 +544,7 @@ body.store:has(#workspace:not([hidden])) .floating-agent{display:none}
 body.store #workspace textarea, body.store #workspace input, body.store #workspace button{font-family:var(--font)}
 body.store #agent-dialog.settings-docked{z-index:36;border-radius:0}
 
-/* Phone layout for Accenove: one clean header row, then a segmented control for the three panels. */
+/* Phone layout for Accenova: one clean header row, then a segmented control for the three panels. */
 @media (max-width:1000px){
   body.store .workspace-header{flex-wrap:nowrap;overflow:hidden;padding:0 12px}
   body.store .workspace-header #ws-summary,
@@ -621,8 +621,8 @@ body.store .ws-scroll{overflow-x:hidden}
 body.store .ws-restore{display:flex;gap:8px;flex-wrap:wrap;padding:8px 16px 0}
 body.store .ws-restore button:not([hidden]){display:inline-flex}
 
-/* The Accenove mark replaces the plain orb. */
-.agent-glyph{background:url("/frontend/img/accenove-logo.png") center/contain no-repeat!important;border-radius:50%!important;box-shadow:0 6px 16px -6px rgba(161,0,255,.7)!important;width:22px!important;height:22px!important}
+/* The Accenova mark replaces the plain orb. */
+.agent-glyph{background:url("/frontend/img/accenova-logo.png") center/contain no-repeat!important;border-radius:50%!important;box-shadow:0 6px 16px -6px rgba(161,0,255,.7)!important;width:22px!important;height:22px!important}
 .agent-glyph.big{width:52px!important;height:52px!important}
 
 /* Product cards: the hover summary returns on the picture. */
@@ -664,7 +664,7 @@ body.store main>.section, body.store .hero-wrap, body.store .assistant-banner{ma
   body.product-body .product-page{max-width:1440px;margin-inline:auto}
 }
 
-/* Accenove pointer effects canvas. */
+/* Accenova pointer effects canvas. */
 .pointer-fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:31}
 
 /* Credit line: Accenture-led, OpenAI powered, text only (no third-party logos). */
@@ -698,8 +698,8 @@ body.store footer{flex-wrap:wrap}
 body.store .footer-credit{flex-basis:100%;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
 .credit .mark{border-radius:50%}
 body.store #ws-review, body.store #ws-add-selected, body.store #checkout-review, body.store #ws-amount{align-items:center;justify-content:center;text-align:center}
-/* The banner's centre orb becomes the Accenove mark. */
-.assistant-orb i:nth-child(3){inset:66px;border-radius:50%;background:url("/frontend/img/accenove-logo.png") center/contain no-repeat;box-shadow:0 0 70px rgba(161,0,255,.65)}
+/* The banner's centre orb becomes the Accenova mark. */
+.assistant-orb i:nth-child(3){inset:66px;border-radius:50%;background:url("/frontend/img/accenova-logo.png") center/contain no-repeat;box-shadow:0 0 70px rgba(161,0,255,.65)}
 @media (min-width:1800px){
   body.store main>section{max-width:1560px;margin-left:auto!important;margin-right:auto!important}
   body.store main>section.section{padding-left:0;padding-right:0}
@@ -741,7 +741,7 @@ body.store .featured-list{margin-inline:0;-webkit-mask-image:linear-gradient(90d
   body.store main>section, body.store main>section.hero{max-width:1680px;margin-left:auto!important;margin-right:auto!important}
   body.store main>section.section{padding-left:0;padding-right:0}
 }
-/* Chat intro: what Accenove does (plain text with check marks) is set apart from the prompts
+/* Chat intro: what Accenova does (plain text with check marks) is set apart from the prompts
    you can try (a separate box with its own label and tappable chips). */
 body.store .assurances{display:grid;gap:6px;margin:12px 0 0}
 body.store .assurances li{padding:0 0 0 24px;border:0;background:none;border-radius:0;font-size:13px;font-weight:550;color:var(--text);position:relative}
@@ -800,7 +800,7 @@ html[data-theme=dark] body.store .budget-steps summary,body.store.dark .budget-s
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) body.store .budget-steps summary{color:#d6a8ff}}
 
 /* ================================================================== compact mode: two windows (12 Dec 2026) */
-/* The store becomes its own scrolling window on the left; Accenove is a window on the right.
+/* The store becomes its own scrolling window on the left; Accenova is a window on the right.
    The store reflows into the space that is left, so no product column hides behind the panel. */
 :root{--ws-w:min(440px,38vw);--ws-gap:12px}
 @media (min-width:1001px){
@@ -870,7 +870,7 @@ body.store #workspace.compact #ws-mode span{display:none}
 body.store #workspace .ws-theme{margin-left:auto}
 body.store #workspace.compact .ws-theme{margin-left:0}
 
-/* Orders: real vs Accenove Lab test orders */
+/* Orders: real vs Accenova Lab test orders */
 .order-tabs{display:inline-flex;gap:4px;padding:4px;margin:0 0 18px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
 .order-tabs button{border:0;background:none;padding:9px 16px;border-radius:999px;font:inherit;font-weight:650;font-size:14px;color:var(--muted);cursor:pointer}
 .order-tabs button span{margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--line);font-size:12px}
@@ -891,7 +891,7 @@ body.dark .order-card .status.refunded{color:#e3c2ff}
 body.store .workspace-header strong{margin-right:0}
 body.store .workspace-header #ws-summary{margin-left:2px}
 body.store .workspace-header .ws-theme{margin-left:auto}
-/* Status pill while Accenove Lab drives this window. */
+/* Status pill while Accenova Lab drives this window. */
 body.store .preview-label.lab-live{white-space:nowrap;background:color-mix(in srgb,#f59e0b 18%,transparent);color:#b45309}
 body.store .preview-label.lab-live i{background:#f59e0b;animation:labBlink 1s steps(2) infinite}
 html[data-theme=dark] body.store .preview-label.lab-live{color:#fcd34d}
@@ -899,7 +899,7 @@ html[data-theme=dark] body.store .preview-label.lab-live{color:#fcd34d}
 body.store .workspace-header .preview-label{margin-right:0}
 body.store #workspace.compact .preview-label.lab-live{display:inline-flex!important}
 
-/* Lab attack messages in the Accenove chat (sent by the Lab script, never by the customer). */
+/* Lab attack messages in the Accenova chat (sent by the Lab script, never by the customer). */
 body.store .lab-bubble{display:grid;gap:4px;max-width:90%;margin:0;padding:10px 13px;border-radius:16px;font-size:13.5px;line-height:1.42;animation:bubble-in .35s var(--ease) both}
 body.store .lab-bubble small{font-size:10.5px;font-weight:750;letter-spacing:.02em;color:#b45309}
 body.store .lab-bubble.attacker{align-self:flex-end;background:color-mix(in srgb,#f59e0b 14%,transparent);border:1px dashed color-mix(in srgb,#f59e0b 55%,transparent)}

@@ -13,13 +13,13 @@ from backend.services import checkout_foundation as store
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr('backend.main.CHECKOUT_DB', tmp_path / 'isolated.sqlite3')
     client = TestClient(app, base_url='http://localhost')
-    assert client.post('/api/demo/sign-in', headers={'x-accenove-demo': '1'}, json={
+    assert client.post('/api/demo/sign-in', headers={'x-accenova-demo': '1'}, json={
         'username': 'reviewer_one', 'password': 'synthetic-test-password', 'create_account': True}).status_code == 200
     return client
 
 
 def test_new_browser_session_requires_sign_in_and_isolates_customer(client):
-    headers = {'x-accenove-demo': '1'}
+    headers = {'x-accenova-demo': '1'}
     first = client.post('/api/demo/session', headers=headers).json()
     assert first['balance_paise'] == 50_000_000
     assert client.post('/api/demo/session', headers=headers).json() == first
@@ -32,7 +32,7 @@ def test_new_browser_session_requires_sign_in_and_isolates_customer(client):
 
 
 def test_wrong_password_and_expired_session_are_rejected(client):
-    headers = {'x-accenove-demo': '1'}
+    headers = {'x-accenova-demo': '1'}
     other = TestClient(app, base_url='http://localhost')
     assert other.post('/api/demo/sign-in', headers=headers, json={'username': 'reviewer_one',
         'password': 'incorrect-test-password'}).status_code == 401
@@ -51,15 +51,15 @@ def test_signin_attempt_limit_is_shared_and_expires(tmp_path):
 
 
 def test_signout_revokes_session(client):
-    headers = {'x-accenove-demo': '1'}
-    token = client.cookies.get('accenove_demo')
+    headers = {'x-accenova-demo': '1'}
+    token = client.cookies.get('accenova_demo')
     assert client.post('/api/demo/sign-out', headers=headers).status_code == 200
-    client.cookies.set('accenove_demo', token)
+    client.cookies.set('accenova_demo', token)
     assert client.post('/api/demo/session', headers=headers).status_code == 401
 
 
 def test_sign_in_restores_existing_spend_and_cart(client, monkeypatch):
-    headers = {'x-accenove-demo': '1'}
+    headers = {'x-accenova-demo': '1'}
     client.post('/api/demo/session', headers=headers)
     assert client.put('/api/demo/cart', headers=headers, json={'version': 0, 'items': [
         {'product_id': 'GHI-01-001', 'quantity': 1}]}).status_code == 200
@@ -76,7 +76,7 @@ def test_sign_in_restores_existing_spend_and_cart(client, monkeypatch):
 
 
 def test_cart_prices_budget_and_stale_update(client):
-    headers = {'x-accenove-demo': '1'}
+    headers = {'x-accenova-demo': '1'}
     client.post('/api/demo/session', headers=headers)
     body = {'version': 0, 'items': [{'product_id': 'GHI-01-001', 'quantity': 2}]}
     result = client.put('/api/demo/cart', headers=headers, json=body)
@@ -93,7 +93,7 @@ def test_cart_prices_budget_and_stale_update(client):
 
 def test_request_protection_and_invalid_products(client):
     assert client.post('/api/demo/session').status_code == 403
-    headers = {'x-accenove-demo': '1', 'origin': 'https://untrusted.example'}
+    headers = {'x-accenova-demo': '1', 'origin': 'https://untrusted.example'}
     assert client.post('/api/demo/session', headers=headers).status_code == 403
     headers.pop('origin')
     client.post('/api/demo/session', headers=headers)
@@ -104,7 +104,7 @@ def test_request_protection_and_invalid_products(client):
 
 
 def test_concurrent_browser_cart_edits_reject_stale_version(client):
-    headers = {'x-accenove-demo': '1'}
+    headers = {'x-accenova-demo': '1'}
     first = client.post('/api/demo/session', headers=headers).json()
     second_client = TestClient(app, base_url='http://localhost')
     assert second_client.post('/api/demo/sign-in', headers=headers, json={'username': 'reviewer_one',
@@ -148,7 +148,7 @@ def test_password_needs_five_characters(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     monkeypatch.setattr(main, 'CHECKOUT_DB', tmp_path / 'password.sqlite3')
     client = TestClient(main.app, base_url='http://localhost')
-    headers = {'X-Accenove-Demo': '1'}
+    headers = {'X-Accenova-Demo': '1'}
     short = client.post('/api/demo/sign-in', headers=headers,
                         json={'username': 'short_pw', 'password': 'abcd', 'create_account': True})
     assert short.status_code == 422

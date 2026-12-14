@@ -18,18 +18,18 @@ def reason(result):
     return (result.get("events") or [{}])[0].get("reason")
 
 
-@pytest.mark.parametrize("message", ["hi", "Hello there!", "hey accenove", "good morning"])
+@pytest.mark.parametrize("message", ["hi", "Hello there!", "hey accenova", "good morning"])
 def test_greetings_get_a_welcome_with_starter_prompts(message):
     result = turn(message)
     assert reason(result) == "greeting" and result["items"] == []
-    assert "Accenove" in result["message"] and any(c.get("send") for c in result["choices"])
+    assert "Accenova" in result["message"] and any(c.get("send") for c in result["choices"])
 
 
 @pytest.mark.parametrize("message", ["who developed you?", "Who built you", "what can you do", "are you chatgpt?"])
 def test_identity_questions_name_the_team_and_the_security_split(message):
     result = turn(message)
     assert reason(result) == "identity"
-    assert "Team Accenove" in result["message"] and "only you can approve a payment" in result["message"]
+    assert "Team Accenova" in result["message"] and "only you can approve a payment" in result["message"]
 
 
 @pytest.mark.parametrize("message,topic", [("what's the weather in Kolkata", "weather"), ("tell me a joke", "joke"),

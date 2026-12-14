@@ -1,4 +1,4 @@
-# Render Blueprint for a free public demo of Accenove (https://render.com/docs/blueprint-spec).
+# Render Blueprint for a free public demo of Accenova (https://render.com/docs/blueprint-spec).
 # Secrets are never stored here: Render asks for the values marked "sync: false" when the Blueprint is created.
 services:
   - type: web
@@ -20,7 +20,7 @@ services:
         sync: false                # paste in the Render dashboard; never commit it
       - key: OPENAI_MODEL
         sync: false                # for example gpt-5.4-mini
-      - key: ACCENOVE_MANDATE_SECRET
+      - key: ACCENOVA_MANDATE_SECRET
         generateValue: true        # random signing secret created by Render
       - key: AGENT_REQUESTS_PER_HOUR
         value: "60"                # per account

@@ -21,7 +21,7 @@ def test_health_and_missing_credentials(monkeypatch):
     assert client.get("/frontend/css/styles.css").status_code == 200
     assert client.get("/frontend/js/app.js").status_code == 200
     assert client.get("/frontend/js/config.py").status_code == 404
-    assert client.get("/data/Accenove_products_v3.json").status_code == 200
+    assert client.get("/data/Accenova_products_v3.json").status_code == 200
 
 
 def test_health_does_not_expose_server_key(monkeypatch):
@@ -76,7 +76,7 @@ def test_default_session_allows_multiple_intent_reservations(monkeypatch):
         assert client.post("/api/agent/intent", json={"message": "hello"}).status_code == 200
 
 
-VOICE_HEADERS = {"X-Accenove-Demo": "1"}
+VOICE_HEADERS = {"X-Accenova-Demo": "1"}
 
 
 def voice_client(tmp_path, monkeypatch):

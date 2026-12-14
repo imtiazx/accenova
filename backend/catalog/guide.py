@@ -5,7 +5,7 @@ which kinds of product exist, so it can word a request the way the catalog does 
 keyboard" for work, "musical keyboard" only when the customer asks for music) and can say
 plainly when the store has no such thing instead of inventing one.
 
-Everything here is derived from data/Accenove_products_v3.json; nothing is typed in by hand, so
+Everything here is derived from data/Accenova_products_v3.json; nothing is typed in by hand, so
 the map cannot drift from the catalog. scripts/build_catalog_guides.py writes the same facts to
 docs/catalog/ for people.
 """

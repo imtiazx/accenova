@@ -1,8 +1,8 @@
-# Accenove | Project context
+# Accenova | Project context
 Version 1.0 — 9 December 2026
 
 ## Mission and scope
-Accenture x OpenAI Hackathon: Secure Agentic Checkout for fictional GHI Retail. Two beginner developers using approved Enterprise ChatGPT and Codex. Build a convincing Indian e-commerce storefront first, then secure agentic checkout. Accenove is the agent/product name; GHI Retail is the store. Tagline: Intelligent commerce. Trusted autonomy.
+Accenture x OpenAI Hackathon: Secure Agentic Checkout for fictional GHI Retail. Two beginner developers using approved Enterprise ChatGPT and Codex. Build a convincing Indian e-commerce storefront first, then secure agentic checkout. Accenova is the agent/product name; GHI Retail is the store. Tagline: Intelligent commerce. Trusted autonomy.
 
 ## Governing requirements
 The organizer's original guidelines take precedence over this file. Build window 8–11 Dec 2026; submission 11 Dec; judging 14–16 Dec; exact cutoff and presentation format to confirm. At least one active Enterprise license; OpenAI-only AI technology; license holder runs AI steps; no client/confidential data; participant-funded costs; API and Agents SDK optional. Confirm approved tooling, payment simulation and API account policy. Six challenges are listed despite references to seven; seven qualification gates are mentioned but not enumerated.
@@ -11,9 +11,9 @@ Judging weights: business impact 25, OpenAI usage 20, innovation 15, feasibility
 
 ## Sources and status
 - Original organizer DOCX: authoritative rules.
-- Accenove_products_v3.json: runtime catalog, object containing `products` array plus metadata.
-- Accenove_products_v3.xlsx: editable inventory reference; regenerate JSON after changes, do not maintain divergent copies.
-- Axenova.html: earlier conceptual three-panel simulation, not production code or security evidence. Correct name is Accenove.
+- Accenova_products_v3.json: runtime catalog, object containing `products` array plus metadata.
+- Accenova_products_v3.xlsx: editable inventory reference; regenerate JSON after changes, do not maintain divergent copies.
+- Axenova.html: earlier conceptual three-panel simulation, not production code or security evidence. Correct name is Accenova.
 - Current milestone: storefront only. Live AI, secure backend, actual performance and final security tests are not yet established.
 
 ## Catalog contract

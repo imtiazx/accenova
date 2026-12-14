@@ -14,7 +14,7 @@
 
 **backend/main.py.** `POST /api/checkout/request` accepts an optional body `{"channel": "agent" | "manual"}` (`CheckoutStart`, extra fields forbidden). No body means 'agent', so older clients and the attack suite are unchanged.
 
-**backend/services/invoice_pdf.py.** The invoice details column prints "Order type: Manual order" or "Accenove agent order".
+**backend/services/invoice_pdf.py.** The invoice details column prints "Order type: Manual order" or "Accenova agent order".
 
 **frontend/js/checkout.js.** `render(host, {autoStart, channel})` sets the label when a checkout starts. The review card shows a "Manual order" tag; the paid card says where the order is saved. Manual payments do not post a note in the agent chat.
 
@@ -28,7 +28,7 @@
 
 **backend/services/recommendation_service.py.** `gift_recipient(message)` spots a gift for a person (mom, dad, partner, kids, friends). When the model named no products, `plan_turn` searches a short list of catalog gifts for that person; when there are results the reply opens with a warm line. These are broad requests, so the existing rule still shows them as picks to choose from.
 
-**frontend/js/checkout.js.** `SecureCheckout.render(host, {autoStart: true})` asks the server for the priced checkout one tick after rendering (the workspace attaches the panel to the page right after it calls render). Done, Back and Try again send `accenove:checkout-closed`, which returns the workspace to the cart view.
+**frontend/js/checkout.js.** `SecureCheckout.render(host, {autoStart: true})` asks the server for the priced checkout one tick after rendering (the workspace attaches the panel to the page right after it calls render). Done, Back and Try again send `accenova:checkout-closed`, which returns the workspace to the cart view.
 
 **frontend/js/workspace.js.** "Review and check out" goes straight to the checkout stage: the address and the approval card appear together. The price breakdown starts open. The intro moves the prompts into a separate "Try asking" box.
 
@@ -72,7 +72,7 @@
 
 **agent_replies.py (new).** `precheck(message, budget)` runs in the route before the model: another currency, negative, zero, absurd or conflicting amounts, and a brand both wanted and refused get a fixed, friendly question with `choices` (buttons that send a new message). `priced_out(...)` is used by `recommend_session` when matching products exist but none fits: it returns `over_limit_items` with a `calculation` list and buttons, including an optional budget raise the customer must press.
 
-**fx_rates.py (new).** `inr_rate("USD")` reads the European Central Bank reference rate from the Frankfurter service with a short timeout and a one-hour cache; any failure returns None. Turn off with `ACCENOVE_FX_LIVE=0`; tests do this in `tests/conftest.py`.
+**fx_rates.py (new).** `inr_rate("USD")` reads the European Central Bank reference rate from the Frankfurter service with a short timeout and a one-hour cache; any failure returns None. Turn off with `ACCENOVA_FX_LIVE=0`; tests do this in `tests/conftest.py`.
 
 **workspace.js.** `showAgentReply` draws the reference products and buttons; pressing one calls `sendAsCustomer` (and, for a budget button, applies the budget like the preferences dialog). `budgetSteps` adds the budget maths to each list; with auto-add on, `addRecommendations(true)` keeps the list locked instead of archiving it. `withContext` joins a bare amount ("under 9000") to the product words of a rule-answered question.
 
@@ -119,7 +119,7 @@
 - `_block(...)`: rolls back, writes an audit row, raises `CheckoutBlocked(code)`; `backend/main.py:run_secure` turns it into an HTTP error whose `detail` is the reason code.
 - `kpi_snapshot`, `latency_summary`, `all_events`, `recent_events`: read-only queries for the operations page.
 
-Security notes: the signing secret is `ACCENOVE_MANDATE_SECRET` or a random per-process value; it never leaves the server. Tokens, sessions and passwords are stored only as hashes. Tests: `tests/test_attacks.py` (A1 to A15) and `tests/test_ops.py`. Evidence: `python scripts/run_attack_suite.py`.
+Security notes: the signing secret is `ACCENOVA_MANDATE_SECRET` or a random per-process value; it never leaves the server. Tokens, sessions and passwords are stored only as hashes. Tests: `tests/test_attacks.py` (A1 to A15) and `tests/test_ops.py`. Evidence: `python scripts/run_attack_suite.py`.
 
 Frontend: `frontend/js/checkout.js` (`SecureCheckout.render(host)`) draws the review, approval steps and receipt, and `reportAgentLatency` posts browser-measured request-to-review times. `frontend/js/ops.js` polls `/api/ops/*` every 2 seconds.
 
@@ -137,7 +137,7 @@ An API is a set of interfaces for software to exchange information; an endpoint 
 
 `backend/main.py` defines the application and its routes. `health` reports that the process is running; it does not test OpenAI. `chat` validates a short message, creates a random session cookie, counts requests, sends the message through the OpenAI SDK and returns the response plus actual reported usage. `async` lets the server wait for network operations without blocking other requests. The lock prevents overlapping requests from bypassing a session's counters. `index` serves `frontend/index.html`; `frontend_file` accepts a folder and filename and serves only the four listed CSS and JavaScript files; `catalog` serves the catalog JSON. This allowlist prevents arbitrary file access through that route. The chat is stateless between messages and is not connected to the preview UI. Read the architecture limitations before using it.
 
-`frontend/index.html` links to the styles in `frontend/css/` and scripts in `frontend/js/`. `frontend/js/app.js` requests the synthetic catalog from `/data/Accenove_products_v3.json`, shared by both server options. The storefront is still a local preview and browser data is not trusted for payment. Check the scripts with `node --check frontend/js/app.js` and `node --check frontend/js/workspace.js`; test the page in a browser after starting a server from the project root.
+`frontend/index.html` links to the styles in `frontend/css/` and scripts in `frontend/js/`. `frontend/js/app.js` requests the synthetic catalog from `/data/Accenova_products_v3.json`, shared by both server options. The storefront is still a local preview and browser data is not trusted for payment. Check the scripts with `node --check frontend/js/app.js` and `node --check frontend/js/workspace.js`; test the page in a browser after starting a server from the project root.
 
 `tests/test_api.py` replaces the OpenAI client with a fake, so the test exercises routing, accounting and separate browser sessions without spending API credits. Run `python -m pytest` after installing the pinned dependencies. The draft has not yet been executed on this machine.
 
@@ -205,7 +205,7 @@ When no combination fits the requested limit, the recommendation service can ret
 
 
 
-## Accenove Lab (12 Dec 2026)
+## Accenova Lab (12 Dec 2026)
 
 **What it is.** A page at `/lab` where anyone can launch the security attacks from `docs/security/SECURITY_KPI_SPEC.md` against the running checkout and watch the result. It proves the rule "the agent proposes, the backend authorises" with evidence instead of claims.
 
@@ -218,7 +218,7 @@ When no combination fits the requested limit, the recommendation service can ret
 
 **Routes in `backend/main.py`** (all behind `checkout_guard`, so local only with the demo header): `GET /api/lab/scenarios`, `POST /api/lab/run/{id}`, `GET /api/lab/feed?after=<id>`, and `GET /lab`. Sign-in refuses `lab_` names. `PUT /api/demo/cart` now records `cart_update` evidence.
 
-**Frontend: `frontend/lab.html`, `frontend/css/lab.css`, `frontend/js/lab.js`.** `poll()` fetches the feed once a second (slower when the tab is hidden, backs off on errors) and redraws from it. `gateOf(row)` maps each evidence row to one of eight gates; payment-time refusals are split by what failed (signature and mandate codes to Mandate, token codes to Token, the rest to Payment gate). Only rows that really arrived are animated. Charts are hand-written SVG, no libraries. The split view loads `/shop?accenove=compact|expanded` in an iframe laid out at desktop width and scaled to fit, so the store's own two-window compact layout stays intact.
+**Frontend: `frontend/lab.html`, `frontend/css/lab.css`, `frontend/js/lab.js`.** `poll()` fetches the feed once a second (slower when the tab is hidden, backs off on errors) and redraws from it. `gateOf(row)` maps each evidence row to one of eight gates; payment-time refusals are split by what failed (signature and mandate codes to Mandate, token codes to Token, the rest to Payment gate). Only rows that really arrived are animated. Charts are hand-written SVG, no libraries. The split view loads `/shop?accenova=compact|expanded` in an iframe laid out at desktop width and scaled to fit, so the store's own two-window compact layout stays intact.
 
 **Security notes.** Lab accounts are separate customers with their own wallets. Feed rows contain no tokens or signatures (a test checks this). The Lab cannot weaken any check: it only sends ordinary requests.
 
@@ -226,13 +226,13 @@ When no combination fits the requested limit, the recommendation service can ret
 
 ## Compact mode and theme control (12 Dec 2026)
 
-- `frontend/js/workspace.js` (end of file): `syncCompactLayout()` toggles `ws-compact` on the page, `renderCartDock()` draws the cart summary and checkout button above the chat box. `frontend/css/premium.css` turns the page and Accenove into two side-by-side windows above 1000 px wide.
+- `frontend/js/workspace.js` (end of file): `syncCompactLayout()` toggles `ws-compact` on the page, `renderCartDock()` draws the cart summary and checkout button above the chat box. `frontend/css/premium.css` turns the page and Accenova into two side-by-side windows above 1000 px wide.
 - `frontend/js/theme.js`: `GHITheme.mount(el)` renders the light, dark and "match my device" control; pages only include `<div data-theme-control>`. It stores the choice in `localStorage` (`ghi-theme`) and listens for changes from other tabs and frames.
 
 
 ## Lab round 2 (12 Dec 2026)
 
-**Who the Lab runs as.** `attack_lab.run_scenario(app, db_path, id, token)` uses the caller's own session cookie. `_save_customer` keeps the cart lines and budget, `_prepare_budget` raises the budget to `LAB_MIN_BUDGET` (₹25,000) if lower, and `_restore_customer` puts both back in `finally`. Requests carry `x-accenove-lab-key: RUN_KEY`, a random value made when the server starts; `checkout_request` compares it with `is_lab_request` (constant-time) and only then stores channel `lab`. The customer-facing schema still accepts only `agent` or `manual`.
+**Who the Lab runs as.** `attack_lab.run_scenario(app, db_path, id, token)` uses the caller's own session cookie. `_save_customer` keeps the cart lines and budget, `_prepare_budget` raises the budget to `LAB_MIN_BUDGET` (₹25,000) if lower, and `_restore_customer` puts both back in `finally`. Requests carry `x-accenova-lab-key: RUN_KEY`, a random value made when the server starts; `checkout_request` compares it with `is_lab_request` (constant-time) and only then stores channel `lab`. The customer-facing schema still accepts only `agent` or `manual`.
 
 **Test orders and refunds.** `security.reimburse_test_orders(db, session)` runs inside `BEGIN IMMEDIATE`: it sums the customer's lab payments with no `reimbursed_at`, stamps them, adds the total to the balance, lowers `spent`, and writes one audit row. A second press refunds nothing. Route: `POST /api/demo/orders/reimburse-tests`. Frontend: `pages.js` `loadOrders` (tabs via `?tab=test`).
 
@@ -242,7 +242,7 @@ When no combination fits the requested limit, the recommendation service can ret
 
 **Read model.** `GET /api/lab/feed?after&scope&since`: `scope=all` for everyone, `mine` for the signed-in customer, `session` for the customer since `since`. It returns the scoped KPIs plus all-time KPIs, gate counts, payment points, latency samples and a 24-hour `trend`. `GET /api/lab/replay/{code}` returns the ordered evidence of one checkout id or lab run code that belongs to the caller (404 otherwise); for a lab run it keeps only the caller's rows and the synthetic intruder's.
 
-**Frontend (`lab.js`).** `queueJourney` turns each new batch of rows into one comet path through the checkpoints; `bump` adds the +1 when the comet arrives and `reconcileCounts` snaps to the server totals once the queue is empty. `stepHtml` draws the attacker console (`HOT` lists the tampered fields to highlight). The replay room (`buildRoom`, `drawCat`, `stepReplay`) is plain SVG with no libraries. A `BroadcastChannel('accenove-lab')` sends start, chat and end messages; `workspace.js` shows them in the chat with a "Lab attack" badge and reloads the cart.
+**Frontend (`lab.js`).** `queueJourney` turns each new batch of rows into one comet path through the checkpoints; `bump` adds the +1 when the comet arrives and `reconcileCounts` snaps to the server totals once the queue is empty. `stepHtml` draws the attacker console (`HOT` lists the tampered fields to highlight). The replay room (`buildRoom`, `drawCat`, `stepReplay`) is plain SVG with no libraries. A `BroadcastChannel('accenova-lab')` sends start, chat and end messages; `workspace.js` shows them in the chat with a "Lab attack" badge and reloads the cart.
 
 **Security notes.** Nothing in the Lab can approve a payment for the customer except the scripted customer-approval step that the scenario performs on the customer's own session, which is the same API the customer uses. The chat bubbles are display only. Tests: `tests/test_attack_lab.py` (30 tests, including restore, refunds, forged lab labels, scoped feed and owner-only replay).
 
@@ -313,5 +313,5 @@ When no combination fits the requested limit, the recommendation service can ret
 
 ## Public deployment (13 Dec 2026)
 - **render.yaml**: the Render Blueprint (see docs/DEPLOY.md for the steps and limits).
-- **backend/main.py**: `public_hosts()` reads `ACCENOVE_PUBLIC_HOST` and Render's `RENDER_EXTERNAL_HOSTNAME`; `host_guard` replaces the two copies of the local-only check (a local request must still come from this computer; on the public host the platform's proxy is the client, so the host name is checked); `secure_cookies()` adds the Secure flag there. `agent_usage_guard` caps AI requests per account per hour and per server per day, in memory.
+- **backend/main.py**: `public_hosts()` reads `ACCENOVA_PUBLIC_HOST` and Render's `RENDER_EXTERNAL_HOSTNAME`; `host_guard` replaces the two copies of the local-only check (a local request must still come from this computer; on the public host the platform's proxy is the client, so the host name is checked); `secure_cookies()` adds the Secure flag there. `agent_usage_guard` caps AI requests per account per hour and per server per day, in memory.
 - Security note: the public host relies on Render terminating HTTPS and forwarding the original host and scheme (`--proxy-headers`, `FORWARDED_ALLOW_IPS=*`, safe there because only Render's proxy can reach the service).

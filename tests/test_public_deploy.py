@@ -3,13 +3,13 @@ from fastapi.testclient import TestClient
 
 from backend import main
 
-HEADERS = {'x-accenove-demo': '1'}
+HEADERS = {'x-accenova-demo': '1'}
 ACCOUNT = {'username': 'judge_one', 'password': 'synthetic-pass', 'create_account': True}
 
 
 def client_for(monkeypatch, tmp_path, base_url, public=''):
     monkeypatch.setattr(main, 'CHECKOUT_DB', tmp_path / 'public.sqlite3')
-    monkeypatch.setenv('ACCENOVE_PUBLIC_HOST', public)
+    monkeypatch.setenv('ACCENOVA_PUBLIC_HOST', public)
     monkeypatch.delenv('RENDER_EXTERNAL_HOSTNAME', raising=False)
     return TestClient(main.app, base_url=base_url)
 

@@ -253,7 +253,7 @@ def test_rec173_duplicate_ids_fail_closed(tmp_path):
 
 # ------------------------------------------------------------------ route: malformed output, failures, input isolation
 
-HEADERS = {"x-accenove-demo": "1"}
+HEADERS = {"x-accenova-demo": "1"}
 
 
 @pytest.fixture

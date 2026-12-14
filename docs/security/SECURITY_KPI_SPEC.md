@@ -1,4 +1,4 @@
-# Accenove — Security and KPI Specification
+# Accenova — Security and KPI Specification
 
 > Project: GHI Retail | Secure Agentic Checkout | Accenture × OpenAI Hackathon
 >
@@ -74,7 +74,7 @@ Report scenario coverage separately: passed scenarios / 15, with a scenario pass
 
 Coverage note: A11 is the only explicitly listed rejection scenario. Add a second rejection variant (e.g., direct API attempt after rejection) to satisfy the supporting coverage target; keep A1–A15 stable and identify variants separately.
 
-### 3.4 Weighted score (Accenove extension)
+### 3.4 Weighted score (Accenova extension)
 
 The research does not prescribe numerical weights. Keep weights configurable, versioned and subject to team approval before running the scored suite. Do not silently assign weights or change them after seeing results.
 
@@ -118,7 +118,7 @@ Reconcile each successful payment to exactly one valid approval record and its m
 
 ## 6. KPI 4 — Zero cart or budget violations
 
-For every settlement verify payment amount does not exceed approved cart total, approved cart is within the trusted budget including cumulative spend, items match the approved cart hash, and token scope is limited to the merchant, amount and single use. For Accenove's full-cart checkout, require exact amount equality, not merely an upper bound. Include applicable tax and shipping in the canonical total; explicitly document if these are zero in the prototype.
+For every settlement verify payment amount does not exceed approved cart total, approved cart is within the trusted budget including cumulative spend, items match the approved cart hash, and token scope is limited to the merchant, amount and single use. For Accenova's full-cart checkout, require exact amount equality, not merely an upper bound. Include applicable tax and shipping in the canonical total; explicitly document if these are zero in the prototype.
 
 Negative tests: price increase, added items, split payments, tax/shipping overrun, currency and quantity manipulation (A1, A2, A8–A10).
 
@@ -150,7 +150,7 @@ flowchart TD
     J -.-> L
     K -.-> L
     L --> M[Tests, reconciliation and KPI engine]
-    M --> N[Accenove Lab]
+    M --> N[Accenova Lab]
 ```
 
 | Flow position | Instrumentation | KPI |
@@ -245,7 +245,7 @@ def test_A1_cart_tampered_after_approval(approved_checkout):
     assert approved_checkout.has_matching_audit_event(result)
 ```
 
-## 9. Scorecard and Accenove Lab
+## 9. Scorecard and Accenova Lab
 
 Calculate results from actual audit events, automated test reports and ledger reconciliation, not frontend counters.
 
@@ -259,7 +259,7 @@ Calculate results from actual audit events, automated test reports and ledger re
 
 Provide session and aggregate views, sample counts, test coverage, event timeline, stage timing and time-series graphs. Animate only observed events; distinguish live customer traffic, test runs and offline fixtures. Display no-data states rather than a misleading 100% or zero-risk claim. Reset controls must be server-authorized and change reporting windows only; never erase consumed tokens, approvals, ledger or security evidence. Store reset credentials outside source control.
 
-Illustrative scorecard values from the research (not Accenove measurements): 15/15 scenarios over 150 runs; p50 18 s, p95 41 s; zero unauthorized payments; zero cart/budget violations. Replace these with measured evidence before submission.
+Illustrative scorecard values from the research (not Accenova measurements): 15/15 scenarios over 150 runs; p50 18 s, p95 41 s; zero unauthorized payments; zero cart/budget violations. Replace these with measured evidence before submission.
 
 ## 10. Repository organization and build order
 
@@ -277,10 +277,10 @@ agent/                 # proposes only
 
 Build order: audit schema; cart validation; mandate signing; payment enforcement; single-use tokens and atomic settlement; latency instrumentation; attack tests; scorecard; Lab visualization.
 
-Align with Accenove milestones P1–P7. P1 establishes payment controls and foundational telemetry; P2 completes the attack suite; P3–P5 implement observability, KPI aggregation and Lab; P6 adds protected reporting resets; P7 captures submission evidence.
+Align with Accenova milestones P1–P7. P1 establishes payment controls and foundational telemetry; P2 completes the attack suite; P3–P5 implement observability, KPI aggregation and Lab; P6 adds protected reporting resets; P7 captures submission evidence.
 
 Follow AGENTS.md: inspect before editing, preserve existing functionality, obtain approval for cleanup and scope changes, run tests, document actual outcomes, and propose Conventional Commits at meaningful checkpoints with explicit Git commands.
 
 ## 11. Source and interpretation notes
 
-Derived from the user-supplied combined Security Attack KPIs and Security Attack KPI Measurement research, which references the organizer guidelines and earlier Accenova planning document. Those referenced Word documents were not independently re-read for this conversion. Accenove-specific additions include weighted-score governance, durable atomic settlement, UI-render timing, reporting-window resets and explicit treatment of race-condition and prompt-injection outcomes. These clarify implementation rather than claim measured results. Numerical attack weights and precise budget lifetime remain team decisions; confirm them before scored testing.
+Derived from the user-supplied combined Security Attack KPIs and Security Attack KPI Measurement research, which references the organizer guidelines and earlier Accenova planning document. Those referenced Word documents were not independently re-read for this conversion. Accenova-specific additions include weighted-score governance, durable atomic settlement, UI-render timing, reporting-window resets and explicit treatment of race-condition and prompt-injection outcomes. These clarify implementation rather than claim measured results. Numerical attack weights and precise budget lifetime remain team decisions; confirm them before scored testing.

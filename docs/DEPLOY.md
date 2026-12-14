@@ -1,6 +1,6 @@
-# Deploying Accenove for judges (free, on Render)
+# Deploying Accenova for judges (free, on Render)
 
-This puts the whole app (store, Accenove chat with text, voice and photo, Lab, orders) on a public HTTPS address such as
+This puts the whole app (store, Accenova chat with text, voice and photo, Lab, orders) on a public HTTPS address such as
 `https://accenova.onrender.com`. Judges open it, sign in with any name and password, and test with their own account.
 Payments stay simulated INR.
 
@@ -23,7 +23,7 @@ Payments stay simulated INR.
 ## What is protected
 - The OpenAI key and model are set only in Render's dashboard (environment variables). They are not in git, not sent to
   the browser, and `render.yaml` holds no secret.
-- The app accepts requests only for its own host name (`RENDER_EXTERNAL_HOSTNAME`, set by Render, or `ACCENOVE_PUBLIC_HOST`),
+- The app accepts requests only for its own host name (`RENDER_EXTERNAL_HOSTNAME`, set by Render, or `ACCENOVA_PUBLIC_HOST`),
   with the same custom header and same-origin checks as before. Cookies are HTTPS-only there.
 - AI requests are capped: 60 per account per hour and 2,000 per day for the whole server (`AGENT_REQUESTS_PER_HOUR`,
   `AGENT_REQUESTS_PER_DAY`). Also set a monthly spend limit on the OpenAI project (step 7).
@@ -47,7 +47,7 @@ Payments stay simulated INR.
 6. **Keep it awake** (optional but recommended before judging): create a free monitor at https://uptimerobot.com,
    type HTTP(s), URL `https://<your address>/api/health`, every 5 minutes.
 7. **Cap spending** in the OpenAI dashboard: give this key its own project with a monthly budget.
-8. **Smoke test** on the live address: sign in, ask Accenove for earbuds, send one photo from `images/test_images`,
+8. **Smoke test** on the live address: sign in, ask Accenova for earbuds, send one photo from `images/test_images`,
    approve a payment, run "Run all" in the Lab, open Orders. Then share the address with the judges.
 
 ## Updating the live site

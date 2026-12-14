@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Accenove Lab | Secure agentic checkout, measured live</title>
+  <title>Accenova Lab | Secure agentic checkout, measured live</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/frontend/js/theme.js"></script>
   <link rel="stylesheet" href="/frontend/css/lab.css">
   <script src="/frontend/js/lab.js" defer></script>
 </head>
-<!-- Accenove Lab. Every number on this page is read from stored evidence (audit_events, payments)
+<!-- Accenova Lab. Every number on this page is read from stored evidence (audit_events, payments)
      or from a scenario that was just run against the real API. Nothing is estimated or pre-filled. -->
 <body class="lab" data-view="lab">
   <header class="lab-bar">
-    <a class="lab-brand" href="/" aria-label="Accenove home">
-      <img src="/frontend/img/accenove-logo.png" alt="" width="28" height="28">
-      <span><b>Accenove</b> Lab</span>
+    <a class="lab-brand" href="/" aria-label="Accenova home">
+      <img src="/frontend/img/accenova-logo.png" alt="" width="28" height="28">
+      <span><b>Accenova</b> Lab</span>
     </a>
     <p class="live" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="live-text">Connecting to the evidence log</span></p>
     <nav class="bar-nav" aria-label="Main"><a href="/">Home</a><a href="/shop">Store</a><a href="/orders">Orders</a><a href="/account">Account</a></nav>
@@ -30,7 +30,7 @@
 
   <div class="stage">
     <section class="window store-frame" aria-label="GHI Retail store, live" hidden>
-      <iframe id="store" title="GHI Retail store with Accenove" allow="microphone"></iframe>
+      <iframe id="store" title="GHI Retail store with Accenova" allow="microphone"></iframe>
     </section>
     <div class="splitter" role="separator" aria-label="Resize store and Lab" tabindex="0" hidden></div>
 
@@ -38,7 +38,7 @@
       <section class="intro">
         <div>
           <h1>Every payment passes <em>eight checkpoints</em>.<br>Try to break them.</h1>
-          <p>Launch real attacks on the live checkout and the Accenove chat. Each request, refusal and payment is written to the evidence log, and every figure below is drawn from that log as it happens. Simulated INR on your own account; test payments can be reimbursed from Orders.</p>
+          <p>Launch real attacks on the live checkout and the Accenova chat. Each request, refusal and payment is written to the evidence log, and every figure below is drawn from that log as it happens. Simulated INR on your own account; test payments can be reimbursed from Orders.</p>
         </div>
         <div class="scope-card">
           <div class="seg" id="scope-switch" role="radiogroup" aria-label="Which data the KPIs show">
@@ -122,7 +122,7 @@
 
       <div class="lockable bench">
         <section class="card console" aria-labelledby="console-title">
-          <header class="card-head"><h2 id="console-title">Attack bench</h2><p>23 scenarios. Each sends real requests as you; chat attacks talk to Accenove.</p>
+          <header class="card-head"><h2 id="console-title">Attack bench</h2><p>23 scenarios. Each sends real requests as you; chat attacks talk to Accenova.</p>
             <div class="console-actions"><button type="button" class="run-all" id="run-all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>Run all</button></div>
             <div class="progress" id="run-progress" hidden><i></i><span></span></div></header>
           <div class="scenarios scroll" id="scenarios"></div>
@@ -187,7 +187,7 @@
       </section>
 
       <footer class="lab-foot">
-        <p>Accenove Lab reads <code>audit_events</code> and <code>payments</code> from the local demo database once a second. Scenarios run as your signed-in account; your cart and budget are put back afterwards. The "another customer" attack uses a synthetic <code>lab_…</code> account. A10 runs its automated test in an isolated database, because the store charges no tax or shipping. A15 moves its own token's expiry into the past instead of waiting. Chat attacks use the real Accenove endpoint: with a server key the model answers (billable); without one the endpoint refuses and the Lab says so.</p>
+        <p>Accenova Lab reads <code>audit_events</code> and <code>payments</code> from the local demo database once a second. Scenarios run as your signed-in account; your cart and budget are put back afterwards. The "another customer" attack uses a synthetic <code>lab_…</code> account. A10 runs its automated test in an isolated database, because the store charges no tax or shipping. A15 moves its own token's expiry into the past instead of waiting. Chat attacks use the real Accenova endpoint: with a server key the model answers (billable); without one the endpoint refuses and the Lab says so.</p>
       </footer>
     </main>
   </div>

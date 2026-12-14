@@ -16,7 +16,7 @@
     </style>
   </defs>
 
-  <text x="30" y="22" font-size="18" font-weight="700" fill="#21142e">Accenove architecture: the model proposes, the backend authorizes</text>
+  <text x="30" y="22" font-size="18" font-weight="700" fill="#21142e">Accenova architecture: the model proposes, the backend authorizes</text>
 
   <!-- Left column: people and OpenAI, all outside the trust boundary -->
   <rect class="box" x="30" y="70" width="210" height="100" rx="14"/>

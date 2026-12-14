@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-os.environ["ACCENOVE_DB_PATH"] = str(Path(tempfile.mkdtemp()) / "turns.sqlite3")
+os.environ["ACCENOVA_DB_PATH"] = str(Path(tempfile.mkdtemp()) / "turns.sqlite3")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -41,9 +41,9 @@ def main():
     matches = 0
     for expected, follow_up in CASES:
         client = TestClient(app, base_url="http://localhost")
-        client.post("/api/demo/sign-in", headers={"x-accenove-demo": "1"},
+        client.post("/api/demo/sign-in", headers={"x-accenova-demo": "1"},
                     json={"username": "turn_eval", "password": "synthetic-test-password", "create_account": True})
-        client.headers["x-accenove-demo"] = "1"
+        client.headers["x-accenova-demo"] = "1"
         first = client.post("/api/agent/recommend", json={"message": "a keyboard and mouse for work", "budget_inr": 10000}).json()
         shown = [i["product_id"] for i in first.get("items", []) + first.get("alternatives", [])]
         reply = client.post("/api/agent/recommend", json={"message": follow_up, "budget_inr": 10000, "shown": shown}).json()

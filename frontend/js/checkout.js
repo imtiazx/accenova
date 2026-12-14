@@ -54,7 +54,7 @@ const SecureCheckout = (() => {
         payment_token: grant.payment_token, mandate: grant.mandate, signature: grant.signature,
         merchant_id: grant.mandate.merchant_id, amount_paise: grant.mandate.amount_paise});
       set({stage: 'paid', checkout, receipt, steps: [...state.steps, 'Token consumed, wallet debited, receipt written']});
-      document.dispatchEvent(new CustomEvent('accenove:paid', {detail: {...receipt, channel}}));
+      document.dispatchEvent(new CustomEvent('accenova:paid', {detail: {...receipt, channel}}));
       await loadDemoCart();                       // server cleared the cart and updated the wallet
     } catch (error) { set({stage: 'error', code: error.code || error.message}); }
   }
@@ -108,7 +108,7 @@ const SecureCheckout = (() => {
           <ol class="sc-steps">${state.steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol>
           <p><strong>${paise(state.receipt.amount_paise)}</strong> paid. Receipt ${escapeHTML(state.receipt.payment_id)}.
              Wallet balance ${paise(state.receipt.balance_paise)}.</p>
-          <p class="fine">Saved in Orders as ${channel === 'manual' ? 'a manual order' : 'an Accenove agent order'}, with its invoice.</p>
+          <p class="fine">Saved in Orders as ${channel === 'manual' ? 'a manual order' : 'an Accenova agent order'}, with its invoice.</p>
           <div class="sc-actions">
             <a class="button primary" href="/api/demo/orders/${encodeURIComponent(state.receipt.payment_id)}/invoice.pdf" target="_blank" rel="noopener">View invoice (PDF)</a>
             <button type="button" class="button secondary" data-sc="reset">Done</button>
@@ -142,7 +142,7 @@ const SecureCheckout = (() => {
     if (action === 'start') start();
     if (action === 'approve' && state.stage === 'review') approve();
     if (action === 'reject' && state.stage === 'review') reject();
-    if (action === 'reset') { set({stage: 'idle'}); document.dispatchEvent(new CustomEvent('accenove:checkout-closed')); }
+    if (action === 'reset') { set({stage: 'idle'}); document.dispatchEvent(new CustomEvent('accenova:checkout-closed')); }
   });
 
   return {
@@ -164,7 +164,7 @@ function reportAgentLatency(elapsedMs, status, backendMs) {
 
 // The workspace re-renders its review panel when the cart empties after payment,
 // so also leave the receipt in the conversation where the customer can still see it.
-document.addEventListener('accenove:paid', event => {
+document.addEventListener('accenova:paid', event => {
   const messages = document.getElementById('ws-messages');
   if (!messages || event.detail.channel === 'manual') return;   // manual orders stay in the cart drawer
   const note = document.createElement('div');

@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-CATALOG_PATH = Path(__file__).resolve().parents[2] / "data" / "Accenove_products_v3.json"
+CATALOG_PATH = Path(__file__).resolve().parents[2] / "data" / "Accenova_products_v3.json"
 
 
 def load_catalog(path=CATALOG_PATH):

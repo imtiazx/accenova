@@ -36,8 +36,8 @@ from contextlib import closing
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI()
 sessions: dict[str, dict] = {}
-# ACCENOVE_DB_PATH lets a rehearsal or test run use its own database instead of the demo one.
-CHECKOUT_DB = Path(os.environ.get('ACCENOVE_DB_PATH') or ROOT / 'accenove-demo.sqlite3')
+# ACCENOVA_DB_PATH lets a rehearsal or test run use its own database instead of the demo one.
+CHECKOUT_DB = Path(os.environ.get('ACCENOVA_DB_PATH') or ROOT / 'accenova-demo.sqlite3')
 
 
 class ChatRequest(BaseModel):
@@ -101,9 +101,9 @@ LOCAL_HOSTS = {'localhost', '127.0.0.1'}
 
 
 def public_hosts() -> set[str]:
-    """Host names of an approved public deployment (ACCENOVE_PUBLIC_HOST, comma separated). Empty means local only."""
+    """Host names of an approved public deployment (ACCENOVA_PUBLIC_HOST, comma separated). Empty means local only."""
     # Render sets RENDER_EXTERNAL_HOSTNAME (for example accenova.onrender.com) on its own services.
-    names = os.environ.get('ACCENOVE_PUBLIC_HOST', '') + ',' + os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
+    names = os.environ.get('ACCENOVA_PUBLIC_HOST', '') + ',' + os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
     return {h.strip().lower() for h in names.split(',') if h.strip()}
 
 
@@ -126,7 +126,7 @@ def secure_cookies() -> bool:
 
 def checkout_guard(request: Request):
     """Allow only same-origin demo requests with an explicit custom header, from this computer or the approved host."""
-    if request.headers.get('x-accenove-demo') != '1':
+    if request.headers.get('x-accenova-demo') != '1':
         raise HTTPException(403, 'Local demo request required')
     host_guard(request)
     origin = request.headers.get('origin')
@@ -135,10 +135,10 @@ def checkout_guard(request: Request):
 
 
 @app.post('/api/demo/session')
-def demo_session(request: Request, response: Response, accenove_demo: str | None = Cookie(default=None)):
+def demo_session(request: Request, response: Response, accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
     with closing(foundation.connect(CHECKOUT_DB)) as db:
-        row = foundation.customer(db, accenove_demo)
+        row = foundation.customer(db, accenova_demo)
         if not row:
             raise HTTPException(401, 'Reviewer sign-in required')
         try:
@@ -162,12 +162,12 @@ class DeliveryRequest(BaseModel):
 
 
 @app.put('/api/demo/delivery')
-def demo_delivery(body: DeliveryRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def demo_delivery(body: DeliveryRequest, request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Save the signed-in account's delivery name and address (shown at checkout and on invoices)."""
     checkout_guard(request)
     with closing(foundation.connect(CHECKOUT_DB)) as db:
         try:
-            return foundation.set_delivery(db, accenove_demo, body.name, body.address)
+            return foundation.set_delivery(db, accenova_demo, body.name, body.address)
         except foundation.CartError as error:
             status = 401 if str(error) == 'Demo session required' else 422
             raise HTTPException(status, str(error)) from None
@@ -179,23 +179,23 @@ class PreferencesRequest(BaseModel):
 
 
 @app.put('/api/demo/preferences')
-def demo_preferences(body: PreferencesRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def demo_preferences(body: PreferencesRequest, request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Remember the auto-add choice for this account. It only decides whether picks that already
     passed every server check go straight into the cart; checkout still needs the customer's approval."""
     checkout_guard(request)
     with closing(foundation.connect(CHECKOUT_DB)) as db:
         try:
-            foundation.set_auto_add(db, accenove_demo, body.auto_add)
+            foundation.set_auto_add(db, accenova_demo, body.auto_add)
         except foundation.CartError:
             raise HTTPException(401, 'Demo session required') from None
     return {'auto_add': body.auto_add}
 
 
 @app.post('/api/demo/sign-in')
-def demo_sign_in(body: ReviewerRequest, request: Request, response: Response, accenove_demo: str | None = Cookie(default=None)):
+def demo_sign_in(body: ReviewerRequest, request: Request, response: Response, accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
     with closing(foundation.connect(CHECKOUT_DB)) as db:
-        # "lab_" names belong to the Accenove Lab's synthetic accounts; people cannot take or use them.
+        # "lab_" names belong to the Accenova Lab's synthetic accounts; people cannot take or use them.
         if body.username.strip().lower().startswith(attack_lab.LAB_PREFIX):
             raise HTTPException(401, 'Unable to sign in or create reviewer')
         if not foundation.reserve_reviewer_attempt(db):
@@ -204,57 +204,57 @@ def demo_sign_in(body: ReviewerRequest, request: Request, response: Response, ac
             token = foundation.reviewer_login(db, body.username, body.password, body.create_account)
         except (foundation.CartError, foundation.sqlite3.IntegrityError):
             raise HTTPException(401, 'Unable to sign in or create reviewer') from None
-        if accenove_demo:
+        if accenova_demo:
             with db:
-                db.execute('DELETE FROM reviewer_sessions WHERE digest = ?', (foundation.session_digest(accenove_demo),))
-    response.set_cookie('accenove_demo', token, httponly=True, samesite='strict', max_age=28800, secure=secure_cookies())
+                db.execute('DELETE FROM reviewer_sessions WHERE digest = ?', (foundation.session_digest(accenova_demo),))
+    response.set_cookie('accenova_demo', token, httponly=True, samesite='strict', max_age=28800, secure=secure_cookies())
     return {'signed_in': True}
 
 
 @app.post('/api/demo/sign-out')
-def demo_sign_out(request: Request, response: Response, accenove_demo: str | None = Cookie(default=None)):
+def demo_sign_out(request: Request, response: Response, accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
     with closing(foundation.connect(CHECKOUT_DB)) as db:
         with db:
-            if accenove_demo:
-                db.execute('DELETE FROM reviewer_sessions WHERE digest = ?', (foundation.session_digest(accenove_demo),))
-    response.delete_cookie('accenove_demo')
+            if accenova_demo:
+                db.execute('DELETE FROM reviewer_sessions WHERE digest = ?', (foundation.session_digest(accenova_demo),))
+    response.delete_cookie('accenova_demo')
     return {'signed_out': True}
 
 
 @app.put('/api/demo/cart')
-def demo_cart(body: CanonicalCartRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def demo_cart(body: CanonicalCartRequest, request: Request, accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
     with closing(foundation.connect(CHECKOUT_DB)) as db:
-        if not foundation.customer(db, accenove_demo):
+        if not foundation.customer(db, accenova_demo):
             raise HTTPException(401, 'Demo session required')
         try:
-            saved = foundation.replace_cart(db, accenove_demo, [line.model_dump() for line in body.items], body.version)
+            saved = foundation.replace_cart(db, accenova_demo, [line.model_dump() for line in body.items], body.version)
         except foundation.CartError as error:
             if str(error) == 'EXCEEDS_BUDGET':
                 # A cart above the per-order budget is a refused spending attempt: keep evidence of it.
                 with closing(security.connect(CHECKOUT_DB)) as audit_db, audit_db:
                     security.audit(audit_db, 'cart_update', 'blocked', 'EXCEEDS_BUDGET',
-                                   foundation.customer(audit_db, accenove_demo)['id'])
+                                   foundation.customer(audit_db, accenova_demo)['id'])
             raise HTTPException(409, str(error)) from None
         # Evidence for the Lab's cart gate: the server re-priced the cart from the catalog and it fits the budget.
         with closing(security.connect(CHECKOUT_DB)) as audit_db, audit_db:
             security.audit(audit_db, 'cart_update', 'allowed', 'CART_PRICED_BY_SERVER',
-                           foundation.customer(audit_db, accenove_demo)['id'], lines=len(body.items))
+                           foundation.customer(audit_db, accenova_demo)['id'], lines=len(body.items))
         return saved
 
 
 @app.put('/api/demo/budget')
-def demo_budget(body: ConfirmBudgetRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def demo_budget(body: ConfirmBudgetRequest, request: Request, accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
     with closing(foundation.connect(CHECKOUT_DB)) as db:
-        if not foundation.customer(db, accenove_demo):
+        if not foundation.customer(db, accenova_demo):
             raise HTTPException(401, 'Demo session required')
         try:
-            foundation.set_budget(db, accenove_demo, body.budget_paise)
+            foundation.set_budget(db, accenova_demo, body.budget_paise)
         except foundation.CartError as error:
             raise HTTPException(409, str(error)) from None
-        return {'budget_paise': body.budget_paise, 'cart_version': foundation.customer(db, accenove_demo)['cart_version']}
+        return {'budget_paise': body.budget_paise, 'cart_version': foundation.customer(db, accenova_demo)['cart_version']}
 
 
 class ApprovalRequest(BaseModel):
@@ -291,32 +291,32 @@ class CheckoutStart(BaseModel):
 
 @app.post('/api/checkout/request')
 def checkout_request(request: Request, body: CheckoutStart | None = None,
-                     accenove_demo: str | None = Cookie(default=None)):
+                     accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
     channel = body.channel if body else 'agent'
     # Lab test orders are labelled only when the request carries the lab runner's in-memory key,
     # which never leaves this process. Customers cannot mark a real order as a refundable test.
-    if attack_lab.is_lab_request(request.headers.get('x-accenove-lab-key')):
+    if attack_lab.is_lab_request(request.headers.get('x-accenova-lab-key')):
         channel = 'lab'
-    return run_secure(lambda db: security.create_checkout(db, accenove_demo, channel))
+    return run_secure(lambda db: security.create_checkout(db, accenova_demo, channel))
 
 
 @app.post('/api/checkout/{checkout_id}/approve')
-def checkout_approve(checkout_id: str, body: ApprovalRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def checkout_approve(checkout_id: str, body: ApprovalRequest, request: Request, accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
-    return run_secure(lambda db: security.approve(db, accenove_demo, checkout_id, body.cart_hash, body.amount_paise))
+    return run_secure(lambda db: security.approve(db, accenova_demo, checkout_id, body.cart_hash, body.amount_paise))
 
 
 @app.post('/api/checkout/{checkout_id}/reject')
-def checkout_reject(checkout_id: str, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def checkout_reject(checkout_id: str, request: Request, accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
-    return run_secure(lambda db: security.reject(db, accenove_demo, checkout_id))
+    return run_secure(lambda db: security.reject(db, accenova_demo, checkout_id))
 
 
 @app.post('/api/checkout/pay')
-def checkout_pay(body: PaymentRequest, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def checkout_pay(body: PaymentRequest, request: Request, accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
-    return run_secure(lambda db: security.pay(db, accenove_demo, body.payment_token, body.mandate, body.signature,
+    return run_secure(lambda db: security.pay(db, accenova_demo, body.payment_token, body.mandate, body.signature,
                                               body.merchant_id, body.amount_paise))
 
 
@@ -328,11 +328,11 @@ class LatencyReport(BaseModel):
 
 
 @app.post('/api/metrics/agent-latency')
-def agent_latency(body: LatencyReport, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def agent_latency(body: LatencyReport, request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Store one browser-measured request-to-review-ready time (KPI 2). Measured, never estimated."""
     checkout_guard(request)
     with closing(security.connect(CHECKOUT_DB)) as db, db:
-        row = foundation.customer(db, accenove_demo)
+        row = foundation.customer(db, accenova_demo)
         if row is None:
             raise HTTPException(401, 'NOT_SIGNED_IN')
         security.audit(db, 'latency', 'measured', 'REQUEST_TO_REVIEW_READY', row['id'], actor='customer_browser',
@@ -340,27 +340,27 @@ def agent_latency(body: LatencyReport, request: Request, accenove_demo: str | No
     return {'recorded': True}
 
 
-def require_signed_in(accenove_demo: str | None):
+def require_signed_in(accenova_demo: str | None):
     """Evidence and KPI reads are for signed-in customers only, never for a signed-out visitor."""
     def check(db):
-        if not accenove_demo or foundation.customer(db, accenove_demo) is None:
+        if not accenova_demo or foundation.customer(db, accenova_demo) is None:
             raise HTTPException(401, 'Sign in to read evidence')
     run_secure(check)
 
 
 @app.get('/api/ops/events')
-def ops_events(request: Request, accenove_demo: str | None = Cookie(default=None)):
+def ops_events(request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Read-only operations feed across local customers: every allow, block and agent step."""
     checkout_guard(request)
-    require_signed_in(accenove_demo)
+    require_signed_in(accenova_demo)
     return {'events': run_secure(security.all_events)}
 
 
 @app.get('/api/ops/attack-suite')
-def ops_attack_suite(request: Request, accenove_demo: str | None = Cookie(default=None)):
+def ops_attack_suite(request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Summarise the last recorded attack-suite run (evidence/attack_results.jsonl), if any."""
     checkout_guard(request)
-    require_signed_in(accenove_demo)
+    require_signed_in(accenova_demo)
     raw = ROOT / 'evidence' / 'attack_results.jsonl'
     if not raw.exists():
         return {'available': False}
@@ -371,35 +371,35 @@ def ops_attack_suite(request: Request, accenove_demo: str | None = Cookie(defaul
 
 
 @app.get('/api/observability/events')
-def observability_events(request: Request, accenove_demo: str | None = Cookie(default=None)):
+def observability_events(request: Request, accenova_demo: str | None = Cookie(default=None)):
     checkout_guard(request)
-    require_signed_in(accenove_demo)
-    return {'events': run_secure(lambda db: security.recent_events(db, accenove_demo))}
+    require_signed_in(accenova_demo)
+    return {'events': run_secure(lambda db: security.recent_events(db, accenova_demo))}
 
 
 @app.get('/api/demo/orders')
-def demo_orders(request: Request, accenove_demo: str | None = Cookie(default=None)):
+def demo_orders(request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Profile menu: the signed-in reviewer's name, simulated wallet and settled orders."""
     checkout_guard(request)
-    return run_secure(lambda db: security.recent_orders(db, accenove_demo))
+    return run_secure(lambda db: security.recent_orders(db, accenova_demo))
 
 
 @app.post('/api/demo/orders/reimburse-tests')
-def demo_reimburse_tests(request: Request, accenove_demo: str | None = Cookie(default=None)):
-    """Refund the signed-in customer's Accenove Lab test orders to their simulated wallet."""
+def demo_reimburse_tests(request: Request, accenova_demo: str | None = Cookie(default=None)):
+    """Refund the signed-in customer's Accenova Lab test orders to their simulated wallet."""
     checkout_guard(request)
-    return run_secure(lambda db: security.reimburse_test_orders(db, accenove_demo))
+    return run_secure(lambda db: security.reimburse_test_orders(db, accenova_demo))
 
 
 @app.get('/api/demo/orders/{payment_id}/invoice.pdf')
-def demo_invoice(payment_id: str, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def demo_invoice(payment_id: str, request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Synthetic tax invoice for one of the signed-in customer's own orders, as a PDF.
     It opens in a new tab, so it cannot carry the custom header: it is read-only, local-only,
     and the strict same-site session cookie limits it to the customer's own orders."""
     local_read_guard(request)
     if not re.fullmatch(r'[A-Za-z0-9_-]{6,80}', payment_id):
         raise HTTPException(404, 'Unknown order')
-    pdf = run_secure(lambda db: invoice_pdf.invoice_for(db, accenove_demo, payment_id))
+    pdf = run_secure(lambda db: invoice_pdf.invoice_for(db, accenova_demo, payment_id))
     return Response(pdf, media_type='application/pdf', headers={
         **NO_STORE, 'Content-Disposition': f'inline; filename="GHI-invoice-{payment_id[:12]}.pdf"'})
 
@@ -418,14 +418,14 @@ def product_page(product_id: str) -> FileResponse:
 
 
 @app.get('/api/ops/kpis')
-def ops_kpis(request: Request, accenove_demo: str | None = Cookie(default=None)):
+def ops_kpis(request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Read-only KPI counters from stored evidence. Local demo, signed-in customers only."""
     checkout_guard(request)
-    require_signed_in(accenove_demo)
+    require_signed_in(accenova_demo)
     return run_secure(security.kpi_snapshot)
 
 
-# ---------------------------------------------------------------- Accenove Lab
+# ---------------------------------------------------------------- Accenova Lab
 
 @app.get('/api/lab/scenarios')
 def lab_scenarios(request: Request):
@@ -434,15 +434,15 @@ def lab_scenarios(request: Request):
 
 
 @app.post('/api/lab/run/{scenario_id}')
-async def lab_run(scenario_id: str, request: Request, accenove_demo: str | None = Cookie(default=None)):
+async def lab_run(scenario_id: str, request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Run one attack (or the valid path) as real HTTP requests against this API, as the signed-in customer.
     Successful test payments are real simulated payments labelled as test orders, refundable from Orders."""
     checkout_guard(request)
     if scenario_id not in attack_lab.SCENARIO_BY_ID:
         raise HTTPException(404, 'Unknown scenario')
-    if not accenove_demo or not attack_lab.signed_in(CHECKOUT_DB, accenove_demo):
+    if not accenova_demo or not attack_lab.signed_in(CHECKOUT_DB, accenova_demo):
         raise HTTPException(401, 'Sign in to run the Lab')
-    return await attack_lab.run_scenario(app, CHECKOUT_DB, scenario_id, accenove_demo)
+    return await attack_lab.run_scenario(app, CHECKOUT_DB, scenario_id, accenova_demo)
 
 
 LAB_WINDOWS = {'1h': 3600, '1d': 86_400, '1w': 7 * 86_400, '1m': 30 * 86_400}
@@ -450,16 +450,16 @@ LAB_WINDOWS = {'1h': 3600, '1d': 86_400, '1w': 7 * 86_400, '1m': 30 * 86_400}
 
 @app.get('/api/lab/feed')
 def lab_feed(request: Request, after: int = 0, scope: str = 'all', since: float = 0, window: str = 'all',
-             accenove_demo: str | None = Cookie(default=None)):
+             accenova_demo: str | None = Cookie(default=None)):
     """Everything the Lab draws, from stored evidence only, for one scope:
     'all' (every local customer), 'mine' (the signed-in customer) or 'session' (the signed-in customer since `since`),
     and one time window: the last hour, day, week or 30 days, or all time."""
     checkout_guard(request)
     with closing(security.connect(CHECKOUT_DB)) as db:
-        row = foundation.customer(db, accenove_demo) if accenove_demo else None
+        row = foundation.customer(db, accenova_demo) if accenova_demo else None
         if row is None:
             # The Lab shows evidence and KPIs only to signed-in customers, like the rest of the store.
-            raise HTTPException(401, 'Sign in to open Accenove Lab')
+            raise HTTPException(401, 'Sign in to open Accenova Lab')
         me = row['id']
         owner = me if scope in ('mine', 'session') else None
         start = since if scope == 'session' and owner else 0
@@ -477,11 +477,11 @@ def lab_feed(request: Request, after: int = 0, scope: str = 'all', since: float 
 
 
 @app.get('/api/lab/replay/{code}')
-def lab_replay(code: str, request: Request, accenove_demo: str | None = Cookie(default=None)):
+def lab_replay(code: str, request: Request, accenova_demo: str | None = Cookie(default=None)):
     """Ordered evidence for one of the signed-in customer's own order codes or lab run codes."""
     checkout_guard(request)
     with closing(security.connect(CHECKOUT_DB)) as db:
-        row = foundation.customer(db, accenove_demo) if accenove_demo else None
+        row = foundation.customer(db, accenova_demo) if accenova_demo else None
         if row is None:
             raise HTTPException(401, 'Sign in to replay your orders')
         found = attack_lab.replay(db, code[:40], row['id'])
@@ -516,30 +516,30 @@ def record_activity(body: ActivityRequest) -> dict:
 
 
 @app.post("/api/chat")
-async def chat(body: ChatRequest, response: Response, accenove_session: str | None = Cookie(default=None)) -> dict:
+async def chat(body: ChatRequest, response: Response, accenova_session: str | None = Cookie(default=None)) -> dict:
     """Send one bounded message; sessions hold only usage and request counts."""
-    return await call_model(body, response, accenove_session, intent=False)
+    return await call_model(body, response, accenova_session, intent=False)
 
 
 @app.post("/api/agent/intent")
-async def extract_intent(body: ChatRequest, response: Response, accenove_session: str | None = Cookie(default=None)) -> dict:
+async def extract_intent(body: ChatRequest, response: Response, accenova_session: str | None = Cookie(default=None)) -> dict:
     """Extract intent only; does not search, recommend, or approve a cart."""
-    return await call_model(body, response, accenove_session, intent=True)
+    return await call_model(body, response, accenova_session, intent=True)
 
 
 @app.post("/api/agent/recommend")
 async def recommend_route(body: RecommendationRequest, request: Request, response: Response,
-                          accenove_session: str | None = Cookie(default=None), accenove_demo: str | None = Cookie(default=None)) -> dict:
+                          accenova_session: str | None = Cookie(default=None), accenova_demo: str | None = Cookie(default=None)) -> dict:
     if body.preference not in {"best_value", "premium_quality", "highest_rated", "maximum_savings"}:
         raise HTTPException(422, "Unknown preference")
     # The agent works only for a signed-in customer, so every proposal is attributable and bounded.
     checkout_guard(request)
     with closing(security.connect(CHECKOUT_DB)) as db:
-        customer_row = foundation.customer(db, accenove_demo)
+        customer_row = foundation.customer(db, accenova_demo)
     if customer_row is None:
         raise HTTPException(401, "Reviewer sign-in required")
     agent_usage_guard(customer_row["id"])
-    session_id = accenove_session if accenove_session in sessions else secrets.token_urlsafe(32)
+    session_id = accenova_session if accenova_session in sessions else secrets.token_urlsafe(32)
     if session_id not in sessions:
         if len(sessions) >= 1000:
             raise HTTPException(503, "Local session capacity reached; restart the server.")
@@ -575,7 +575,7 @@ def agent_usage_guard(customer_id):
         agent_usage.update(day=day, today=0, accounts={})
     recent = [t for t in agent_usage["accounts"].get(customer_id, []) if now - t < 3600]
     if agent_usage["today"] >= daily:
-        raise HTTPException(429, "Accenove has reached today's limit for this demo. The store, cart and checkout still work.")
+        raise HTTPException(429, "Accenova has reached today's limit for this demo. The store, cart and checkout still work.")
     if len(recent) >= hourly:
         raise HTTPException(429, "You've sent a lot of requests this hour. Please wait a few minutes and try again.")
     recent.append(now)
@@ -614,7 +614,7 @@ def log_agent_turn(customer_id, result, started, failure=None):
 
 async def recommend_turn(body, response, session_id, session):
     """Keep model context and the resulting state update in the same session turn."""
-    response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict", secure=secure_cookies())
+    response.set_cookie("accenova_session", session_id, httponly=True, samesite="strict", secure=secure_cookies())
     # Prices that cannot be a budget and self-contradicting brands are answered by fixed rules
     # before any model call: no tokens are spent and the model cannot reinterpret them.
     # Hidden text and Morse code are refused before anything else reads the message, even when the
@@ -716,7 +716,7 @@ def with_photo(result, photo, body):
     return result
 
 
-async def describe_photo(image, response, accenove_session):
+async def describe_photo(image, response, accenova_session):
     """Ask the OpenAI vision model what product the photo shows. The photo is not stored (store=False) or logged."""
     try:
         config = settings()
@@ -725,7 +725,7 @@ async def describe_photo(image, response, accenove_session):
     model = config.get("vision_model") or config["model"]
     if not config["api_key"] or not model:
         raise HTTPException(503, "OpenAI credentials or model are not configured on the server.")
-    session = sessions.get(accenove_session) or {"requests": 0, "tokens": 0}
+    session = sessions.get(accenova_session) or {"requests": 0, "tokens": 0}
     try:
         async with AsyncOpenAI(api_key=config["api_key"], timeout=config["timeout"], max_retries=0) as client:
             result = await client.responses.create(
@@ -837,19 +837,19 @@ def conversation_turn(result, body, session):
             "message": text, "choices": choices + [{"label": "Find something else", "focus": True}], "events": [{"event": event}]}
 
 
-async def call_model(body, response, accenove_session, intent):
+async def call_model(body, response, accenova_session, intent):
     try:
         config = settings()
     except ValueError:
         raise HTTPException(503, "Server configuration is invalid.")
     if not config["api_key"] or not config["model"]:
         raise HTTPException(503, "OpenAI credentials or model are not configured on the server.")
-    session_id = accenove_session if accenove_session in sessions else secrets.token_urlsafe(32)
+    session_id = accenova_session if accenova_session in sessions else secrets.token_urlsafe(32)
     if session_id not in sessions:
         if len(sessions) >= 1000:
             raise HTTPException(503, "Local session capacity reached; restart the server.")
         sessions[session_id] = {"requests": 0, "tokens": 0, "lock": asyncio.Lock()}
-    response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict", secure=secure_cookies())
+    response.set_cookie("accenova_session", session_id, httponly=True, samesite="strict", secure=secure_cookies())
     response.shopping_session_id = session_id
     session = sessions[session_id]
     async with session["lock"]:
@@ -919,7 +919,7 @@ VOICE_SESSIONS_PER_BROWSER = 40   # each one is at most 90 seconds of audio (enf
 
 @app.post("/api/voice/session")
 async def voice_session(body: VoiceOffer, request: Request, response: Response,
-                        accenove_session: str | None = Cookie(default=None), accenove_demo: str | None = Cookie(default=None)):
+                        accenova_session: str | None = Cookie(default=None), accenova_demo: str | None = Cookie(default=None)):
     """Connect the chat microphone to OpenAI live transcription (WebRTC).
 
     The browser sends its WebRTC offer here; this server forwards it to OpenAI with the server's own
@@ -929,7 +929,7 @@ async def voice_session(body: VoiceOffer, request: Request, response: Response,
     prompt injection, budget rules) applies to spoken requests too."""
     checkout_guard(request)
     with closing(security.connect(CHECKOUT_DB)) as db:
-        customer_row = foundation.customer(db, accenove_demo)
+        customer_row = foundation.customer(db, accenova_demo)
     if customer_row is None:
         raise HTTPException(401, "Sign in to use voice input.")
     try:
@@ -938,13 +938,13 @@ async def voice_session(body: VoiceOffer, request: Request, response: Response,
         raise HTTPException(503, "Server configuration is invalid.")
     if not config["api_key"]:
         raise HTTPException(503, "OpenAI credentials are not configured on the server.")
-    session_id = accenove_session if accenove_session in sessions else secrets.token_urlsafe(32)
+    session_id = accenova_session if accenova_session in sessions else secrets.token_urlsafe(32)
     if session_id not in sessions:
         if len(sessions) >= 1000:
             raise HTTPException(503, "Local session capacity reached; restart the server.")
         sessions[session_id] = {"requests": 0, "tokens": 0, "lock": asyncio.Lock()}
     session = sessions[session_id]
-    response.set_cookie("accenove_session", session_id, httponly=True, samesite="strict", secure=secure_cookies())
+    response.set_cookie("accenova_session", session_id, httponly=True, samesite="strict", secure=secure_cookies())
     model = os.environ.get("OPENAI_TRANSCRIBE_MODEL", "").strip() or "gpt-live-transcribe"
     async with session["lock"]:
         if session.get("voice_requests", 0) >= VOICE_SESSIONS_PER_BROWSER:
@@ -998,7 +998,7 @@ def favicon() -> FileResponse:
 
 @app.get("/ops")
 def operations_page() -> RedirectResponse:
-    """The old operations view was replaced by the Accenove Lab."""
+    """The old operations view was replaced by the Accenova Lab."""
     return RedirectResponse('/lab', status_code=307)
 
 
@@ -1009,7 +1009,7 @@ def frontend_file(folder: str, filename: str) -> FileResponse:
         "css": {"styles.css", "workspace.css", "product.css", "home.css", "premium.css", "lab.css"},
         "js": {"app.js", "workspace.js", "checkout.js", "product.js", "profile.js", "home.js", "theme.js",
                "visuals.js", "showcase.js", "pages.js", "festive.js", "effects.js", "lab.js"},
-        "img": {"accenove-logo.png"},
+        "img": {"accenova-logo.png"},
     }
     if filename not in allowed.get(folder, set()):
         raise HTTPException(404, "Not found")
@@ -1042,8 +1042,8 @@ def category_photo(filename: str) -> FileResponse:
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
-@app.get("/data/Accenove_products_v3.json")
+@app.get("/data/Accenova_products_v3.json")
 def catalog() -> FileResponse:
     # "no-cache" makes the browser check for a newer catalog every time (a quick 304 when unchanged),
     # so catalog updates such as new product photos show up without a hard refresh.
-    return FileResponse(ROOT / "data" / "Accenove_products_v3.json", headers={"Cache-Control": "no-cache"})
+    return FileResponse(ROOT / "data" / "Accenova_products_v3.json", headers={"Cache-Control": "no-cache"})
