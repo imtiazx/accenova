@@ -363,7 +363,7 @@ def recent_events(db, session_token, limit=50):
     return [{**dict(r), 'detail': json.loads(r['detail_json'])} for r in rows]
 
 
-def recent_orders(db, session_token, limit=50):
+def recent_orders(db, session_token, limit=500):
     """The signed-in customer's settled orders, newest first, read from stored payments only."""
     row = foundation.customer(db, session_token)
     if row is None:

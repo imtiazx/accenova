@@ -315,3 +315,11 @@ When no combination fits the requested limit, the recommendation service can ret
 - **render.yaml**: the Render Blueprint (see docs/DEPLOY.md for the steps and limits).
 - **backend/main.py**: `public_hosts()` reads `ACCENOVA_PUBLIC_HOST` and Render's `RENDER_EXTERNAL_HOSTNAME`; `host_guard` replaces the two copies of the local-only check (a local request must still come from this computer; on the public host the platform's proxy is the client, so the host name is checked); `secure_cookies()` adds the Secure flag there. `agent_usage_guard` caps AI requests per account per hour and per server per day, in memory.
 - Security note: the public host relies on Render terminating HTTPS and forwarding the original host and scheme (`--proxy-headers`, `FORWARDED_ALLOW_IPS=*`, safe there because only Render's proxy can reach the service).
+
+## Spend analyser (14 Dec 2026)
+- **frontend/js/spend.js** exposes `SpendAnalyser.render(root, orders, catalog, {test})` and `summarise(orders, catalog)`.
+  - Input: the orders from `/api/demo/orders` (amount paid, time, lines with product and quantity) and the catalog map (for category id and name).
+  - `summarise` groups by local calendar day (filling quiet days with zero) and by category. Each line's share of the order is its price over the order's subtotal, times the amount actually paid, so the coupon discount is spread fairly and the category totals equal the money paid.
+  - Charts are plain SVG drawn to the panel's pixel width and redrawn on resize. One y-axis per chart; daily spend and running total are two charts, not one chart with two scales. Invisible full-height columns are the hover targets.
+- **frontend/js/pages.js** `loadOrders` adds a `#spend` section and calls the analyser for the active tab.
+- Security: read-only. It uses the same signed-in orders call as the page; nothing can pay, approve or change data.

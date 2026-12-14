@@ -68,7 +68,9 @@ async function loadOrders() {
   const empty = ordersTab === 'test'
     ? `<div class="empty-state big"><h2>No test orders yet</h2><p class="muted">Run the valid checkout in Accenova Lab and its payment appears here.</p><a class="button primary" href="/lab">Open Accenova Lab</a></div>`
     : `<div class="empty-state big"><h2>No orders yet</h2><p class="muted">Orders appear here after you approve a payment in secure checkout.</p><a class="button primary" href="/shop">Start shopping</a></div>`;
-  $('content').innerHTML = tabs + reimburse + (shown.length ? shown.map(orderCard).join('') : empty);
+  $('content').innerHTML = tabs + reimburse + '<section id="spend" aria-label="Spend analyser"></section>' + (shown.length ? shown.map(orderCard).join('') : empty);
+  // Spend analyser for the tab on screen: real orders, or the Lab's test orders.
+  window.SpendAnalyser?.render($('spend'), shown, catalog, {test: ordersTab === 'test'});
   revealCards();
   document.querySelectorAll('.order-tabs [data-tab]').forEach(b => b.addEventListener('click', () => {
     ordersTab = b.dataset.tab;

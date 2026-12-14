@@ -1008,7 +1008,7 @@ def frontend_file(folder: str, filename: str) -> FileResponse:
     allowed = {
         "css": {"styles.css", "workspace.css", "product.css", "home.css", "premium.css", "lab.css"},
         "js": {"app.js", "workspace.js", "checkout.js", "product.js", "profile.js", "home.js", "theme.js",
-               "visuals.js", "showcase.js", "pages.js", "festive.js", "effects.js", "lab.js"},
+               "visuals.js", "showcase.js", "pages.js", "spend.js", "festive.js", "effects.js", "lab.js"},
         "img": {"accenova-logo.png"},
     }
     if filename not in allowed.get(folder, set()):

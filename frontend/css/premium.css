@@ -983,3 +983,58 @@ body.store #ws-form:has(#ws-attach:not([hidden]))>div:not(#ws-attach){top:84px}
 body.store .category-tile:hover .product-photo .product-img{transform:rotateX(var(--rx)) rotateY(var(--ry)) scale(1.06)}
 body.store .category-tile:hover .product-photo::after{opacity:1;animation:photo-sheen 1.1s ease-out both}
 @media (prefers-reduced-motion:reduce){body.store .category-tile:hover .product-photo .product-img{transform:scale(1.03)}}
+
+/* Spend analyser on the Orders page: per-day bars, running total, and spend by category, each with hover details. */
+.spend-panel{--sp:#7500c8;--sp-soft:#7500c81f;position:relative;border:1px solid var(--line);border-radius:var(--r-l);background:var(--card);box-shadow:var(--shadow);padding:22px 22px 16px;margin:0 0 22px}
+.spend-panel.test{--sp:#b45309;--sp-soft:#b453091f}
+html[data-theme=dark] .spend-panel{--sp:#b46cff;--sp-soft:#b46cff26}
+html[data-theme=dark] .spend-panel.test{--sp:#f0a24a;--sp-soft:#f0a24a26}
+.spend-head h2{margin:0;font-size:22px;letter-spacing:-.02em}
+.spend-head .fine{margin:4px 0 0}
+.spend-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:18px 0}
+.spend-stats div{background:var(--soft);border-radius:14px;padding:10px 12px;min-width:0}
+.spend-stats dt{font-size:11.5px;color:var(--muted)}
+.spend-stats dd{margin:3px 0 0;font-size:17px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spend-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.spend-chart{border:1px solid var(--line);border-radius:18px;padding:14px 14px 6px;min-width:0}
+.spend-chart.wide{margin-top:16px}
+.spend-chart h3{margin:0 0 6px;font-size:14px}
+.spend-chart-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.spend-chart .fine{margin:2px 4px 8px}
+.sp-plot{width:100%;min-height:200px}
+.sp-plot svg{display:block;overflow:visible}
+.sp-grid{stroke:var(--line);stroke-width:1}
+.sp-grid.base{stroke:var(--muted);stroke-opacity:.45}
+.sp-tick{font-size:11px;fill:var(--muted)}
+.sp-value{font-size:11.5px;font-weight:700;fill:var(--text)}
+.sp-bar{fill:var(--sp);transition:opacity .15s,filter .15s}
+.sp-bar.on,.sp-cat.on .sp-bar{filter:brightness(1.18) saturate(1.1)}
+.spend-chart.focus .sp-cat:not(.on) .sp-bar{opacity:.35}
+.sp-cat.empty .sp-cat-name{opacity:.55}
+.sp-line{fill:none;stroke:var(--sp);stroke-width:2;stroke-linejoin:round}
+.sp-area{fill:url(#sp-fade)}
+.sp-fade-top{stop-color:var(--sp);stop-opacity:.22}
+.sp-fade-end{stop-color:var(--sp);stop-opacity:0}
+.sp-dot{fill:var(--sp);stroke:var(--card);stroke-width:2;transition:r .15s}
+.sp-dot.on{r:6}
+.sp-cross{stroke:var(--muted);stroke-dasharray:3 3;opacity:0;pointer-events:none}
+.sp-hit{fill:transparent;cursor:crosshair;outline:none}
+.sp-cat .sp-hit{cursor:pointer}
+.sp-hit:focus-visible{stroke:#b65eff;stroke-width:2}
+.sp-toggle{display:inline-flex;background:var(--soft);border-radius:999px;padding:3px}
+.sp-toggle button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:700;padding:6px 14px;border-radius:999px}
+.sp-toggle button[aria-pressed=true]{background:var(--card);color:var(--text);box-shadow:0 1px 4px #2810381f}
+.sp-tip{position:absolute;z-index:5;pointer-events:none;display:grid;gap:3px;min-width:190px;max-width:280px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:0 12px 30px #28103833;font-size:12.5px;line-height:1.4}
+.sp-tip>b{font-size:13px}
+.sp-tip span{color:var(--muted)}
+.sp-tip span b{color:var(--text)}
+.sp-tip .sp-prod{font-size:11.5px;padding-left:10px;border-left:2px solid var(--sp)}
+.spend-table{margin-top:12px;font-size:13px}
+.spend-table summary{cursor:pointer;color:var(--muted);font-weight:650}
+.spend-tables{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
+.spend-tables table{width:100%;border-collapse:collapse}
+.spend-tables caption{text-align:left;font-weight:700;padding:4px 0}
+.spend-tables th,.spend-tables td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+.spend-tables th:first-child,.spend-tables td:first-child{text-align:left}
+@media(max-width:900px){.spend-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.spend-grid,.spend-tables{grid-template-columns:1fr}}
+@media(max-width:520px){.spend{padding:16px 12px}.spend-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
