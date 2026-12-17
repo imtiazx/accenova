@@ -713,6 +713,23 @@
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && state.maxed) setMaxed(false); });
 
   // ------------------------------------------------------------ feed polling
+  // OpenAI spend so far, computed by the server from the token counts OpenAI reports (see services/ai_budget.py).
+  function renderAiSpend(b) {
+    const box = document.getElementById('ai-spend');
+    if (!box || !b) return;
+    const usd = v => '$' + (Number.isInteger(v) ? String(v) : v.toFixed(2));
+    const share = b.limit_usd ? Math.min(1, b.spent_usd / b.limit_usd) : 0;
+    box.hidden = false;
+    box.classList.toggle('warn', share >= .8 && !b.stopped);
+    box.classList.toggle('stopped', !!b.stopped);
+    document.getElementById('ai-spend-value').textContent = b.limit_usd ? `${usd(b.spent_usd)} of ${usd(b.limit_usd)}` : `${usd(b.spent_usd)} · no limit`;
+    box.classList.toggle('nolimit', !b.limit_usd);
+    document.getElementById('ai-spend-fill').style.width = `${Math.round(share * 100)}%`;
+    const calls = Object.values(b.by_kind || {}).reduce((n, k) => n + k.calls, 0);
+    box.title = (b.stopped ? 'Limit reached: AI calls are paused; store and checkout still work. ' : '') +
+      `${calls} AI call${calls === 1 ? '' : 's'} counted by this server, priced from OpenAI's reported token counts` +
+      (b.limit_usd ? `. ${usd(b.left_usd)} left.` : '. No limit set: start the server with scripts\\start_local.ps1 or set OPENAI_BUDGET_USD.');
+  }
   function setLive(message, cls = 'on') { $('.live').className = 'live ' + cls; $('#live-text').textContent = message; }
   async function poll() {
     clearTimeout(state.pollTimer);
@@ -733,6 +750,7 @@
       const feed = await res.json();
       if (state.resultsFor !== feed.me) loadResults(feed.me);
       state.failures = 0; state.feed = feed; state.feedAt = performance.now();
+      renderAiSpend(feed.ai_budget);
       if (!state.since) { state.since = feed.server_time; sessionStorage.setItem('accenova-lab-since', state.since); setScope(state.scope, false); }
       const fresh = feed.events;
       if (fresh.length) {

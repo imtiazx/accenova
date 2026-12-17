@@ -1,6 +1,16 @@
 # Progress
 
 
+
+## OpenAI dollar budget (16 Dec 2026)
+- `backend/services/ai_budget.py`: one row per OpenAI call (kind, model, input and output tokens, voice seconds, dollars) in the local database. Prices default to GPT-5.4 mini ($0.75 input, $4.50 output per million tokens) and gpt-live-transcribe ($0.017 a minute), overridable by environment variables.
+- Checked before every chat, intent, photo and voice call; at `OPENAI_BUDGET_USD` the call is refused with 429 and the message "Accenova's AI budget for this demo is used up", and no request reaches OpenAI. Shopping, cart, checkout and the Lab keep working. A bad setting fails closed (503).
+- Voice audio goes from the browser straight to OpenAI, so each voice turn is charged at its 90-second cap (an overstatement, never an understatement).
+- Lab bar shows "AI spend $x of $y" with a bar (amber from 80%, red when stopped); the tooltip gives the call count and what is left. `OPENAI_SPENT_BEFORE_USD` carries earlier spend into a fresh database.
+- Known limit: the total is the server's own calculation from reported tokens, not OpenAI's bill; a call already running when the limit is crossed can overshoot by a few cents. Intended for the hackathon key on the local demo; Render uses a personal key.
+- `scripts/start_local.ps1` starts the local demo with the key (typed hidden, kept in that window only), model and a $15 limit, so a new PowerShell window can no longer start without the limit. The Lab chip turns amber and says "no limit" when none is set.
+- Checks: tests/test_ai_budget.py (cost from tokens, stop at the limit for chat and photo, no OpenAI call after the stop, Lab summary, bad settings); Lab bar checked in the browser.
+
 ## Spend analyser on the Orders page (14 Dec 2026)
 - New `frontend/js/spend.js`, shown above the order list for the tab on screen (Real orders or Lab test orders; test orders use an amber accent).
 - Six figures (spent, orders, items, average order, top category, biggest day), spend per day (bars, every calendar day from first to last order), running total (step line), and spend by category (all 10 categories, Amount or Items) with category photos. Hovering a day highlights it in both time charts; hovering a category shows its items, orders, amount, share of spend and top products. Keyboard focus shows the same details; "View as table" lists the numbers.

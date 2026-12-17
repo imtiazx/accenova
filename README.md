@@ -26,11 +26,21 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-Set your OpenAI key **only in this PowerShell window** (never in a file, chat or the frontend), then start the server:
+**Easiest start (recommended for the demo):** one command asks for the key (hidden) and starts the server with the model and a $15 AI spending limit already set:
+
+```powershell
+cd C:\Accenova
+powershell -ExecutionPolicy Bypass -File scripts\start_local.ps1
+```
+
+Options: `-Budget 15 -Model gpt-5.4-mini -Port 8001 -SpentBefore 0`. Settings typed into a PowerShell window last only for that window, which is why a new window showed "no limit"; the script sets them every time.
+
+Or set your OpenAI key **only in this PowerShell window** (never in a file, chat or the frontend), then start the server:
 
 ```powershell
 $env:OPENAI_API_KEY = Read-Host 'Paste OpenAI API key'
 $env:OPENAI_MODEL = 'gpt-5.4-mini'
+$env:OPENAI_BUDGET_USD = '15'   # optional: stop AI calls at $15 of spend
 .\.venv\Scripts\python -m uvicorn backend.main:app --host 127.0.0.1 --port 8001
 ```
 
@@ -52,6 +62,7 @@ Optional settings are listed in `.env.example` (placeholders only; it is documen
 - `scripts/pad_product_photos.ps1`: pads new product screenshots to square catalog photos (`images/GHI-xx-xxx.jpg`).
 - `frontend/js/showcase.js`: product page drag-to-turn and Spin for products with a photo.
 - `backend/agent/vision.py`: photo search: checks an attached photo, asks the vision model what product it shows, and turns that into a normal catalog request.
+- `backend/services/ai_budget.py`: dollar budget for the OpenAI key. Every chat, photo and voice call is priced from the token counts OpenAI reports (voice at its 90-second cap) and stored in the local database; at `OPENAI_BUDGET_USD` new AI calls stop with a clear message while the store, cart, checkout and Lab keep working. The Lab bar shows "AI spend $x of $y". It is the server's own estimate, not OpenAI's bill.
 - `frontend/js/spend.js`: the spend analyser on the Orders page (spend per day, running total, spend by category by amount or items, hover details and a table view). It follows the Real and Test orders tabs and uses only the account's settled orders and the catalog's categories.
 - `images/test_images/`: 10 real photos (laptop, steel bottle, split AC, TV, analog watch, neckband earphones, perfume, gaming mouse, steam iron, moisturizer) for trying photo search: open Accenova in the store, press the camera button and pick one. They are kept in the repository on purpose so anyone with the code can test. The TV is not sold in the catalog, so the expected answer is that we don't stock it; the neckband earphones get the closest kind we sell (wireless earbuds).
 - `images/categories/`: the 10 category images (C01 to C10, in catalog category order). The store shows the web-sized copies in `images/categories/web/`, made by `scripts/make_category_images.ps1` (padded to the tile shape, scaled down evenly, originals untouched). Run it again after replacing an image.

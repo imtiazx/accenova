@@ -323,3 +323,9 @@ When no combination fits the requested limit, the recommendation service can ret
   - Charts are plain SVG drawn to the panel's pixel width and redrawn on resize. One y-axis per chart; daily spend and running total are two charts, not one chart with two scales. Invisible full-height columns are the hover targets.
 - **frontend/js/pages.js** `loadOrders` adds a `#spend` section and calls the analyser for the active tab.
 - Security: read-only. It uses the same signed-in orders call as the page; nothing can pay, approve or change data.
+
+## OpenAI dollar budget (16 Dec 2026)
+- **backend/services/ai_budget.py**: `settings()` reads the limit and prices; `check(db)` raises `BudgetExhausted` at the limit; `record(db, kind, model, input_tokens, output_tokens, voice_seconds)` stores one call's cost; `summary(db)` feeds the Lab.
+- **backend/main.py**: `ai_budget_check()` runs before each OpenAI request (intent and chat in `call_model`, photo in `describe_photo`, voice in the voice route) and turns the stop into HTTP 429 with a customer-readable message; `ai_budget_record()` runs after the response with OpenAI's own `usage` counts. `/api/lab/feed` returns `ai_budget`.
+- **frontend/js/lab.js** `renderAiSpend` and **frontend/lab.html** `#ai-spend`: the chip in the Lab bar.
+- Security: the key never leaves the server; the table holds no customer text, only counts and dollars. The check runs before the call, so a stopped budget can never be bypassed from the browser.

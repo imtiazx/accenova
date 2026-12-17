@@ -28,6 +28,7 @@ from backend.security import checkout_security as security
 from backend.services import invoice_pdf
 from backend.security import prompt_guard
 from backend.services import attack_lab
+from backend.services import ai_budget
 from backend.agent import vision
 import re
 import unicodedata
@@ -473,7 +474,8 @@ def lab_feed(request: Request, after: int = 0, scope: str = 'all', since: float 
                 'gates': attack_lab.gate_counts(db, owner, start),
                 'payments': attack_lab.payment_points(db, owner, start),
                 'latency_samples': attack_lab.latency_samples(db, owner, start),
-                'trend': attack_lab.trend(db, owner), 'server_time': time.time(), 'me': me}
+                'trend': attack_lab.trend(db, owner), 'server_time': time.time(), 'me': me,
+                'ai_budget': ai_budget.summary(db)}
 
 
 @app.get('/api/lab/replay/{code}')
@@ -581,6 +583,26 @@ def agent_usage_guard(customer_id):
     recent.append(now)
     agent_usage["accounts"][customer_id] = recent
     agent_usage["today"] += 1
+
+
+AI_BUDGET_MESSAGE = "Accenova's AI budget for this demo is used up. The store, cart and secure checkout still work."
+
+
+def ai_budget_check():
+    """Refuse a new OpenAI call once the dollar limit (OPENAI_BUDGET_USD) is reached; see services/ai_budget.py."""
+    try:
+        with closing(security.connect(CHECKOUT_DB)) as db:
+            ai_budget.check(db)
+    except ai_budget.BudgetExhausted:
+        raise HTTPException(429, AI_BUDGET_MESSAGE) from None
+    except ValueError:
+        raise HTTPException(503, "Server configuration is invalid.") from None
+
+
+def ai_budget_record(kind, model, input_tokens=0, output_tokens=0, voice_seconds=0):
+    """Add one call's cost to the running total."""
+    with closing(security.connect(CHECKOUT_DB)) as db:
+        ai_budget.record(db, kind, model, input_tokens, output_tokens, voice_seconds)
 
 
 def log_agent_turn(customer_id, result, started, failure=None):
@@ -726,6 +748,7 @@ async def describe_photo(image, response, accenova_session):
     if not config["api_key"] or not model:
         raise HTTPException(503, "OpenAI credentials or model are not configured on the server.")
     session = sessions.get(accenova_session) or {"requests": 0, "tokens": 0}
+    ai_budget_check()
     try:
         async with AsyncOpenAI(api_key=config["api_key"], timeout=config["timeout"], max_retries=0) as client:
             result = await client.responses.create(
@@ -747,6 +770,8 @@ async def describe_photo(image, response, accenova_session):
     except (ValueError, TypeError):
         raise HTTPException(502, "The photo description was not usable. Please try again.") from None
     used = result.usage.total_tokens if result.usage else 0
+    if result.usage:
+        ai_budget_record("photo", model, result.usage.input_tokens, result.usage.output_tokens)
     session["requests"] = session.get("requests", 0) + 1
     session["tokens"] = session.get("tokens", 0) + used
     return {**photo, "tokens": used}
@@ -854,6 +879,7 @@ async def call_model(body, response, accenova_session, intent):
     session = sessions[session_id]
     async with session["lock"]:
         session["requests"] += 1
+        ai_budget_check()
         try:
             async with AsyncOpenAI(api_key=config["api_key"], timeout=config["timeout"], max_retries=0) as client:
                 # The catalog map (types only, built from the catalog file) keeps the model's wording
@@ -884,6 +910,7 @@ async def call_model(body, response, accenova_session, intent):
         if usage is None:
             raise HTTPException(502, "OpenAI did not report usage for this request. Please try again.")
         session["tokens"] += usage.total_tokens
+        ai_budget_record("intent" if intent else "chat", config["model"], usage.input_tokens, usage.output_tokens)
         if intent:
             try:
                 data = validate_intent(result.output_text).model_dump()
@@ -949,12 +976,15 @@ async def voice_session(body: VoiceOffer, request: Request, response: Response,
     async with session["lock"]:
         if session.get("voice_requests", 0) >= VOICE_SESSIONS_PER_BROWSER:
             raise HTTPException(429, "Voice limit reached for this session. Type your request instead.")
+        ai_budget_check()
         session["voice_requests"] = session.get("voice_requests", 0) + 1
         try:
             async with httpx.AsyncClient(timeout=config["timeout"]) as client:
                 result = await client.post("https://api.openai.com/v1/realtime/calls", headers={"Authorization": f"Bearer {config['api_key']}"}, files={"sdp": (None, body.sdp), "session": (None, json.dumps({"type": "transcription", "audio": {"input": {"transcription": {"model": model}, "turn_detection": None}}}), "application/json")})
             if result.status_code >= 400:
                 raise HTTPException(502, "OpenAI could not start voice transcription. Check model access and account credits.")
+            # The browser streams audio straight to OpenAI, so the length is unknown here: charge the 90-second cap.
+            ai_budget_record("voice", model, voice_seconds=ai_budget.VOICE_CAP_SECONDS)
             # Evidence that voice was used, never the audio or the words.
             with closing(security.connect(CHECKOUT_DB)) as db, db:
                 security.audit(db, "agent_voice", "completed", "VOICE_TRANSCRIPTION_STARTED", customer_row["id"], actor="customer", model=model)
