@@ -2,6 +2,13 @@
 
 
 
+
+## Repository structure and presentation (17 Dec 2026)
+- README rewritten as the project's front page: what it does, a Mermaid architecture diagram, the security model step by step, how each official KPI is measured, quick start, configuration table, repository layout, deployment and known limitations.
+- Project notes moved into `docs/` (`PROGRESS.md`, `CODE_GUIDE.md`, `PROJECT_CONTEXT.md`); AGENTS.md points to the new paths.
+- Removed 11 empty placeholder folders (`backend/api`, `observability`, `policies`, `prompts`, `schemas`, `storage`, `tools`, `frontend/assets` and the `.gitkeep` files in used folders); each backend package now has an `__init__.py` with a one-line purpose.
+- `pytest.ini` replaced by `pyproject.toml` (same pytest settings plus project metadata). Added `.editorconfig`, `.gitattributes` (LF in the repository, CRLF for PowerShell scripts, images marked binary) and a GitHub Actions workflow that runs the offline suite on every push.
+
 ## OpenAI dollar budget (16 Dec 2026)
 - `backend/services/ai_budget.py`: one row per OpenAI call (kind, model, input and output tokens, voice seconds, dollars) in the local database. Prices default to GPT-5.4 mini ($0.75 input, $4.50 output per million tokens) and gpt-live-transcribe ($0.017 a minute), overridable by environment variables.
 - Checked before every chat, intent, photo and voice call; at `OPENAI_BUDGET_USD` the call is refused with 429 and the message "Accenova's AI budget for this demo is used up", and no request reaches OpenAI. Shopping, cart, checkout and the Lab keep working. A bad setting fails closed (503).

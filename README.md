@@ -1,117 +1,197 @@
-# Accenova: secure agentic checkout for GHI Retail
+# Accenova
 
-Accenture x OpenAI Hackathon, Challenge 1: **Secure Agentic Checkout (Retail)**.
+**Secure agentic checkout for GHI Retail.** A shopping agent that understands text, voice and photos, builds an approval-ready cart in seconds, and can never spend a rupee on its own.
 
-Accenova is a shopping agent inside a GHI Retail storefront. A customer describes what they want; OpenAI turns the request into structured intent; deterministic backend code searches a 250-product synthetic catalog, builds a cart within budget and asks the customer to approve the exact amount. Payment happens only after that approval, through a signed mandate and a scoped, single-use payment token. **The model proposes; the backend authorizes.**
+> **The model proposes. The backend authorizes.**
+> OpenAI turns a request into structured intent. Deterministic code prices the cart, checks the budget and asks the customer to approve the exact amount. Payment needs a signed mandate and a single-use token that the agent has no route to.
+
+Built for the Accenture × OpenAI Hackathon, Challenge 1: *Secure Agentic Checkout (Retail)*.
 
 All prices, ratings, stock and payments are synthetic. Money is simulated INR. Brand names are illustrative; no affiliation is implied.
 
-## Three views, one demo
+---
 
-| View | URL | Who it is for |
-|---|---|---|
-| Customer storefront + Accenova agent | `http://127.0.0.1:8001/` | Shopper: browse, ask the agent, approve or reject payment |
-| Accenova Lab | `http://127.0.0.1:8001/lab` | Judges and the team: run 21 real attacks on your own account (15 on the checkout, 5 through the Accenova chat) plus the valid path, see each actual request and the server's answer, KPIs for this session, your account or all users, replay any order by its code. `/ops` now redirects here |
-| Evidence | `evidence/ATTACK_RESULTS.md`, `evidence/LATENCY_RESULTS.md` | Reviewers: expected versus actual results from real runs |
+## Contents
 
-In `/lab`, pick **Lab + store, compact** or **expanded** to see the store and the Lab in one window. While an attack runs, the Accenova chat in the store shows "Lab attack" and the attack's real messages with a badge. Lab payments are saved as test orders: see them under Orders, Test orders, and press Reimburse to refund them to the wallet.
+- [What it does](#what-it-does)
+- [Architecture](#architecture)
+- [Security model](#security-model)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [Testing and evidence](#testing-and-evidence)
+- [Repository layout](#repository-layout)
+- [Deployment](#deployment)
+- [Known limitations](#known-limitations)
+- [Documentation](#documentation)
 
-## Run it on Windows
+## What it does
 
-Requires Python 3.12 or newer.
+| | |
+|---|---|
+| **Storefront** | A GHI Retail store with 250 products across 10 categories, product pages, search and filters, a manual cart, light and dark themes, and a festive season design. |
+| **Accenova agent** | Chat by **text**, **voice** (live transcription) or **photo** ("find something like this"). It asks when a request is unclear, respects a per-order budget and a shopping preference (best value, premium, highest rated, maximum savings), and suggests alternatives instead of inventing products. |
+| **Secure checkout** | The cart is frozen and hashed, the customer approves or rejects the exact amount, and settlement is one atomic transaction behind an HMAC-signed mandate and a scoped single-use token. |
+| **Accenova Lab** | A live security bench: 23 scenarios (1 valid path, 15 checkout attacks, 7 attacks through the chat) run against the real API on your own account. It shows each request and the server's answer, the four official KPIs, eight checkpoint counters and a replayable evidence log, for this session, your account or all users. |
+| **Orders and spend** | Order history with synthetic PDF invoices, Lab test orders that can be reimbursed, and a spend analyser (per day, running total and by category, with hover details). |
+| **Cost control** | Every OpenAI call is priced from the token counts it reports. A dollar limit stops AI calls before a hackathon credit runs out, while the store and checkout keep working. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        S[Storefront and agent chat]
+        L[Accenova Lab]
+    end
+    subgraph Server["FastAPI server (backend/main.py)"]
+        G[Request guard<br/>same origin, custom header, host check]
+        A[Agent turn<br/>prompt guard, AI budget]
+        C[Catalog tools<br/>search, rank, budget fit]
+        E[Enforcement gate<br/>freeze, approve, mandate, token, settle]
+        D[(SQLite<br/>accounts, carts, payments, audit events)]
+    end
+    O[OpenAI<br/>Responses API, vision, live transcription]
+
+    S --> G --> A
+    A -- "message (no prices, no tools)" --> O
+    O -- "intent JSON (schema-validated)" --> A
+    A --> C --> D
+    S -- "approve exact hash and amount" --> E --> D
+    L -- "real attack requests" --> G
+    D -- "evidence and KPIs" --> L
+```
+
+The model only ever returns intent: items, quantities, brand, budget and preference, validated against a strict JSON schema. It never sees prices or stock, never builds the final cart, and has no endpoint that reaches approval or payment. Browser input is untrusted too: the server re-prices and re-checks everything. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for components, data model and the scaling path.
+
+## Security model
+
+How one purchase is protected, step by step:
+
+1. **Agent proposes.** `POST /api/agent/recommend` sends the customer's words to the OpenAI Responses API with structured outputs. A prompt guard refuses hidden text and encoded instructions first; text inside photos is treated as data, never obeyed.
+2. **Backend builds the cart.** Search, ranking, stock and budget checks run in Python against [`data/Accenova_products_v3.json`](data/Accenova_products_v3.json). Prices come only from the catalog, in integer paise.
+3. **Checkout is frozen.** `POST /api/checkout/request` re-prices the server-side cart, hashes it (SHA-256 over canonical JSON) and binds it to customer, merchant, amount, currency and budget for 10 minutes.
+4. **Customer approves.** `POST /api/checkout/{id}/approve` must carry the exact hash and amount the customer saw. The server issues an **HMAC-SHA256 mandate** and a **single-use payment token**, storing only the token's hash, valid for 5 minutes. A rejection is final.
+5. **Atomic settlement.** `POST /api/checkout/pay` verifies signature, identity, token scope and expiry, approval status, current cart hash, budget and balance, then consumes the token, debits the wallet and writes the receipt in one `BEGIN IMMEDIATE` transaction. Any failure rolls back and is logged with a reason code.
+
+| Official KPI | How it is measured |
+|---|---|
+| All defined attacks blocked | Accenova Lab and `evidence/ATTACK_RESULTS.md`, from real runs |
+| Request to approval-ready cart under 60 s | Measured in the customer's browser and stored per cart (p50 and p95 in the Lab) |
+| Zero payments without valid approval | Computed from stored payments joined with checkouts and mandates |
+| Zero payments above the approved cart or budget | Computed from stored payments against their checkout amount and budget |
+
+Neither the agent nor support staff can override a control. The Lab reads the same evidence log but has no write path into payments.
+
+## Quick start
+
+Requires **Python 3.12+** on Windows, macOS or Linux. The commands below are for Windows PowerShell.
 
 ```powershell
-cd C:\Accenova
+git clone https://github.com/imtiazx/accenova.git
+cd accenova
 py -3.12 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-**Easiest start (recommended for the demo):** one command asks for the key (hidden) and starts the server with the model and a $15 AI spending limit already set:
+Start the server. The script asks for the OpenAI key without showing it, keeps it in that window only, and sets the model and a 15 USD spending limit:
 
 ```powershell
-cd C:\Accenova
 powershell -ExecutionPolicy Bypass -File scripts\start_local.ps1
 ```
 
-Options: `-Budget 15 -Model gpt-5.4-mini -Port 8001 -SpentBefore 0`. Settings typed into a PowerShell window last only for that window, which is why a new window showed "no limit"; the script sets them every time.
+Open <http://127.0.0.1:8001>, enter any name and a password of at least 5 characters, and press Continue. A new name creates the account. The store is at `/shop`, the Lab at `/lab`, orders at `/orders`.
 
-Or set your OpenAI key **only in this PowerShell window** (never in a file, chat or the frontend), then start the server:
+Without a key, the storefront, cart, secure checkout and Lab checkout attacks all work; the chat explains that AI is not configured.
+
+<details>
+<summary>Manual start (macOS, Linux or a custom setup)</summary>
+
+```bash
+export OPENAI_API_KEY=...          # never commit it
+export OPENAI_MODEL=gpt-5.4-mini
+export OPENAI_BUDGET_USD=15        # optional
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8001
+```
+</details>
+
+## Configuration
+
+All settings are environment variables. [`.env.example`](.env.example) lists them with placeholders; it is documentation and is not loaded automatically.
+
+| Variable | Purpose |
+|---|---|
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Required for the agent. The model must accept images for photo search (GPT-5 mini models do). |
+| `OPENAI_VISION_MODEL`, `OPENAI_TRANSCRIBE_MODEL` | Optional overrides for photo search and voice. |
+| `OPENAI_BUDGET_USD`, `OPENAI_SPENT_BEFORE_USD` | Dollar limit for AI calls and spend carried over from before. |
+| `AGENT_REQUESTS_PER_HOUR`, `AGENT_REQUESTS_PER_DAY` | Request caps per account and for the whole server. |
+| `ACCENOVA_MANDATE_SECRET` | Mandate signing secret. If unset, a random one is generated at each start. |
+| `ACCENOVA_DB_PATH` | Use a separate SQLite file, for example for a rehearsal. |
+| `ACCENOVA_PUBLIC_HOST` | Host name of an approved public deployment. Render's own host name is picked up automatically. |
+
+## Testing and evidence
 
 ```powershell
-$env:OPENAI_API_KEY = Read-Host 'Paste OpenAI API key'
-$env:OPENAI_MODEL = 'gpt-5.4-mini'
-$env:OPENAI_BUDGET_USD = '15'   # optional: stop AI calls at $15 of spend
-.\.venv\Scripts\python -m uvicorn backend.main:app --host 127.0.0.1 --port 8001
+.\.venv\Scripts\python -m pytest -q
 ```
 
-Open `http://127.0.0.1:8001/` for the home page: enter a name and a password of at least 5 characters and press Continue (a new name creates the account; it is the same step). You land in the store at `/shop`; the Lab is at `/lab`. Without a key the storefront, cart and secure checkout still work; only the agent returns a clear "not configured" message.
+About 400 offline tests cover attacks, checkout, the agent, catalog search and ranking, photo search, the Lab, deployment guards and the AI budget. No test calls OpenAI; model responses are replaced by test doubles. The same suite runs on GitHub Actions for every push.
 
-**Public demo for judges:** see [docs/DEPLOY.md](docs/DEPLOY.md) to put the app on a free HTTPS address on Render (`render.yaml`). Keys go only in Render's dashboard.
+| Script | Output |
+|---|---|
+| `scripts/run_attack_suite.py` | Runs attacks A1 to A15 and writes `evidence/ATTACK_RESULTS.md` |
+| `scripts/measure_agent_latency.py --runs 20` | Live and billable: measures request to approval-ready time |
+| `scripts/eval_conversation_turns.py` | Live: checks how the model reads follow-ups (decline, goodbye, add, new request) |
+| `scripts/audit_catalog.py`, `scripts/build_catalog_guides.py` | Catalog consistency check and the per-category reference pages in `docs/catalog/` |
+| `scripts/pad_product_photos.ps1`, `scripts/make_category_images.ps1` | Prepare product and category photos for the store |
 
-Optional settings are listed in `.env.example` (placeholders only; it is documentation, not loaded automatically). `ACCENOVA_MANDATE_SECRET` sets the mandate signing secret; if unset, a random one is generated at each start. `ACCENOVA_DB_PATH` points a rehearsal at a separate database. Photo search in the chat uses `OPENAI_MODEL` (it must accept images; GPT-5 mini models do) unless `OPENAI_VISION_MODEL` names another model.
+Reports in `evidence/` are generated from real runs; nothing in it is typed by hand. `images/test_images/` holds 10 photos for trying photo search, including a TV, which the catalog does not sell, and neckband earphones, which get the closest stocked kind.
 
-## Tests and evidence
+## Repository layout
 
-```powershell
-.\.venv\Scripts\python -m pytest                              # all offline tests, no API calls
-.\.venv\Scripts\python scripts\run_attack_suite.py            # A1-A15 attack suite -> evidence\ATTACK_RESULTS.md
-.\.venv\Scripts\python scripts\audit_catalog.py             # catalog consistency check; fixes JSON + Excel, writes docs\CATALOG_AUDIT.md
-.\.venv\Scripts\python scripts\build_catalog_guides.py      # regenerate docs\catalog\ after a catalog change
-.\.venv\Scripts\python scripts\measure_agent_latency.py --runs 20   # live, billable -> evidence\LATENCY_RESULTS.md
-- `scripts/eval_conversation_turns.py`: checks how the real model reads follow-ups (decline, goodbye, add, new request).
-- `scripts/pad_product_photos.ps1`: pads new product screenshots to square catalog photos (`images/GHI-xx-xxx.jpg`).
-- `frontend/js/showcase.js`: product page drag-to-turn and Spin for products with a photo.
-- `backend/agent/vision.py`: photo search: checks an attached photo, asks the vision model what product it shows, and turns that into a normal catalog request.
-- `backend/services/ai_budget.py`: dollar budget for the OpenAI key. Every chat, photo and voice call is priced from the token counts OpenAI reports (voice at its 90-second cap) and stored in the local database; at `OPENAI_BUDGET_USD` new AI calls stop with a clear message while the store, cart, checkout and Lab keep working. The Lab bar shows "AI spend $x of $y". It is the server's own estimate, not OpenAI's bill.
-- `frontend/js/spend.js`: the spend analyser on the Orders page (spend per day, running total, spend by category by amount or items, hover details and a table view). It follows the Real and Test orders tabs and uses only the account's settled orders and the catalog's categories.
-- `images/test_images/`: 10 real photos (laptop, steel bottle, split AC, TV, analog watch, neckband earphones, perfume, gaming mouse, steam iron, moisturizer) for trying photo search: open Accenova in the store, press the camera button and pick one. They are kept in the repository on purpose so anyone with the code can test. The TV is not sold in the catalog, so the expected answer is that we don't stock it; the neckband earphones get the closest kind we sell (wireless earbuds).
-- `images/categories/`: the 10 category images (C01 to C10, in catalog category order). The store shows the web-sized copies in `images/categories/web/`, made by `scripts/make_category_images.ps1` (padded to the tile shape, scaled down evenly, originals untouched). Run it again after replacing an image.
-```
-
-The latency script needs the server running with a key. Reports are generated from actual runs; nothing in `evidence/` is typed by hand.
-
-## How a purchase is protected
-
-1. **Agent proposes.** `POST /api/agent/recommend` sends the message to the OpenAI Responses API with a strict JSON schema. The model returns intent only (items, quantity, brand, budget, preference). It never sees prices, stock or payment tools.
-2. **Backend builds the cart.** Catalog search, ranking, stock and budget checks run in Python against `data/Accenova_products_v3.json`. Prices come only from the catalog, in integer paise.
-3. **Checkout is frozen.** `POST /api/checkout/request` re-prices the server cart, hashes it (SHA-256 over canonical JSON) and stores a pending checkout bound to the customer, merchant, amount, currency and budget, valid 10 minutes.
-4. **Customer approves.** `POST /api/checkout/{id}/approve` must carry the exact cart hash and amount the customer saw. The server re-checks the live cart and budget, then issues an **HMAC-SHA256 mandate** and a **single-use payment token** (only its hash is stored; valid 5 minutes). Rejection (`/reject`) is final.
-5. **Settlement.** `POST /api/checkout/pay` runs in one SQLite write transaction: verify signature, mandate, identity, token (unused, unexpired, scoped to this merchant and amount), approval status, current cart hash, the per-order budget and balance; then consume the token, debit the wallet, record the receipt. Any failure rolls back and is logged with a reason code.
-
-The agent has no route to steps 3 to 5. Support staff and the Lab see everything through the evidence log but have no override.
-
-## Project layout
-
-```
+```text
 backend/
-  main.py                       FastAPI app: routes, request guard, agent orchestration, static files
-  agent/                        OpenAI intent schema and instructions (model output is untrusted)
-  catalog/                      catalog loading, keyword search, ranking heuristics, model catalog map (guide.py)
-  services/                     recommendations, shopping context, wallet and server cart
-  services/attack_lab.py        Accenova Lab: live attack scenarios and the Lab's evidence feed
-  security/checkout_security.py approvals, mandates, tokens, settlement, audit events, KPI queries
-  security/prompt_guard.py      refuses Morse code and hidden text in chat before any model call
+  main.py                 FastAPI app: routes, request guards, agent orchestration, static files
+  config.py               settings read from environment variables
+  agent/                  intent schema and instructions, photo search (model output is untrusted)
+  catalog/                catalog loading, keyword search, ranking heuristics, catalog map for the model
+  security/               enforcement gate (checkout, mandates, tokens, settlement, audit) and prompt guard
+  services/               recommendations, shopping context, wallet and cart, Lab, invoices, AI budget
 frontend/
-  index.html, js/app.js         storefront, cart, reviewer sign-in
-  js/workspace.js               Accenova agent workspace
-  js/checkout.js                secure checkout panel (approve / reject / receipt), latency reporting
-  lab.html, js/lab.js           Accenova Lab: scoped KPIs, eight checkpoints, attacker console, replay room, split view with the store
-  js/theme.js                   shared light / dark / device theme control
-data/Accenova_products_v3.json  synthetic catalog (250 products, 10 categories)
-scripts/                        attack suite, latency measurement, catalog audit and catalog guides
-docs/catalog/                   one generated reference page per catalog category
-tests/                          offline pytest suite (attacks, checkout, agent, catalog)
-evidence/                       generated results
-docs/                           architecture, security spec, walkthrough, submission notes
+  *.html                  home, store, product, orders, account and Lab pages
+  js/                     storefront, agent workspace, secure checkout, Lab, spend analyser, theme
+  css/                    design system and page styles
+data/                     synthetic catalog: 250 products, 10 categories
+images/                   product photos, category images and sample photos for photo search
+scripts/                  local start, attack suite, latency and conversation checks, catalog and image tools
+tests/                    offline pytest suite
+evidence/                 generated attack results
+docs/                     architecture, security spec, deployment, walkthrough, progress log
+render.yaml               Render Blueprint for the hosted demo
 ```
 
-More detail: [architecture](docs/ARCHITECTURE.md), [security and KPI spec](docs/security/SECURITY_KPI_SPEC.md), [code walkthrough](docs/CODE_WALKTHROUGH.md), [progress log](PROGRESS.md), [submission notes](docs/submission/).
+## Deployment
+
+[`render.yaml`](render.yaml) deploys the app as a Render web service. Keys are entered in Render's dashboard and never stored in the repository. On the public host, cookies are HTTPS-only, only the service's own host name is accepted, and AI requests are capped. Step-by-step instructions and the free plan's limits are in [docs/DEPLOY.md](docs/DEPLOY.md).
+
+On Render's free plan, the SQLite database is reset whenever the service restarts or redeploys. For a demo that must keep its history, use a paid instance with a persistent disk, or run locally.
 
 ## Known limitations
 
-- Local, single-machine demo. Reviewer accounts are local; the server must not be exposed to a network. Hosting needs HTTPS, real authentication and a managed secret.
-- The approval click is a browser request on the customer's own session; a production system would add step-up authentication (for example a device passkey) before signing the mandate.
-- Tax and shipping are zero in this prototype; the final payable total is still what is checked (attack A10 injects a fee to prove it).
-- Catalog stock is checked but not decremented on purchase.
-- Invoices are synthetic documents for the demo, not valid tax invoices. The rupee sign prints as "Rs." because the PDF uses built-in fonts.
-- Keyword search can miss synonyms. Voice input exists in code but is hidden because it was not tested end to end.
+- **Prototype authentication.** Accounts are username and password with PBKDF2 hashing. Production would use the retailer's identity provider plus step-up authentication (for example a passkey) before signing a mandate.
+- **SQLite.** Fine for one server; the scaling path is Postgres with the same transactions and constraints, and a managed key service for the signing secret.
+- **Zero tax and shipping.** The final payable total is still what every check uses; attack A10 injects a fee to prove it.
+- **Stock** is checked but not decremented on purchase. **Invoices** are synthetic documents, not tax invoices.
+- **Keyword search** can miss synonyms; the agent asks or suggests the closest stocked kind instead of guessing.
+- **AI spend** is the server's own estimate from reported token counts, not OpenAI's bill; voice is charged at its 90-second cap.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data model, controls mapped to the challenge, scaling path |
+| [docs/security/SECURITY_KPI_SPEC.md](docs/security/SECURITY_KPI_SPEC.md) | Threat scenarios, KPI definitions and how each is computed |
+| [docs/CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) | Module-by-module explanation of the code |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Hosting on Render, limits and the update routine |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Change log with checks run for each change |
+| [docs/submission/SUBMISSION_NOTES.md](docs/submission/SUBMISSION_NOTES.md) | Hackathon submission notes and OpenAI usage disclosure |
+| [AGENTS.md](AGENTS.md) | Engineering rules for coding agents working in this repository |

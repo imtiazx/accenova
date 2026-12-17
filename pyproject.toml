@@ -1,0 +1,12 @@
+[project]
+name = "accenova"
+version = "1.0.0"
+description = "Secure agentic checkout for GHI Retail: the model proposes, the backend authorizes."
+readme = "README.md"
+requires-python = ">=3.12"
+# Runtime and test dependencies are pinned in requirements.txt (used by Render and local setup).
+
+[tool.pytest.ini_options]
+# A project-local temp folder avoids a Windows permission error in the shared user temp folder.
+addopts = "-p no:cacheprovider --basetemp=.pytest-tmp"
+testpaths = ["tests"]
