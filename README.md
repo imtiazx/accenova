@@ -89,7 +89,7 @@ Requires **Python 3.12+** on Windows, macOS or Linux. The commands below are for
 ```powershell
 git clone https://github.com/imtiazx/accenova.git
 cd accenova
-py -3.12 -m venv .venv
+py -3 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
@@ -134,7 +134,7 @@ All settings are environment variables. [`.env.example`](.env.example) lists the
 .\.venv\Scripts\python -m pytest -q
 ```
 
-About 400 offline tests cover attacks, checkout, the agent, catalog search and ranking, photo search, the Lab, deployment guards and the AI budget. No test calls OpenAI; model responses are replaced by test doubles. The same suite runs on GitHub Actions for every push.
+404 offline tests cover attacks, checkout, the agent, catalog search and ranking, photo search, the Lab, deployment guards and the AI budget. No test calls OpenAI; model responses are replaced by test doubles. The same suite runs on GitHub Actions for every push.
 
 | Script | Output |
 |---|---|

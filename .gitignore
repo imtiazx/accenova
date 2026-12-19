@@ -36,3 +36,11 @@ data/*.xlsx
 
 # Original product screenshots before padding (kept locally; the padded GHI-*.jpg files are what the site uses)
 images/originals/
+
+# Large demo videos and private dashboard screenshots stay local (shared with organizers separately)
+evidence/*.mp4
+evidence/openai_api_list_dashboard.png
+evidence/*.csv.csv
+# Local submission staging and backups
+submission/
+submission_backup_*/
