@@ -1,5 +1,13 @@
 # Progress
 
+## Submission packaging and final checks (18-19 Dec 2026)
+- Submission ZIP built outside the repository with the organizer's suggested layout (form, README, architecture.png, src/, tests/test_results.md, evidence/, docs/). From a clean copy on Windows with a fresh Python 3.13 environment: 404 tests passed, the server started from src/, and the Lab evidence script reported 23 of 23.
+- Added `docs/Accenova_Solution_Architecture.png` (presentation version of the architecture). README now uses `py -3` and states the exact test count (404).
+- `.gitignore` now keeps the demo videos, the OpenAI API-key list screenshot, the raw usage export and local submission folders out of git.
+- Checks on 19 Dec on this repository: 404 passed; `scripts/export_lab_evidence.py` 23 of 23 (committed evidence files left unchanged); local server pages and the live Render health check returned 200.
+- Known issue (not fixed before the demo): running the test suite adds a few `test-model` rows to the `ai_spend` table of the local demo database. Rows from the 19 Dec run were removed; the 45 older test rows remain (about $0.018 in total). Next: give the AI-budget tests an isolated database.
+
+
 
 
 
